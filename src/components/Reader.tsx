@@ -138,7 +138,6 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
                 book={book}
                 onNavigate={navigate}
                 onCreate={() => setSetupOpen(true)}
-                onSkip={() => setSave((s) => ({ ...s, setupDone: true }))}
               />
             ) : !section ? (
               <Contents gb={gb} onNavigate={navigate} />
@@ -265,8 +264,8 @@ function Contents({ gb, onNavigate }: { gb: Gamebook; onNavigate: (id: string) =
   );
 }
 
-function StartPage({ gb, book, onNavigate, onCreate, onSkip }: {
-  gb: Gamebook; book: BookInfo; onNavigate: (id: string) => void; onCreate: () => void; onSkip: () => void;
+function StartPage({ gb, book, onNavigate, onCreate }: {
+  gb: Gamebook; book: BookInfo; onNavigate: (id: string) => void; onCreate: () => void;
 }) {
   const story = gb.sections.get('tssf');
   const rules = gb.contents.filter((c) => ['gamerulz', 'equipmnt', 'cmbtrulz', 'kaiwisdm'].includes(c.id));
@@ -276,7 +275,6 @@ function StartPage({ gb, book, onNavigate, onCreate, onSkip }: {
       <h1>{gb.title}</h1>
       <div className="start-actions">
         <button type="button" className="primary" onClick={onCreate}>Create your character</button>
-        <button type="button" onClick={onSkip}>Read without a character</button>
       </div>
       {rules.length > 0 && (
         <p className="hint">

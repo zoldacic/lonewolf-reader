@@ -179,6 +179,16 @@ input.small, .stepper input { width: 3.6rem; }
 }
 .hint.center { text-align: center; }
 
+/* Stat roll (character setup) */
+.stat-roll { border: 1px solid var(--accent); border-radius: 10px; padding: 0.7rem; margin: 0.6rem 0 1rem; background: #15110d; }
+.stat-roll-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; }
+.stat-roll-fields label { display: grid; gap: 0.2rem; justify-items: center; text-align: center; }
+.stat-roll-fields span { font-weight: 600; }
+.stat-roll-fields input { width: 5rem; font-size: 1.6rem; text-align: center; font-family: Georgia, serif; }
+.stat-roll-fields small { color: var(--muted); font-size: 0.75rem; }
+.stat-roll-button { display: block; width: 100%; margin-top: 0.7rem; }
+.stat-roll .hint { text-align: center; margin: 0.4rem 0 0; }
+
 /* Discipline picker */
 .discipline-list { list-style: none; padding: 0; margin: 0.3rem 0; display: grid; gap: 0.3rem; }
 .discipline-list li { display: grid; grid-template-columns: 1fr auto; align-items: center; border: 1px solid var(--border); border-radius: 8px; background: #15110d; }

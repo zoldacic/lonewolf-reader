@@ -59,14 +59,23 @@ export function CharacterSetup({ book, previous, onDone, onCancel, disciplineInf
         )}
 
         {mode === 'new' ? (
-          <div className="roll">
-            <p>
-              Combat Skill = {rules.baseCombatSkill} + a random number; Endurance = {rules.baseEndurance} + a random number.
-              You can also type in values you rolled yourself.
-            </p>
-            <label>Combat Skill <input type="number" value={stats.combatSkill} onChange={(e) => setStats({ ...stats, combatSkill: Number(e.target.value) || 0 })} /></label>
-            <label>Endurance <input type="number" value={stats.endurance} onChange={(e) => setStats({ ...stats, endurance: Number(e.target.value) || 0 })} /></label>
-            <button type="button" onClick={() => setStats(rollStats(book.series))}>Roll again</button>
+          <div className="stat-roll">
+            <div className="stat-roll-fields">
+              <label>
+                <span>Combat Skill</span>
+                <input type="number" value={stats.combatSkill} onChange={(e) => setStats({ ...stats, combatSkill: Number(e.target.value) || 0 })} />
+                <small>{rules.baseCombatSkill} + random number</small>
+              </label>
+              <label>
+                <span>Endurance</span>
+                <input type="number" value={stats.endurance} onChange={(e) => setStats({ ...stats, endurance: Number(e.target.value) || 0 })} />
+                <small>{rules.baseEndurance} + random number</small>
+              </label>
+            </div>
+            <button type="button" className="stat-roll-button" onClick={() => setStats(rollStats(book.series))}>
+              🎲 Roll both again
+            </button>
+            <p className="hint">Or type in numbers you rolled yourself.</p>
           </div>
         ) : (
           <p>
@@ -98,9 +107,7 @@ export function CharacterSetup({ book, previous, onDone, onCancel, disciplineInf
             Start
           </button>
         </div>
-        <p className="hint center">
-          <button type="button" className="link" onClick={() => onDone(undefined)}>Read without a character</button>
-        </p>
+
       </div>
     </div>
   );
