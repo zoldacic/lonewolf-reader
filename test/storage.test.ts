@@ -1,5 +1,5 @@
 import { newCharacter } from '../src/lib/character';
-import { addBookmark, type BookSave, emptySave, goBack, goTo, loadSave, restoreBookmark, writeSave } from '../src/lib/storage';
+import { addBookmark, type BookSave, emptySave, exploredOf, goBack, goTo, loadSave, restartSave, restoreBookmark, writeSave } from '../src/lib/storage';
 
 describe('storage', () => {
   it('goTo/goBack restore the earlier section and character', () => {
@@ -31,5 +31,23 @@ describe('storage', () => {
     writeSave(s);
     expect(loadSave('02fotw')).toEqual(s);
     expect(loadSave('03tcok')).toBeUndefined();
+  });
+});
+
+describe('explored sections', () => {
+  it('survive a restart while the attempt itself starts over', () => {
+    let s = goTo(goTo(emptySave('01fftd', 'title'), 'sect1'), 'sect3');
+    expect(s.explored).toEqual(['sect1', 'sect3']);
+    s = restartSave(s, 'title');
+    expect(s.visited).toEqual([]);
+    expect(s.section).toBe('title');
+    s = goTo(s, 'sect1');
+    s = goTo(s, 'sect2');
+    expect(s.visited).toEqual(['sect1', 'sect2']);
+    expect(s.explored).toEqual(['sect1', 'sect3', 'sect2']);
+  });
+  it('fall back to visited for older saves', () => {
+    const old = { ...emptySave('01fftd', 'sect4'), visited: ['sect1', 'sect4'] };
+    expect(exploredOf(old)).toEqual(['sect1', 'sect4']);
   });
 });

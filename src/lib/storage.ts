@@ -26,6 +26,8 @@ export interface BookSave {
   setupDone: boolean;
   /** Endurance restored by healing in this book (New Order caps it at 10). */
   healed?: number;
+  /** Every section reached in any attempt at this book; kept when the book is restarted (for the map). */
+  explored?: string[];
 }
 
 const KEY = (code: string) => `lwr.save.${code}`;
@@ -61,7 +63,18 @@ export function goTo(save: BookSave, section: string, character = save.character
     section,
     character,
     visited: save.visited.includes(section) ? save.visited : [...save.visited, section],
+    explored: exploredOf(save).includes(section) ? save.explored : [...exploredOf(save), section],
   };
+}
+
+/** Sections explored in any attempt (older saves only have this attempt's). */
+export function exploredOf(save: BookSave): string[] {
+  return save.explored ?? save.visited;
+}
+
+/** Start the book again: new attempt, same bookmarks, and the map keeps what was explored. */
+export function restartSave(save: BookSave, startSection: string): BookSave {
+  return { ...emptySave(save.code, startSection), bookmarks: save.bookmarks, explored: exploredOf(save) };
 }
 
 export function goBack(save: BookSave): BookSave {

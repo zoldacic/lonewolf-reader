@@ -8,17 +8,19 @@ import {
   type Enemy, type Gamebook,
 } from '../lib/gamebook';
 import {
-  addBookmark, emptySave, goBack, goTo, loadSave, removeBookmark, restoreBookmark, writeSave, type BookSave,
+  addBookmark, emptySave, exploredOf, goBack, goTo, loadSave, restartSave, removeBookmark, restoreBookmark, writeSave, type BookSave,
 } from '../lib/storage';
 import { ActionChart } from './ActionChart';
 import { CharacterSetup } from './CharacterSetup';
 import { CombatPanel } from './CombatPanel';
 import { RandomNumber } from './RandomNumber';
 import { BookContent } from './BookContent';
+import { MapView } from './MapView';
+import { buildMap } from '../lib/bookmap';
 import { ImportBook } from './ImportBook';
 
 export const CONTENTS = '__contents';
-type Tab = 'chart' | 'combat' | 'random' | 'saves';
+type Tab = 'chart' | 'combat' | 'random' | 'saves' | 'map';
 
 export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: () => void; onOpenBook: (code: string) => void }) {
   const [gb, setGb] = useState<Gamebook>();
@@ -60,6 +62,7 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
   const needsSetup = useRef(!save.setupDone);
   needsSetup.current = !save.setupDone;
   const [startAfterSetup, setStartAfterSetup] = useState<string>();
+  const bookMap = useMemo(() => (gb ? buildMap(gb) : undefined), [gb]);
   const disciplines = useMemo(
     () => (gb ? disciplineInfo(gb, RULES[save.character?.series ?? book.series].disciplines) : undefined),
     [gb, save.character?.series, book.series],
@@ -112,8 +115,10 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
   };
 
   const restart = () => {
-    if (!confirm('Restart this book? Your progress and character for this book will be reset (bookmarks are kept).')) return;
-    setSave((s) => ({ ...emptySave(book.code, CONTENTS), bookmarks: s.bookmarks }));
+    if (!confirm('Restart this book? Your progress and character for this book will be reset (bookmarks and the map are kept).')) return;
+    setSave((s) => restartSave(s, CONTENTS));
+    setPanelOpen(false);
+    setFight(undefined);
   };
 
   return (
@@ -186,6 +191,7 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
             <button type="button" className={tab === 'combat' ? 'on' : ''} onClick={() => openTab('combat')}>Combat</button>
             <button type="button" className={tab === 'random' ? 'on' : ''} onClick={() => openTab('random')}>Random</button>
             <button type="button" className={tab === 'saves' ? 'on' : ''} onClick={() => openTab('saves')}>Bookmarks</button>
+            <button type="button" className={tab === 'map' ? 'on' : ''} onClick={() => openTab('map')}>Map</button>
           </nav>
           {tab === 'chart' && (save.character
             ? <ActionChart character={save.character} onChange={setCharacter} disciplineInfo={disciplines} bookCode={book.code} />
@@ -200,6 +206,15 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
               />
             : <NoCharacter onCreate={() => setSetupOpen(true)} />)}
           {tab === 'random' && <RandomNumber />}
+          {tab === 'map' && bookMap && (
+            <MapView
+              gb={gb}
+              map={bookMap}
+              explored={exploredOf(save)}
+              path={[...save.history.map((h) => h.section), save.section].filter(isNumberedId)}
+              current={save.section}
+            />
+          )}
           {tab === 'saves' && (
             <Bookmarks
               save={save}
