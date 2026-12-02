@@ -145,7 +145,7 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
                 onCreate={() => setSetupOpen(true)}
               />
             ) : !section ? (
-              <Contents gb={gb} onNavigate={navigate} />
+              <Contents gb={gb} bookCode={book.code} started={save.history.some((h) => isNumberedId(h.section))} onNavigate={navigate} />
             ) : (
               <>
                 {!save.setupDone && (
@@ -261,17 +261,34 @@ function findPreviousCharacter(book: BookInfo) {
 
 const bookForNumber = (n: number) => BOOKS.find((b) => b.number === n);
 
-function Contents({ gb, onNavigate }: { gb: Gamebook; onNavigate: (id: string) => void }) {
+function Contents({ gb, bookCode, started, onNavigate }: { gb: Gamebook; bookCode: string; started: boolean; onNavigate: (id: string) => void }) {
+  const story = started ? undefined : gb.sections.get('tssf');
+  const begin = gb.contents.find((c) => c.numbered);
+  const beginButton = begin && (
+    <div className="start-actions">
+      <button type="button" className="primary" onClick={() => onNavigate(begin.start ?? 'sect1')}>
+        Begin the adventure ({gb.numberedCount} sections)
+      </button>
+    </div>
+  );
   return (
     <>
       <h1>{gb.title}</h1>
+      {story && (
+        <section className="story-so-far">
+          <h2>{gb.sectionTitles.get('tssf')}</h2>
+          <BookContent section={story} ctx={{ bookCode, onNavigate, onFight: () => {}, visited: new Set() }} />
+        </section>
+      )}
+      {!started && beginButton}
+      {!started && <h2>Contents</h2>}
       <ul className="contents">
         {gb.contents.map((c) => (
           <li key={c.id}>
             {c.numbered
-              ? <button type="button" className="primary" onClick={() => onNavigate(c.start ?? 'sect1')}>
-                  {c.start === 'sect1' ? `Begin the adventure (${gb.numberedCount} sections)` : `${c.title}: start at §${sectionNumber(c.start ?? 'sect1')}`}
-                </button>
+              ? <a href={`#${c.start ?? 'sect1'}`} onClick={(e) => { e.preventDefault(); onNavigate(c.start ?? 'sect1'); }}>
+                  {c.title}{c.start && c.start !== 'sect1' ? ` (from §${sectionNumber(c.start)})` : ''}
+                </a>
               : <a href={`#${c.id}`} onClick={(e) => { e.preventDefault(); onNavigate(c.id); }}>{c.title}</a>}
           </li>
         ))}
