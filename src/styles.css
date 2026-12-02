@@ -198,8 +198,13 @@ input.small, .stepper input { width: 3.6rem; }
 .discipline-name { display: flex; gap: 0.5rem; align-items: center; padding: 0.45rem 0.6rem; cursor: pointer; }
 .discipline-name input { accent-color: var(--accent); width: 1.1rem; height: 1.1rem; }
 .discipline-list li.on .discipline-name span { color: var(--accent-2); font-weight: 600; }
-.info-button { background: none; border: none; font-size: 1.2rem; color: var(--accent-2); padding: 0.3rem 0.7rem; }
-.discipline-list li.open .info-button { color: var(--text); }
+.info-button { background: none; border: none; color: var(--accent-2); padding: 0.3rem 0.7rem; display: flex; align-items: center; }
+.info-icon {
+  display: inline-flex; align-items: center; justify-content: center; width: 1.6rem; height: 1.6rem; border: 2px solid currentColor;
+  border-radius: 50%; font: italic 700 1rem/1 Georgia, serif; color: var(--accent-2);
+}
+.info-icon.small { width: 1.15rem; height: 1.15rem; font-size: 0.75rem; border-width: 1.5px; vertical-align: -0.2em; }
+.discipline-list li.open .info-icon { background: var(--accent-2); color: #1b1712; border-color: var(--accent-2); }
 .discipline-info {
   grid-column: 1 / -1; background: var(--paper); color: var(--ink); border-radius: 0 0 7px 7px;
   padding: 0.2rem 0.8rem; font-family: Georgia, serif; font-size: 0.95rem; line-height: 1.5;

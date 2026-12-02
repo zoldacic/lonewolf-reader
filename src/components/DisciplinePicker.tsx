@@ -37,7 +37,7 @@ export function DisciplinePicker({ disciplines, selected, onToggle, info, bookCo
                   aria-label={`About ${d}`}
                   onClick={() => setOpen(open === d ? undefined : d)}
                 >
-                  ⓘ
+                  <span className="info-icon" aria-hidden="true">i</span>
                 </button>
               )}
               {open === d && shown && (

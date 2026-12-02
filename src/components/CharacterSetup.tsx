@@ -87,7 +87,7 @@ export function CharacterSetup({ book, previous, onDone, onCancel, disciplineInf
         {toPick > 0 && (
           <>
             <h3>Choose {toPick} {rules.label} discipline{toPick > 1 ? 's' : ''} ({picked.length}/{toPick})</h3>
-            <p className="hint">Tap ⓘ to read what a discipline does.</p>
+            <p className="hint">Tap <span className="info-icon small" aria-hidden="true">i</span> to read what a discipline does.</p>
             <DisciplinePicker disciplines={available} selected={picked} onToggle={toggle} info={disciplineInfo} bookCode={book.code} />
           </>
         )}
