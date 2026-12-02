@@ -187,11 +187,12 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
 
         <aside className={`sidebar ${panelOpen ? 'open' : ''}`}>
           <nav className="tabs">
-            <button type="button" className={tab === 'chart' ? 'on' : ''} onClick={() => openTab('chart')}>Action Chart</button>
-            <button type="button" className={tab === 'combat' ? 'on' : ''} onClick={() => openTab('combat')}>Combat</button>
-            <button type="button" className={tab === 'random' ? 'on' : ''} onClick={() => openTab('random')}>Random</button>
-            <button type="button" className={tab === 'saves' ? 'on' : ''} onClick={() => openTab('saves')}>Bookmarks</button>
-            <button type="button" className={tab === 'map' ? 'on' : ''} onClick={() => openTab('map')}>Map</button>
+            {([['chart', '📜', 'Chart', 'Action Chart'], ['combat', '⚔️', 'Combat', 'Combat'], ['random', '🎲', 'Random', 'Random Number Table'],
+              ['saves', '🔖', 'Saves', 'Bookmarks'], ['map', '🗺️', 'Map', 'Map']] as const).map(([id, icon, label, full]) => (
+              <button key={id} type="button" className={tab === id ? 'on' : ''} onClick={() => openTab(id)} aria-label={full} title={full}>
+                <span className="tab-icon" aria-hidden="true">{icon}</span>{label}
+              </button>
+            ))}
           </nav>
           {tab === 'chart' && (save.character
             ? <ActionChart character={save.character} onChange={setCharacter} disciplineInfo={disciplines} bookCode={book.code} />
