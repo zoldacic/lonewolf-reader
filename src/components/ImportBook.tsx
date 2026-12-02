@@ -1,17 +1,16 @@
 import { useState } from 'react';
 import type { BookInfo } from '../lib/books';
 import { bookFromHtml } from '../lib/books';
-import { aonBookPage, downloadBook, storeBook } from '../lib/aon';
+import { aonBookPage, storeBook } from '../lib/aon';
 
 interface Props {
   book: BookInfo;
-  reason: string;
   onImported: () => void;
   onExit: () => void;
 }
 
 /** Shown when a book isn't stored yet and can't be downloaded automatically. */
-export function ImportBook({ book, reason, onImported, onExit }: Props) {
+export function ImportBook({ book, onImported, onExit }: Props) {
   const [msg, setMsg] = useState<string>();
   const [busy, setBusy] = useState(false);
 
@@ -26,19 +25,6 @@ export function ImportBook({ book, reason, onImported, onExit }: Props) {
         throw new Error(`That file is ${found.number}. ${found.title}, not ${book.title}.`);
       }
       await storeBook(book.code, html);
-      onImported();
-    } catch (e) {
-      setMsg(e instanceof Error ? e.message : String(e));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const retry = async () => {
-    setBusy(true);
-    setMsg(undefined);
-    try {
-      await downloadBook(book.code);
       onImported();
     } catch (e) {
       setMsg(e instanceof Error ? e.message : String(e));
@@ -69,9 +55,7 @@ export function ImportBook({ book, reason, onImported, onExit }: Props) {
         {msg && <p className="warn">{msg}</p>}
         <div className="modal-actions">
           <button type="button" onClick={onExit}>Back to library</button>
-          <button type="button" onClick={retry} disabled={busy}>Try downloading again</button>
         </div>
-        <details className="hint"><summary>Details</summary>{reason}</details>
       </div>
     </div>
   );

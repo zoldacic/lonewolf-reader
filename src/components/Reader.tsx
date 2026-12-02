@@ -76,7 +76,7 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
   const setCharacter = (c: Character) => setSave((s) => ({ ...s, character: c }));
 
   if (error) {
-    return <ImportBook book={book} reason={error} onImported={() => setReload((n) => n + 1)} onExit={onExit} />;
+    return <ImportBook book={book} onImported={() => setReload((n) => n + 1)} onExit={onExit} />;
   }
   if (!gb) return <div className="center-msg">Loading {book.title}…</div>;
 
