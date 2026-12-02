@@ -74,7 +74,9 @@ export function CombatPanel({ character, enemy: initial, onCharacterChange, onCl
           <label><input type="checkbox" checked={mods.weaponskill} onChange={() => toggle('weaponskill')} />
             {r.weaponskill.name} +{r.weaponskill.bonus}</label>
         )}
-        <label><input type="checkbox" checked={mods.unarmed} onChange={() => toggle('unarmed')} /> No weapon −4</label>
+        {r.unarmedPenalty > 0 && (
+          <label><input type="checkbox" checked={mods.unarmed} onChange={() => toggle('unarmed')} /> No weapon −{r.unarmedPenalty}</label>
+        )}
         <label>Other modifier <input type="number" className="small" value={mods.extra} onChange={(e) => setMods({ ...mods, extra: Number(e.target.value) || 0 })} /></label>
         <label><input type="checkbox" checked={double} onChange={() => setDouble(!double)} /> Enemy loses double</label>
         <label><input type="checkbox" checked={noLoss} onChange={() => setNoLoss(!noLoss)} /> Ignore my losses this round</label>

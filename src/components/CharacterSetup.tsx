@@ -3,15 +3,19 @@ import type { BookInfo } from '../lib/books';
 import { carryOver, disciplinesToPick, newCharacter, rollStats, type Character } from '../lib/character';
 import { randomNumber } from '../lib/random';
 import { RULES, WEAPONSKILL_TABLE } from '../lib/rules';
+import { DisciplinePicker } from './DisciplinePicker';
 
 interface Props {
   book: BookInfo;
   /** Character from the previous book's save, if any. */
   previous?: { book: BookInfo; character: Character };
   onDone: (c: Character | undefined) => void;
+  onCancel: () => void;
+  /** Discipline descriptions from the book. */
+  disciplineInfo?: Map<string, Element>;
 }
 
-export function CharacterSetup({ book, previous, onDone }: Props) {
+export function CharacterSetup({ book, previous, onDone, onCancel, disciplineInfo }: Props) {
   const rules = RULES[book.series];
   const [mode, setMode] = useState<'new' | 'carry'>(previous ? 'carry' : 'new');
   const [stats, setStats] = useState(() => rollStats(book.series));
@@ -74,14 +78,8 @@ export function CharacterSetup({ book, previous, onDone }: Props) {
         {toPick > 0 && (
           <>
             <h3>Choose {toPick} {rules.label} discipline{toPick > 1 ? 's' : ''} ({picked.length}/{toPick})</h3>
-            <div className="chips">
-              {available.map((d) => (
-                <label key={d} className={`chip ${picked.includes(d) ? 'on' : ''}`}>
-                  <input type="checkbox" checked={picked.includes(d)} onChange={() => toggle(d)} />
-                  {d}
-                </label>
-              ))}
-            </div>
+            <p className="hint">Tap ⓘ to read what a discipline does.</p>
+            <DisciplinePicker disciplines={available} selected={picked} onToggle={toggle} info={disciplineInfo} bookCode={book.code} />
           </>
         )}
 
@@ -95,11 +93,14 @@ export function CharacterSetup({ book, previous, onDone }: Props) {
 
         <p className="hint">Add your starting equipment on the Action Chart after reading the book's Equipment section.</p>
         <div className="modal-actions">
-          <button type="button" onClick={() => onDone(undefined)}>Read without a character</button>
+          <button type="button" onClick={onCancel}>Cancel</button>
           <button type="button" className="primary" disabled={picked.length < toPick || (needsWeapon && !skilled)} onClick={finish}>
             Start
           </button>
         </div>
+        <p className="hint center">
+          <button type="button" className="link" onClick={() => onDone(undefined)}>Read without a character</button>
+        </p>
       </div>
     </div>
   );

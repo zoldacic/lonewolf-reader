@@ -41,3 +41,17 @@ describe('character', () => {
     expect(disciplinesToPick(next, 'magnakai', true)).toBe(3);
   });
 });
+
+describe('series rules', () => {
+  it('Grand Master and New Order heal without a discipline and fight unarmed without penalty', () => {
+    const gm = newCharacter('grandmaster', 30, 35);
+    expect(canHeal(gm)).toBe(true);
+    expect(effectiveCombatSkill(gm, defaultModifiers(gm))).toBe(30);
+    const no = newCharacter('neworder', 30, 35);
+    expect(canHeal(no)).toBe(true);
+    expect(disciplinesToPick(no, 'neworder', false)).toBe(5);
+    const kai = newCharacter('kai', 15, 25);
+    expect(canHeal(kai)).toBe(false);
+    expect(effectiveCombatSkill(kai, defaultModifiers(kai))).toBe(11);
+  });
+});

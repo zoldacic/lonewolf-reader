@@ -2,10 +2,14 @@ import type { Character } from '../lib/character';
 import { backpackCount } from '../lib/character';
 import { RULES, WEAPONS } from '../lib/rules';
 import { ListEditor } from './ListEditor';
+import { DisciplinePicker } from './DisciplinePicker';
 
 interface Props {
   character: Character;
   onChange: (c: Character) => void;
+  /** Discipline descriptions from the book. */
+  disciplineInfo?: Map<string, Element>;
+  bookCode: string;
 }
 
 function Stepper({ label, value, onChange, min = 0, max }: {
@@ -22,7 +26,7 @@ function Stepper({ label, value, onChange, min = 0, max }: {
   );
 }
 
-export function ActionChart({ character: c, onChange }: Props) {
+export function ActionChart({ character: c, onChange, disciplineInfo, bookCode }: Props) {
   const r = RULES[c.series];
   const set = <K extends keyof Character>(k: K, v: Character[K]) => onChange({ ...c, [k]: v });
   const bp = backpackCount(c);
@@ -42,18 +46,13 @@ export function ActionChart({ character: c, onChange }: Props) {
 
       <div className="list-editor">
         <div className="list-head"><span>Disciplines</span><span className="muted">{c.disciplines.length}</span></div>
-        <div className="chips">
-          {r.disciplines.map((d) => (
-            <label key={d} className={`chip ${c.disciplines.includes(d) ? 'on' : ''}`}>
-              <input
-                type="checkbox"
-                checked={c.disciplines.includes(d)}
-                onChange={(e) => set('disciplines', e.target.checked ? [...c.disciplines, d] : c.disciplines.filter((x) => x !== d))}
-              />
-              {d}
-            </label>
-          ))}
-        </div>
+        <DisciplinePicker
+          disciplines={r.disciplines}
+          selected={c.disciplines}
+          onToggle={(d) => set('disciplines', c.disciplines.includes(d) ? c.disciplines.filter((x) => x !== d) : [...c.disciplines, d])}
+          info={disciplineInfo}
+          bookCode={bookCode}
+        />
         {c.previousDisciplines.length > 0 && (
           <p className="hint">Earlier disciplines: {c.previousDisciplines.join(', ')}</p>
         )}

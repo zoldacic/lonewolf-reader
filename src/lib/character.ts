@@ -76,7 +76,9 @@ export function hasDiscipline(c: Character | undefined, name: string): boolean {
 }
 
 export function canHeal(c: Character | undefined): boolean {
-  return !!c && RULES[c.series].healing.some((d) => c.disciplines.includes(d));
+  if (!c) return false;
+  const r = RULES[c.series];
+  return r.healingBuiltIn || r.healing.some((d) => c.disciplines.includes(d));
 }
 
 export function backpackCount(c: Character): number {
@@ -99,7 +101,7 @@ export function defaultModifiers(c: Character): CombatModifiers {
       !!r.weaponskill &&
       hasDiscipline(c, r.weaponskill.name) &&
       c.weapons.some((w) => c.skilledWeapons.includes(w)),
-    unarmed: c.weapons.length === 0,
+    unarmed: r.unarmedPenalty > 0 && c.weapons.length === 0,
     extra: 0,
   };
 }
@@ -109,6 +111,6 @@ export function effectiveCombatSkill(c: Character, m: CombatModifiers): number {
   let cs = c.combatSkill + m.extra;
   if (m.mindblast && r.mindblast) cs += r.mindblast.bonus;
   if (m.weaponskill && r.weaponskill) cs += r.weaponskill.bonus;
-  if (m.unarmed) cs -= 4;
+  if (m.unarmed) cs -= r.unarmedPenalty;
   return cs;
 }

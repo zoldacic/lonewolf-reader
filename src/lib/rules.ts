@@ -9,6 +9,12 @@ export interface SeriesRules {
   baseEndurance: number;
   /** Disciplines that restore 1 EP per section without combat. */
   healing: string[];
+  /** Healing that every character of this series has (Grand Master and New Order). */
+  healingBuiltIn: boolean;
+  /** Most Endurance that can be restored by healing in one book (New Order: 10). */
+  healingCapPerBook?: number;
+  /** Combat Skill lost when fighting without a weapon (0 from Grand Master on). */
+  unarmedPenalty: number;
   /** Discipline giving +CS in combat unless the enemy is immune (some cost EP per round). */
   mindblast?: { name: string; bonus: number; enduranceCost?: number };
   /** Discipline giving +CS with a chosen weapon. */
@@ -24,6 +30,11 @@ const GRANDMASTER_DISCIPLINES = [
   'Grand Nexus', 'Telegnosis', 'Magi-magic', 'Kai-alchemy',
 ];
 
+// The New Order books (21-29) add four more.
+const NEW_ORDER_DISCIPLINES = [
+  ...GRANDMASTER_DISCIPLINES, 'Astrology', 'Herbmastery', 'Elementalism', 'Bardsmanship',
+];
+
 export const RULES: Record<Series, SeriesRules> = {
   kai: {
     label: 'Kai',
@@ -35,6 +46,8 @@ export const RULES: Record<Series, SeriesRules> = {
     baseCombatSkill: 10,
     baseEndurance: 20,
     healing: ['Healing'],
+    healingBuiltIn: false,
+    unarmedPenalty: 4,
     mindblast: { name: 'Mindblast', bonus: 2 },
     weaponskill: { name: 'Weaponskill', bonus: 2 },
     maxWeapons: 2,
@@ -51,6 +64,8 @@ export const RULES: Record<Series, SeriesRules> = {
     baseCombatSkill: 10,
     baseEndurance: 20,
     healing: ['Curing'],
+    healingBuiltIn: false,
+    unarmedPenalty: 4,
     mindblast: { name: 'Psi-surge', bonus: 4, enduranceCost: 2 },
     weaponskill: { name: 'Weaponmastery', bonus: 3 },
     maxWeapons: 2,
@@ -63,7 +78,10 @@ export const RULES: Record<Series, SeriesRules> = {
     startingDisciplines: 4,
     baseCombatSkill: 25,
     baseEndurance: 30,
+    // Grand Masters have all Kai and Magnakai skills, including Curing and unarmed combat.
     healing: ['Deliverance'],
+    healingBuiltIn: true,
+    unarmedPenalty: 0,
     mindblast: { name: 'Kai-surge', bonus: 8, enduranceCost: 1 },
     weaponskill: { name: 'Grand Weaponmastery', bonus: 5 },
     maxWeapons: 2,
@@ -72,11 +90,14 @@ export const RULES: Record<Series, SeriesRules> = {
   },
   neworder: {
     label: 'New Order',
-    disciplines: GRANDMASTER_DISCIPLINES,
-    startingDisciplines: 4,
+    disciplines: NEW_ORDER_DISCIPLINES,
+    startingDisciplines: 5,
     baseCombatSkill: 25,
     baseEndurance: 30,
     healing: ['Deliverance'],
+    healingBuiltIn: true,
+    healingCapPerBook: 10,
+    unarmedPenalty: 0,
     mindblast: { name: 'Kai-surge', bonus: 8, enduranceCost: 1 },
     weaponskill: { name: 'Grand Weaponmastery', bonus: 5 },
     maxWeapons: 2,

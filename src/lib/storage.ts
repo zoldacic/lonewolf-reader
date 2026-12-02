@@ -24,6 +24,8 @@ export interface BookSave {
   completed: boolean;
   /** Set once the character-setup step for this book has been done or skipped. */
   setupDone: boolean;
+  /** Endurance restored by healing in this book (New Order caps it at 10). */
+  healed?: number;
 }
 
 const KEY = (code: string) => `lwr.save.${code}`;

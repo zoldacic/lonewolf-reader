@@ -1,8 +1,9 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
-  choicesIn, combatsIn, isDeathSection, looksLikeBook, parseCombatText, parseGamebook,
+  choicesIn, combatsIn, disciplineInfo, isDeathSection, looksLikeBook, parseCombatText, parseGamebook,
 } from '../src/lib/gamebook';
+import { RULES } from '../src/lib/rules';
 import { BOOKS, bookFromHtml } from '../src/lib/books';
 import { romanToInt } from '../src/components/BookContent';
 
@@ -56,6 +57,14 @@ describe('parseGamebook (xhtml-simple edition)', () => {
   });
 });
 
+describe('disciplineInfo', () => {
+  it('finds descriptions under the Disciplines heading', () => {
+    const info = disciplineInfo(parseGamebook(html), ['Hunting', 'Camouflage']);
+    expect([...info.keys()]).toEqual(['Hunting']);
+    expect(info.get('Hunting')!.textContent).toContain('Eat for free.');
+  });
+});
+
 describe('helpers', () => {
   it('parses combat lines', () => {
     expect(parseCombatText('Altan: COMBAT SKILL 28   ENDURANCE (TARGET points) 50')).toEqual({ name: 'Altan', combatSkill: 28, endurance: 50 });
@@ -93,6 +102,11 @@ describe.runIf(!!dir)('real Project Aon books', () => {
       const parsed = [...gb.sections.values()].flatMap((el) => combatsIn(el));
       expect(parsed.length).toBe(lines.length);
       expect(gb.contents.some((c) => c.id === 'gamerulz')).toBe(true);
+      // Every discipline of the series has a description in the book.
+      const names = RULES[b.series].disciplines;
+      const info = disciplineInfo(gb, names);
+      expect(names.filter((n) => !info.has(n))).toEqual([]);
+      for (const n of names) expect(info.get(n)!.textContent!.trim().length, n).toBeGreaterThan(80);
     });
   }
 });

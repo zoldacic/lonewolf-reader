@@ -7,6 +7,8 @@ export interface RenderContext {
   onNavigate: (id: string) => void;
   onFight: (enemy: Enemy) => void;
   visited: Set<string>;
+  /** Render links as plain text (for excerpts shown outside the reader, e.g. discipline info). */
+  inertLinks?: boolean;
 }
 
 // Book HTML is turned into React elements through this allow-list (never innerHTML),
@@ -89,6 +91,7 @@ export function renderNode(node: Node, ctx: RenderContext, key: number | string)
   if (tag === 'div' && /\billustration\b/.test(cls)) {
     return <Illustration key={key} text={el.textContent ?? ''} code={ctx.bookCode} />;
   }
+  if (tag === 'a' && ctx.inertLinks) return <span key={key}>{children(el, ctx)}</span>;
   if (tag === 'a') {
     const href = el.getAttribute('href');
     if (href?.startsWith('#')) {

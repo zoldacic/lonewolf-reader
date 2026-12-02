@@ -164,6 +164,37 @@ input.small, .stepper input { width: 3.6rem; }
 .modal-actions { display: flex; justify-content: space-between; margin-top: 1rem; }
 .center-msg { height: 100vh; display: grid; place-content: center; text-align: center; gap: 0.5rem; }
 
+/* Start page */
+.start-page .book-kicker { text-align: center; text-transform: uppercase; letter-spacing: 0.12em; font-size: 0.8rem; color: #8a4d12; margin: 0; }
+.start-page h1 { margin-top: 0.2rem; }
+.start-actions { display: flex; gap: 0.5rem; justify-content: center; flex-wrap: wrap; margin: 1rem 0; }
+.start-actions button { font-family: system-ui, sans-serif; }
+.start-page .hint { color: #6c5a3c; text-align: center; font-family: system-ui, sans-serif; }
+.story-so-far { border-top: 1px solid #b8a682; margin-top: 1.2rem; }
+.story-so-far h2 { font-size: 1.3rem; text-align: center; }
+.setup-banner {
+  display: flex; gap: 0.6rem; align-items: center; justify-content: space-between; flex-wrap: wrap;
+  background: #e7dabf; border: 1px solid #b8a682; border-radius: 6px; padding: 0.5rem 0.7rem; margin-bottom: 1rem;
+  font-family: system-ui, sans-serif; font-size: 0.9rem;
+}
+.hint.center { text-align: center; }
+
+/* Discipline picker */
+.discipline-list { list-style: none; padding: 0; margin: 0.3rem 0; display: grid; gap: 0.3rem; }
+.discipline-list li { display: grid; grid-template-columns: 1fr auto; align-items: center; border: 1px solid var(--border); border-radius: 8px; background: #15110d; }
+.discipline-list li.on { border-color: var(--accent); }
+.discipline-name { display: flex; gap: 0.5rem; align-items: center; padding: 0.45rem 0.6rem; cursor: pointer; }
+.discipline-name input { accent-color: var(--accent); width: 1.1rem; height: 1.1rem; }
+.discipline-list li.on .discipline-name span { color: var(--accent-2); font-weight: 600; }
+.info-button { background: none; border: none; font-size: 1.2rem; color: var(--accent-2); padding: 0.3rem 0.7rem; }
+.discipline-list li.open .info-button { color: var(--text); }
+.discipline-info {
+  grid-column: 1 / -1; background: var(--paper); color: var(--ink); border-radius: 0 0 7px 7px;
+  padding: 0.2rem 0.8rem; font-family: Georgia, serif; font-size: 0.95rem; line-height: 1.5;
+}
+.discipline-info table { font-size: 0.8rem; border-collapse: collapse; }
+.discipline-info th, .discipline-info td { border: 1px solid #b8a682; padding: 0.1rem 0.3rem; }
+
 /* Update notice */
 .update-banner {
   position: fixed; left: 0.5rem; right: 0.5rem; top: max(0.5rem, env(safe-area-inset-top)); z-index: 20;

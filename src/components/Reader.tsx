@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BOOKS, nextBook, type BookInfo } from '../lib/books';
 import { loadBook } from '../lib/aon';
 import { canHeal, type Character } from '../lib/character';
+import { RULES } from '../lib/rules';
 import {
-  choicesIn, combatsIn, isDeathSection, isNumberedId, parseGamebook, sectionNumber,
+  choicesIn, combatsIn, disciplineInfo, isDeathSection, isNumberedId, parseGamebook, sectionNumber,
   type Enemy, type Gamebook,
 } from '../lib/gamebook';
 import {
@@ -54,11 +55,25 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
   }, [save.section, scrollTo]);
 
   const previous = useMemo(() => findPreviousCharacter(book), [book]);
+  // Character setup is opened by the reader (from the start page, or when beginning without one).
+  const [setupOpen, setSetupOpen] = useState(false);
+  const needsSetup = useRef(!save.setupDone);
+  needsSetup.current = !save.setupDone;
+  const [startAfterSetup, setStartAfterSetup] = useState<string>();
+  const disciplines = useMemo(
+    () => (gb ? disciplineInfo(gb, RULES[save.character?.series ?? book.series].disciplines) : undefined),
+    [gb, save.character?.series, book.series],
+  );
 
   const navigate = useCallback((idref: string) => {
     if (!gb) return;
     const target = idref === CONTENTS ? CONTENTS : gb.sections.has(idref) ? idref : gb.anchors.get(idref);
     if (!target) return;
+    if (needsSetup.current && isNumberedId(target)) {
+      setStartAfterSetup(target);
+      setSetupOpen(true);
+      return;
+    }
     setFight(undefined);
     setScrollTo(target === idref ? undefined : idref);
     setSave((s) => {
@@ -67,7 +82,11 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
       // Healing-type disciplines restore 1 EP for each new section without combat.
       if (character && section && isNumberedId(target) && !s.visited.includes(target) && canHeal(character)
           && combatsIn(section).length === 0 && character.endurance > 0 && character.endurance < character.maxEndurance) {
-        character = { ...character, endurance: character.endurance + 1 };
+        const cap = RULES[character.series].healingCapPerBook;
+        if (cap === undefined || (s.healed ?? 0) < cap) {
+          character = { ...character, endurance: character.endurance + 1 };
+          return { ...goTo(s, target, character), healed: (s.healed ?? 0) + 1 };
+        }
       }
       return goTo(s, target, character);
     });
@@ -113,10 +132,24 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
       <div className="reader-body">
         <main className="reader-main">
           <article className="book-text">
-            {!section ? (
+            {!section && !save.setupDone ? (
+              <StartPage
+                gb={gb}
+                book={book}
+                onNavigate={navigate}
+                onCreate={() => setSetupOpen(true)}
+                onSkip={() => setSave((s) => ({ ...s, setupDone: true }))}
+              />
+            ) : !section ? (
               <Contents gb={gb} onNavigate={navigate} />
             ) : (
               <>
+                {!save.setupDone && (
+                  <div className="setup-banner">
+                    <span>You haven’t created a character yet.</span>
+                    <button type="button" className="primary" onClick={() => setSetupOpen(true)}>Create character</button>
+                  </div>
+                )}
                 <h1>{num !== undefined ? num : (gb.sectionTitles.get(save.section) ?? '')}</h1>
                 <BookContent
                   section={section}
@@ -156,8 +189,8 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
             <button type="button" className={tab === 'saves' ? 'on' : ''} onClick={() => openTab('saves')}>Bookmarks</button>
           </nav>
           {tab === 'chart' && (save.character
-            ? <ActionChart character={save.character} onChange={setCharacter} />
-            : <NoCharacter onCreate={() => setSave((s) => ({ ...s, setupDone: false }))} />)}
+            ? <ActionChart character={save.character} onChange={setCharacter} disciplineInfo={disciplines} bookCode={book.code} />
+            : <NoCharacter onCreate={() => setSetupOpen(true)} />)}
           {tab === 'combat' && (save.character
             ? <CombatPanel
                 key={fight?.key ?? 'manual'}
@@ -166,7 +199,7 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
                 onCharacterChange={setCharacter}
                 onClose={() => { setFight(undefined); setTab('chart'); setPanelOpen(false); }}
               />
-            : <NoCharacter onCreate={() => setSave((s) => ({ ...s, setupDone: false }))} />)}
+            : <NoCharacter onCreate={() => setSetupOpen(true)} />)}
           {tab === 'random' && <RandomNumber />}
           {tab === 'saves' && (
             <Bookmarks
@@ -180,11 +213,21 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
         </aside>
       </div>
 
-      {!save.setupDone && (
+      {setupOpen && (
         <CharacterSetup
           book={book}
           previous={previous}
-          onDone={(c) => setSave((s) => ({ ...s, setupDone: true, character: c ?? s.character }))}
+          disciplineInfo={disciplines}
+          onCancel={() => { setSetupOpen(false); setStartAfterSetup(undefined); }}
+          onDone={(c) => {
+            setSave((s) => ({ ...s, setupDone: true, character: c ?? s.character }));
+            setSetupOpen(false);
+            needsSetup.current = false;
+            if (startAfterSetup) {
+              setStartAfterSetup(undefined);
+              setTimeout(() => navigate(startAfterSetup));
+            }
+          }}
         />
       )}
     </div>
@@ -219,6 +262,43 @@ function Contents({ gb, onNavigate }: { gb: Gamebook; onNavigate: (id: string) =
         ))}
       </ul>
     </>
+  );
+}
+
+function StartPage({ gb, book, onNavigate, onCreate, onSkip }: {
+  gb: Gamebook; book: BookInfo; onNavigate: (id: string) => void; onCreate: () => void; onSkip: () => void;
+}) {
+  const story = gb.sections.get('tssf');
+  const rules = gb.contents.filter((c) => ['gamerulz', 'equipmnt', 'cmbtrulz', 'kaiwisdm'].includes(c.id));
+  return (
+    <div className="start-page">
+      <p className="book-kicker">Lone Wolf · Book {book.number}</p>
+      <h1>{gb.title}</h1>
+      <div className="start-actions">
+        <button type="button" className="primary" onClick={onCreate}>Create your character</button>
+        <button type="button" onClick={onSkip}>Read without a character</button>
+      </div>
+      {rules.length > 0 && (
+        <p className="hint">
+          Before you begin you may want to read{' '}
+          {rules.map((r, i) => (
+            <span key={r.id}>
+              {i > 0 && (i === rules.length - 1 ? ' and ' : ', ')}
+              <a href={`#${r.id}`} onClick={(e) => { e.preventDefault(); onNavigate(r.id); }}>{r.title}</a>
+            </span>
+          ))}.
+        </p>
+      )}
+      {story && (
+        <section className="story-so-far">
+          <h2>{gb.sectionTitles.get('tssf')}</h2>
+          <BookContent section={story} ctx={{ bookCode: book.code, onNavigate, onFight: () => {}, visited: new Set() }} />
+        </section>
+      )}
+      <div className="start-actions">
+        <button type="button" className="primary" onClick={onCreate}>Create your character</button>
+      </div>
+    </div>
   );
 }
 

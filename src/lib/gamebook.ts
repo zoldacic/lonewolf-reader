@@ -152,3 +152,49 @@ export function choicesIn(section: Element): string[] {
 export function isDeathSection(section: Element): boolean {
   return !!section.querySelector('.deadend') && choicesIn(section).length === 0;
 }
+
+const HEADING = /^H([1-6])$/;
+const headingLevel = (n: Node) => {
+  const m = n.nodeType === Node.ELEMENT_NODE ? HEADING.exec((n as Element).tagName) : null;
+  return m ? Number(m[1]) : undefined;
+};
+const normName = (s: string) => s.toLowerCase().replace(/[’']/g, "'").replace(/\s+/g, ' ').trim();
+
+/**
+ * Each discipline's description, taken from the book's own "Disciplines" rules section.
+ * Headings there may carry a note, e.g. "Deliverance (Advanced Curing)".
+ * Returns a map from discipline name to a <div> holding the description.
+ */
+export function disciplineInfo(gb: Gamebook, names: string[]): Map<string, Element> {
+  const out = new Map<string, Element>();
+  const pageId = gb.anchors.get('discplnz');
+  const page = pageId ? gb.sections.get(pageId) : undefined;
+  const start = page?.querySelector('#discplnz');
+  const startHeading = start && (headingLevel(start) ? start : start.closest('h1,h2,h3,h4,h5,h6'));
+  if (!page || !startHeading) return out;
+  const top = headingLevel(startHeading)!;
+
+  // Every heading between "Disciplines" and the next heading at its level or above.
+  const region: Node[] = [];
+  for (let n = startHeading.nextSibling; n; n = n.nextSibling) {
+    const lv = headingLevel(n);
+    if (lv !== undefined && lv <= top) break;
+    region.push(n);
+  }
+  const wanted = new Map(names.map((n) => [normName(n), n]));
+  region.forEach((node, i) => {
+    const lv = headingLevel(node);
+    if (lv === undefined) return;
+    const text = normName((node as Element).textContent ?? '').replace(/\s*\(.*\)$/, '');
+    const name = wanted.get(text);
+    if (!name || out.has(name)) return;
+    const div = page.ownerDocument.createElement('div');
+    for (let j = i + 1; j < region.length; j++) {
+      const l2 = headingLevel(region[j]);
+      if (l2 !== undefined && l2 <= lv) break;
+      div.appendChild(region[j].cloneNode(true));
+    }
+    out.set(name, div);
+  });
+  return out;
+}

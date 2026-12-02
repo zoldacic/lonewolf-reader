@@ -12,6 +12,10 @@ published by [Project Aon](https://www.projectaon.org/).
   jump-to-section box.
 - **Action Chart**: Combat Skill, Endurance, disciplines, weapons, backpack, meals, Gold Crowns,
   special items and notes. Warns when you go over a limit.
+- **Start page** for each new book: the book's own *The Story So Far* and links to the rules, then
+  create your character (or read without one).
+- **Discipline descriptions**: tap ⓘ next to any discipline (in character setup or on the Action
+  Chart) to read the book's own description of it.
 - **Character setup** for each book: roll stats or type in your own, pick disciplines, roll your
   Weaponskill weapon, or **continue from the previous book** (Endurance is restored to full, and you
   pick one new discipline).
@@ -20,8 +24,8 @@ published by [Project Aon](https://www.projectaon.org/).
   through the Combat Results Table round by round and updates your Endurance. You can also type in
   a number you rolled yourself.
 - **Random Number Table** (0–9).
-- **Auto-healing**: with Healing, Curing or Deliverance you gain +1 Endurance for each new section
-  that has no combat.
+- **Auto-healing**: with Healing (Kai) or Curing (Magnakai), and always from Grand Master on, you gain
+  +1 Endurance for each new section that has no combat (New Order: at most 10 per book).
 - **Saving**: progress is saved automatically in the browser. **Back** undoes your last move,
   including any Action Chart changes since. Named **bookmarks** let you return to a save point.
   There's a death screen when your adventure ends.
