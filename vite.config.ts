@@ -13,7 +13,8 @@ function gitSha(): string {
     return 'dev';
   }
 }
-const APP_VERSION = `${gitSha()}-${new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '')}`;
+const BUILT_AT = new Date().toISOString();
+const APP_VERSION = `${gitSha()}-${BUILT_AT.slice(0, 16).replace(/[-:T]/g, '')}`;
 
 // In dev, /aon/book/* is proxied to projectaon.org so the browser never makes a
 // cross-origin request (Project Aon does not send CORS headers). server/server.mjs
@@ -24,11 +25,11 @@ export default defineConfig({
     {
       name: 'version-json',
       generateBundle() {
-        this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ version: APP_VERSION }) });
+        this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ version: APP_VERSION, builtAt: BUILT_AT }) });
       },
     },
   ],
-  define: { __APP_VERSION__: JSON.stringify(APP_VERSION) },
+  define: { __APP_VERSION__: JSON.stringify(APP_VERSION), __APP_BUILT_AT__: JSON.stringify(BUILT_AT) },
   // GitHub Pages serves the app from /<repo>/; the workflow sets BASE_PATH.
   base: process.env.BASE_PATH ?? '/',
   server: {

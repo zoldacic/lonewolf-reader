@@ -5,7 +5,7 @@ import { sectionNumber } from '../lib/gamebook';
 import { deleteSave, loadSave } from '../lib/storage';
 import { createBackup, parseBackup, requestPersistentStorage, restoreBackup, saveBackupFile } from '../lib/backup';
 import { RULES } from '../lib/rules';
-import { APP_VERSION } from '../lib/version';
+import { APP_BUILT_AT, APP_VERSION, formatBuildTime } from '../lib/version';
 
 const SERIES: Series[] = ['kai', 'magnakai', 'grandmaster', 'neworder'];
 
@@ -130,7 +130,7 @@ export function Library({ onOpen }: { onOpen: (code: string) => void }) {
         {backupMsg && <p className="hint">{backupMsg}</p>}
       </section>
       <footer className="hint">
-        App version {APP_VERSION}.{' '}
+        App updated {formatBuildTime(APP_BUILT_AT)} (version {APP_VERSION.split('-')[0]}).{' '}
         Lone Wolf text and illustrations © Joe Dever and the illustrators, distributed by Project Aon under the
         {' '}<a href="https://www.projectaon.org/en/Main/License" target="_blank" rel="noreferrer">Project Aon License</a>.
       </footer>
