@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { BookInfo } from '../lib/books';
+import { unwrapSavedPage } from '../lib/savedpage';
 import { bookFromHtml } from '../lib/books';
 import { aonBookPage, storeBook } from '../lib/aon';
 
@@ -19,7 +20,7 @@ export function ImportBook({ book, onImported, onExit }: Props) {
     setBusy(true);
     setMsg(undefined);
     try {
-      const html = await file.text();
+      const html = unwrapSavedPage(await file.text());
       const found = bookFromHtml(html);
       if (found && found.code !== book.code) {
         throw new Error(`That file is ${found.number}. ${found.title}, not ${book.title}.`);

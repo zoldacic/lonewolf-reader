@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { BOOKS, bookFromHtml, type Series } from '../lib/books';
+import { unwrapSavedPage } from '../lib/savedpage';
 import { storeBook, storedBooks } from '../lib/aon';
 import { sectionNumber } from '../lib/gamebook';
 import { deleteSave, loadSave } from '../lib/storage';
@@ -23,7 +24,7 @@ export function Library({ onOpen }: { onOpen: (code: string) => void }) {
     const done: string[] = [];
     const failed: string[] = [];
     for (const f of Array.from(files ?? [])) {
-      const html = await f.text();
+      const html = unwrapSavedPage(await f.text());
       const book = bookFromHtml(html);
       try {
         if (!book) throw new Error();

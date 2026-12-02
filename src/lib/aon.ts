@@ -4,6 +4,7 @@
 // (e.g. GitHub Pages) the reader instead imports a file the user downloaded.
 // Either way the book is stored in the browser's Cache Storage and works offline.
 import { looksLikeBook } from './gamebook';
+import { unwrapSavedPage } from './savedpage';
 
 const CACHE = 'lwr-books-v2';
 const BASE = import.meta.env.BASE_URL;
@@ -21,10 +22,11 @@ async function openCache(): Promise<Cache | undefined> {
 
 export async function getStoredBook(code: string): Promise<string | undefined> {
   const hit = await (await openCache())?.match(bookUrl(code));
-  return hit?.text();
+  return hit ? unwrapSavedPage(await hit.text()) : undefined;
 }
 
-export async function storeBook(code: string, html: string): Promise<void> {
+export async function storeBook(code: string, file: string): Promise<void> {
+  const html = unwrapSavedPage(file);
   if (!looksLikeBook(html)) throw new Error('That file is not a Project Aon book.');
   await (await openCache())?.put(bookUrl(code), new Response(html, { headers: { 'Content-Type': 'text/html; charset=utf-8' } }));
 }
