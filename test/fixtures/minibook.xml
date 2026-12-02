@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE gamebook SYSTEM "gamebook.dtd" [
+  <!ENTITY % xhtml.links "IGNORE">
+  <!ENTITY link.project.website "https://www.projectaon.org/">
+]>
+<gamebook xml:lang="en-UK" version="0.12">
+ <meta>
+  <title>Test of the Dark</title>
+  <creator class="author">Someone</creator>
+ </meta>
+ <section id="title">
+  <meta><title>Test of the Dark</title></meta>
+  <data>
+   <section class="frontmatter" id="gamerulz">
+    <meta><title>The Game Rules</title></meta>
+    <data>
+     <p>Keep a record on your <a idref="action">Action Chart</a>. Visit &link.project.website; now&ellips;</p>
+     <section class="frontmatter" id="discplnz">
+      <meta><title>Kai Disciplines</title></meta>
+      <data>
+       <p>Lone Wolf<ch.apos/>s skills<ch.emdash/>choose five.</p>
+       <p id="hunting">Hunting lets you eat for free.</p>
+      </data>
+     </section>
+    </data>
+   </section>
+   <section class="frontmatter" id="action">
+    <meta><title>Action Chart</title></meta>
+    <data><p>Chart here.</p></data>
+   </section>
+   <section class="numbered" id="numbered">
+    <meta><title>Numbered Sections</title></meta>
+    <data>
+     <section class="numbered" id="sect1">
+      <meta><title>1</title></meta>
+      <data>
+       <p>You must hurry to the <typ class="attribute">King</typ>.</p>
+       <illustration class="float"><meta><creator>Gary Chalk</creator></meta>
+        <instance class="html" src="ill1.png" width="386" height="600" mime-type="image/png"/>
+        <instance class="pdf" src="ill1.pdf"/>
+       </illustration>
+       <choice idref="sect2">If you wish to fight, <link-text>turn to 2</link-text>.</choice>
+       <choice idref="sect3">If you wish to flee, <link-text>turn to 3</link-text>.</choice>
+      </data>
+     </section>
+     <section class="numbered" id="sect2">
+      <meta><title>2</title></meta>
+      <data>
+       <p>A Kraan attacks!<footref id="sect2-1" idref="sect2-1-foot">1</footref></p>
+       <combat><enemy>Kraan</enemy><enemy-attribute class="combatskill">16</enemy-attribute><enemy-attribute class="endurance">24</enemy-attribute></combat>
+       <choice idref="sect3">If you win, <link-text>turn to 3</link-text>.</choice>
+       <footnotes><footnote id="sect2-1-foot" idref="sect2-1"><p>Kraan are big.</p></footnote></footnotes>
+      </data>
+     </section>
+     <section class="numbered" id="sect3">
+      <meta><title>3</title></meta>
+      <data>
+       <p>You fall into a pit.</p>
+       <deadend>Your life and your quest end here.</deadend>
+      </data>
+     </section>
+    </data>
+   </section>
+  </data>
+ </section>
+</gamebook>

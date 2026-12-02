@@ -1,0 +1,106 @@
+import { useMemo, useState } from 'react';
+import type { BookInfo } from '../lib/books';
+import { carryOver, disciplinesToPick, newCharacter, rollStats, type Character } from '../lib/character';
+import { randomNumber } from '../lib/random';
+import { RULES, WEAPONSKILL_TABLE } from '../lib/rules';
+
+interface Props {
+  book: BookInfo;
+  /** Character from the previous book's save, if any. */
+  previous?: { book: BookInfo; character: Character };
+  onDone: (c: Character | undefined) => void;
+}
+
+export function CharacterSetup({ book, previous, onDone }: Props) {
+  const rules = RULES[book.series];
+  const [mode, setMode] = useState<'new' | 'carry'>(previous ? 'carry' : 'new');
+  const [stats, setStats] = useState(() => rollStats(book.series));
+  const base = useMemo(
+    () => (mode === 'carry' && previous ? carryOver(previous.character, book.series) : newCharacter(book.series, stats.combatSkill, stats.endurance)),
+    [mode, previous, book.series, stats],
+  );
+  const toPick = disciplinesToPick(base, book.series, mode === 'carry');
+  const [picked, setPicked] = useState<string[]>([]);
+  const [skilled, setSkilled] = useState<string>('');
+
+  const available = rules.disciplines.filter((d) => !base.disciplines.includes(d));
+  const wsName = rules.weaponskill?.name;
+  const needsWeapon = book.series === 'kai' && !!wsName && picked.includes(wsName) && base.skilledWeapons.length === 0;
+
+  const toggle = (d: string) =>
+    setPicked((p) => (p.includes(d) ? p.filter((x) => x !== d) : p.length < toPick ? [...p, d] : p));
+
+  const finish = () => {
+    const c: Character = {
+      ...base,
+      disciplines: [...base.disciplines, ...picked],
+      skilledWeapons: needsWeapon && skilled ? [skilled] : base.skilledWeapons,
+    };
+    onDone(c);
+  };
+
+  return (
+    <div className="modal-backdrop">
+      <div className="modal setup">
+        <h2>Prepare for {book.title}</h2>
+        {previous && (
+          <div className="tabs">
+            <button type="button" className={mode === 'carry' ? 'on' : ''} onClick={() => { setMode('carry'); setPicked([]); }}>
+              Continue from book {previous.book.number}
+            </button>
+            <button type="button" className={mode === 'new' ? 'on' : ''} onClick={() => { setMode('new'); setPicked([]); }}>
+              New character
+            </button>
+          </div>
+        )}
+
+        {mode === 'new' ? (
+          <div className="roll">
+            <p>
+              Combat Skill = {rules.baseCombatSkill} + a random number; Endurance = {rules.baseEndurance} + a random number.
+              You can also type in values you rolled yourself.
+            </p>
+            <label>Combat Skill <input type="number" value={stats.combatSkill} onChange={(e) => setStats({ ...stats, combatSkill: Number(e.target.value) || 0 })} /></label>
+            <label>Endurance <input type="number" value={stats.endurance} onChange={(e) => setStats({ ...stats, endurance: Number(e.target.value) || 0 })} /></label>
+            <button type="button" onClick={() => setStats(rollStats(book.series))}>Roll again</button>
+          </div>
+        ) : (
+          <p>
+            Combat Skill {base.combatSkill}, Endurance restored to {base.maxEndurance}. Items, gold and disciplines are kept.
+            {previous && previous.character.series !== book.series && ` You are entering the ${rules.label} series: earlier disciplines are kept aside.`}
+          </p>
+        )}
+
+        {toPick > 0 && (
+          <>
+            <h3>Choose {toPick} {rules.label} discipline{toPick > 1 ? 's' : ''} ({picked.length}/{toPick})</h3>
+            <div className="chips">
+              {available.map((d) => (
+                <label key={d} className={`chip ${picked.includes(d) ? 'on' : ''}`}>
+                  <input type="checkbox" checked={picked.includes(d)} onChange={() => toggle(d)} />
+                  {d}
+                </label>
+              ))}
+            </div>
+          </>
+        )}
+
+        {needsWeapon && (
+          <div className="roll">
+            <p>Weaponskill: your weapon is chosen from the Random Number Table.</p>
+            <button type="button" onClick={() => setSkilled(WEAPONSKILL_TABLE[randomNumber()])}>Pick weapon</button>
+            {skilled && <b>{skilled}</b>}
+          </div>
+        )}
+
+        <p className="hint">Add your starting equipment on the Action Chart after reading the book's Equipment section.</p>
+        <div className="modal-actions">
+          <button type="button" onClick={() => onDone(undefined)}>Read without a character</button>
+          <button type="button" className="primary" disabled={picked.length < toPick || (needsWeapon && !skilled)} onClick={finish}>
+            Start
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

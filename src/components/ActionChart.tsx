@@ -1,0 +1,75 @@
+import type { Character } from '../lib/character';
+import { backpackCount } from '../lib/character';
+import { RULES, WEAPONS } from '../lib/rules';
+import { ListEditor } from './ListEditor';
+
+interface Props {
+  character: Character;
+  onChange: (c: Character) => void;
+}
+
+function Stepper({ label, value, onChange, min = 0, max }: {
+  label: string; value: number; onChange: (v: number) => void; min?: number; max?: number;
+}) {
+  const clamp = (v: number) => Math.max(min, max === undefined ? v : Math.min(max, v));
+  return (
+    <div className="stepper" role="group" aria-label={label}>
+      <span>{label}</span>
+      <button type="button" aria-label={`Decrease ${label}`} onClick={() => onChange(clamp(value - 1))}>−</button>
+      <input type="number" aria-label={label} value={value} onChange={(e) => onChange(clamp(Number(e.target.value) || 0))} />
+      <button type="button" aria-label={`Increase ${label}`} onClick={() => onChange(clamp(value + 1))}>+</button>
+    </div>
+  );
+}
+
+export function ActionChart({ character: c, onChange }: Props) {
+  const r = RULES[c.series];
+  const set = <K extends keyof Character>(k: K, v: Character[K]) => onChange({ ...c, [k]: v });
+  const bp = backpackCount(c);
+  return (
+    <div className="panel action-chart">
+      <h2>Action Chart <small>({r.label})</small></h2>
+      <div className="stats">
+        <Stepper label="Combat Skill" value={c.combatSkill} onChange={(v) => set('combatSkill', v)} />
+        <Stepper label="Endurance" value={c.endurance} max={c.maxEndurance} onChange={(v) => set('endurance', v)} />
+        <Stepper label="Max Endurance" value={c.maxEndurance} min={1} onChange={(v) => onChange({ ...c, maxEndurance: v, endurance: Math.min(c.endurance, v) })} />
+        <Stepper label="Gold Crowns" value={c.gold} max={r.maxGold} onChange={(v) => set('gold', v)} />
+        <Stepper label="Meals" value={c.meals} onChange={(v) => set('meals', v)} />
+      </div>
+      <div className="ep-bar" title={`${c.endurance} / ${c.maxEndurance}`}>
+        <div style={{ width: `${Math.round((100 * c.endurance) / Math.max(1, c.maxEndurance))}%` }} />
+      </div>
+
+      <div className="list-editor">
+        <div className="list-head"><span>Disciplines</span><span className="muted">{c.disciplines.length}</span></div>
+        <div className="chips">
+          {r.disciplines.map((d) => (
+            <label key={d} className={`chip ${c.disciplines.includes(d) ? 'on' : ''}`}>
+              <input
+                type="checkbox"
+                checked={c.disciplines.includes(d)}
+                onChange={(e) => set('disciplines', e.target.checked ? [...c.disciplines, d] : c.disciplines.filter((x) => x !== d))}
+              />
+              {d}
+            </label>
+          ))}
+        </div>
+        {c.previousDisciplines.length > 0 && (
+          <p className="hint">Earlier disciplines: {c.previousDisciplines.join(', ')}</p>
+        )}
+      </div>
+
+      {r.weaponskill && c.disciplines.includes(r.weaponskill.name) && (
+        <ListEditor label={`${r.weaponskill.name} weapons`} items={c.skilledWeapons} suggestions={WEAPONS} onChange={(v) => set('skilledWeapons', v)} />
+      )}
+      <ListEditor label="Weapons" items={c.weapons} max={r.maxWeapons} suggestions={WEAPONS} onChange={(v) => set('weapons', v)} />
+      <div className="list-head"><span>Backpack (incl. meals)</span><span className={bp > r.maxBackpack ? 'warn' : 'muted'}>{bp}/{r.maxBackpack}</span></div>
+      <ListEditor label="Backpack items" items={c.backpack} onChange={(v) => set('backpack', v)} />
+      <ListEditor label="Special Items" items={c.specialItems} onChange={(v) => set('specialItems', v)} />
+      <label className="notes">
+        <span>Notes</span>
+        <textarea value={c.notes} rows={4} onChange={(e) => set('notes', e.target.value)} />
+      </label>
+    </div>
+  );
+}

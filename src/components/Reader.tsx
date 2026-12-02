@@ -1,0 +1,258 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { BOOKS, nextBook, type BookInfo } from '../lib/books';
+import { fetchBookXml } from '../lib/aon';
+import { canHeal, type Character } from '../lib/character';
+import {
+  choicesIn, combatsIn, isDeathSection, isNumberedId, parseGamebook, sectionNumber, sectionTitle,
+  type Enemy, type Gamebook,
+} from '../lib/gamebook';
+import {
+  addBookmark, emptySave, goBack, goTo, loadSave, removeBookmark, restoreBookmark, writeSave, type BookSave,
+} from '../lib/storage';
+import { ActionChart } from './ActionChart';
+import { CharacterSetup } from './CharacterSetup';
+import { CombatPanel } from './CombatPanel';
+import { RandomNumber } from './RandomNumber';
+import { XmlContent } from './XmlContent';
+
+export const CONTENTS = '__contents';
+type Tab = 'chart' | 'combat' | 'random' | 'saves';
+
+export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: () => void; onOpenBook: (code: string) => void }) {
+  const [gb, setGb] = useState<Gamebook>();
+  const [error, setError] = useState<string>();
+  const [save, setSave] = useState<BookSave>(() => loadSave(book.code) ?? emptySave(book.code, CONTENTS));
+  const [tab, setTab] = useState<Tab>('chart');
+  const [fight, setFight] = useState<{ enemy: Enemy; key: number }>();
+  const [scrollTo, setScrollTo] = useState<string>();
+  const [jump, setJump] = useState('');
+
+  useEffect(() => {
+    let live = true;
+    setGb(undefined);
+    setError(undefined);
+    fetchBookXml(book.code)
+      .then((xml) => live && setGb(parseGamebook(xml)))
+      .catch((e: unknown) => live && setError(e instanceof Error ? e.message : String(e)));
+    return () => { live = false; };
+  }, [book.code]);
+
+  useEffect(() => writeSave(save), [save]);
+
+  useEffect(() => {
+    const el = scrollTo ? document.getElementById(scrollTo) : undefined;
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    else document.querySelector('.reader-main')?.scrollTo({ top: 0 });
+  }, [save.section, scrollTo]);
+
+  const previous = useMemo(() => findPreviousCharacter(book), [book]);
+
+  const navigate = useCallback((idref: string) => {
+    if (!gb) return;
+    const target = idref === CONTENTS ? CONTENTS : gb.sections.has(idref) ? idref : gb.anchors.get(idref);
+    if (!target) return;
+    setFight(undefined);
+    setScrollTo(target === idref ? undefined : idref);
+    setSave((s) => {
+      let character = s.character;
+      const section = gb.sections.get(target);
+      // Healing-type disciplines restore 1 EP for each new section without combat.
+      if (character && section && isNumberedId(target) && !s.visited.includes(target) && canHeal(character)
+          && combatsIn(section).length === 0 && character.endurance > 0 && character.endurance < character.maxEndurance) {
+        character = { ...character, endurance: character.endurance + 1 };
+      }
+      return goTo(s, target, character);
+    });
+  }, [gb]);
+
+  const setCharacter = (c: Character) => setSave((s) => ({ ...s, character: c }));
+
+  if (error) {
+    return (
+      <div className="center-msg">
+        <p>{error}</p>
+        <p className="hint">The book is downloaded from projectaon.org through the app's local proxy. Check your internet connection.</p>
+        <button type="button" onClick={onExit}>Back to library</button>
+      </div>
+    );
+  }
+  if (!gb) return <div className="center-msg">Loading {book.title}…</div>;
+
+  const section = save.section === CONTENTS ? undefined : gb.sections.get(save.section);
+  const num = sectionNumber(save.section);
+  const visited = new Set(save.visited);
+  const dead = (section && isDeathSection(section)) || (save.character && save.character.endurance <= 0);
+  const finished = !!section && num !== undefined && !dead && choicesIn(section).length === 0 && num === gb.numberedCount;
+  const next = nextBook(book.code);
+
+  const finishBook = () => {
+    setSave((s) => ({ ...s, completed: true }));
+    if (next) onOpenBook(next.code);
+  };
+
+  const restart = () => {
+    if (!confirm('Restart this book? Your progress and character for this book will be reset (bookmarks are kept).')) return;
+    setSave((s) => ({ ...emptySave(book.code, CONTENTS), bookmarks: s.bookmarks }));
+  };
+
+  return (
+    <div className="reader">
+      <header className="topbar">
+        <button type="button" onClick={onExit} title="Library">☰ Library</button>
+        <button type="button" onClick={() => navigate(CONTENTS)}>Contents</button>
+        <button type="button" disabled={!save.history.length} onClick={() => { setScrollTo(undefined); setSave(goBack); }} title="Back (undoes changes made since)">← Back</button>
+        <span className="title">{book.number}. {gb.title}{num !== undefined ? ` — §${num}` : section ? ` — ${sectionTitle(section)}` : ''}</span>
+        <form onSubmit={(e) => { e.preventDefault(); if (jump) navigate(`sect${Number(jump)}`); setJump(''); }}>
+          <input className="small" placeholder="§" value={jump} onChange={(e) => setJump(e.target.value.replace(/\D/g, ''))} title="Go to section number" />
+        </form>
+        <button type="button" onClick={() => setSave((s) => addBookmark(s, num !== undefined ? `§${num}` : 'Bookmark'))}>★ Bookmark</button>
+      </header>
+
+      <div className="reader-body">
+        <main className="reader-main">
+          <article className="book-text">
+            {!section ? (
+              <Contents gb={gb} onNavigate={navigate} />
+            ) : (
+              <>
+                <h1>{num !== undefined ? num : sectionTitle(section)}</h1>
+                <XmlContent
+                  section={section}
+                  ctx={{
+                    bookCode: book.code,
+                    sectionId: save.section,
+                    onNavigate: navigate,
+                    onFight: (enemy) => { setFight({ enemy, key: Date.now() }); setTab('combat'); },
+                    visited,
+                  }}
+                />
+                {dead && (
+                  <div className="banner death">
+                    <b>Your adventure ends here.</b>
+                    <button type="button" disabled={!save.history.length} onClick={() => setSave(goBack)}>Go back</button>
+                    <button type="button" onClick={() => setTab('saves')}>Load a bookmark</button>
+                    <button type="button" onClick={restart}>Restart book</button>
+                  </div>
+                )}
+                {finished && (
+                  <div className="banner done">
+                    <b>You have completed {book.title}!</b>
+                    {next
+                      ? <button type="button" className="primary" onClick={finishBook}>Continue to {next.number}. {next.title}</button>
+                      : <button type="button" onClick={() => setSave((s) => ({ ...s, completed: true }))}>Mark as completed</button>}
+                  </div>
+                )}
+              </>
+            )}
+          </article>
+        </main>
+
+        <aside className="sidebar">
+          <nav className="tabs">
+            <button type="button" className={tab === 'chart' ? 'on' : ''} onClick={() => setTab('chart')}>Action Chart</button>
+            <button type="button" className={tab === 'combat' ? 'on' : ''} onClick={() => setTab('combat')}>Combat</button>
+            <button type="button" className={tab === 'random' ? 'on' : ''} onClick={() => setTab('random')}>Random</button>
+            <button type="button" className={tab === 'saves' ? 'on' : ''} onClick={() => setTab('saves')}>Bookmarks</button>
+          </nav>
+          {tab === 'chart' && (save.character
+            ? <ActionChart character={save.character} onChange={setCharacter} />
+            : <NoCharacter onCreate={() => setSave((s) => ({ ...s, setupDone: false }))} />)}
+          {tab === 'combat' && (save.character
+            ? <CombatPanel
+                key={fight?.key ?? 'manual'}
+                character={save.character}
+                enemy={fight?.enemy ?? (section && combatsIn(section)[0]) ?? { name: 'Enemy', combatSkill: 10, endurance: 10 }}
+                onCharacterChange={setCharacter}
+                onClose={() => { setFight(undefined); setTab('chart'); }}
+              />
+            : <NoCharacter onCreate={() => setSave((s) => ({ ...s, setupDone: false }))} />)}
+          {tab === 'random' && <RandomNumber />}
+          {tab === 'saves' && (
+            <Bookmarks
+              save={save}
+              onAdd={(label) => setSave((s) => addBookmark(s, label))}
+              onRestore={(id) => { setScrollTo(undefined); setSave((s) => restoreBookmark(s, id)); }}
+              onRemove={(id) => setSave((s) => removeBookmark(s, id))}
+              onRestart={restart}
+            />
+          )}
+        </aside>
+      </div>
+
+      {!save.setupDone && (
+        <CharacterSetup
+          book={book}
+          previous={previous}
+          onDone={(c) => setSave((s) => ({ ...s, setupDone: true, character: c ?? s.character }))}
+        />
+      )}
+    </div>
+  );
+}
+
+function findPreviousCharacter(book: BookInfo) {
+  // The latest earlier book with a saved character.
+  for (let n = book.number - 1; n >= 1; n--) {
+    const prev = bookForNumber(n);
+    const s = prev && loadSave(prev.code);
+    if (prev && s?.character) return { book: prev, character: s.character };
+  }
+  return undefined;
+}
+
+const bookForNumber = (n: number) => BOOKS.find((b) => b.number === n);
+
+function Contents({ gb, onNavigate }: { gb: Gamebook; onNavigate: (id: string) => void }) {
+  return (
+    <>
+      <h1>{gb.title}</h1>
+      <ul className="contents">
+        {gb.contents.map((c) => (
+          <li key={c.id}>
+            {c.numbered
+              ? <button type="button" className="primary" onClick={() => onNavigate('sect1')}>Begin the adventure (§1 of {gb.numberedCount})</button>
+              : <a href={`#${c.id}`} onClick={(e) => { e.preventDefault(); onNavigate(c.id); }}>{c.title}</a>}
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+function NoCharacter({ onCreate }: { onCreate: () => void }) {
+  return (
+    <div className="panel">
+      <p>You are reading without a character.</p>
+      <button type="button" className="primary" onClick={onCreate}>Create character</button>
+    </div>
+  );
+}
+
+function Bookmarks({ save, onAdd, onRestore, onRemove, onRestart }: {
+  save: BookSave; onAdd: (label: string) => void; onRestore: (id: string) => void; onRemove: (id: string) => void; onRestart: () => void;
+}) {
+  const [label, setLabel] = useState('');
+  return (
+    <div className="panel">
+      <h2>Bookmarks</h2>
+      <p className="hint">Your position, Action Chart and history are saved automatically. Bookmarks are extra save points you can return to.</p>
+      <form className="list-add" onSubmit={(e) => { e.preventDefault(); onAdd(label || `§${sectionNumber(save.section) ?? save.section}`); setLabel(''); }}>
+        <input value={label} onChange={(e) => setLabel(e.target.value)} placeholder="Bookmark name" />
+        <button type="submit">Save here</button>
+      </form>
+      <ul className="bookmarks">
+        {[...save.bookmarks].reverse().map((b) => (
+          <li key={b.id}>
+            <button type="button" className="link" onClick={() => onRestore(b.id)}>
+              <b>{b.label}</b>
+              <small>§{sectionNumber(b.snapshot.section) ?? b.snapshot.section} · {new Date(b.savedAt).toLocaleString()}
+                {b.snapshot.character ? ` · EP ${b.snapshot.character.endurance}` : ''}</small>
+            </button>
+            <button type="button" className="icon" title="Delete" onClick={() => onRemove(b.id)}>×</button>
+          </li>
+        ))}
+      </ul>
+      <button type="button" className="danger" onClick={onRestart}>Restart book</button>
+    </div>
+  );
+}

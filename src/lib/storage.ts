@@ -1,0 +1,90 @@
+import type { Character } from './character';
+
+export interface Snapshot {
+  section: string;
+  character?: Character;
+}
+
+export interface Bookmark {
+  id: string;
+  label: string;
+  savedAt: string;
+  snapshot: Snapshot;
+  history: Snapshot[];
+}
+
+export interface BookSave {
+  code: string;
+  section: string;
+  character?: Character;
+  /** Previous positions; "Back" pops one and restores its character state. */
+  history: Snapshot[];
+  visited: string[];
+  bookmarks: Bookmark[];
+  completed: boolean;
+  /** Set once the character-setup step for this book has been done or skipped. */
+  setupDone: boolean;
+}
+
+const KEY = (code: string) => `lwr.save.${code}`;
+
+export function emptySave(code: string, section = 'title'): BookSave {
+  return { code, section, history: [], visited: [], bookmarks: [], completed: false, setupDone: false };
+}
+
+export function loadSave(code: string, store: Storage = localStorage): BookSave | undefined {
+  const raw = store.getItem(KEY(code));
+  if (!raw) return undefined;
+  try {
+    return { ...emptySave(code), ...JSON.parse(raw) } as BookSave;
+  } catch {
+    return undefined;
+  }
+}
+
+export function writeSave(save: BookSave, store: Storage = localStorage): void {
+  store.setItem(KEY(save.code), JSON.stringify(save));
+}
+
+export function deleteSave(code: string, store: Storage = localStorage): void {
+  store.removeItem(KEY(code));
+}
+
+/** Move to a section, remembering where we came from. */
+export function goTo(save: BookSave, section: string, character = save.character): BookSave {
+  if (section === save.section) return save;
+  return {
+    ...save,
+    history: [...save.history, { section: save.section, character: save.character }].slice(-500),
+    section,
+    character,
+    visited: save.visited.includes(section) ? save.visited : [...save.visited, section],
+  };
+}
+
+export function goBack(save: BookSave): BookSave {
+  const prev = save.history[save.history.length - 1];
+  if (!prev) return save;
+  return { ...save, history: save.history.slice(0, -1), section: prev.section, character: prev.character };
+}
+
+export function addBookmark(save: BookSave, label: string, now = new Date()): BookSave {
+  const bm: Bookmark = {
+    id: `${now.getTime()}-${Math.random().toString(36).slice(2, 7)}`,
+    label,
+    savedAt: now.toISOString(),
+    snapshot: { section: save.section, character: save.character },
+    history: save.history,
+  };
+  return { ...save, bookmarks: [...save.bookmarks, bm] };
+}
+
+export function restoreBookmark(save: BookSave, id: string): BookSave {
+  const bm = save.bookmarks.find((b) => b.id === id);
+  if (!bm) return save;
+  return { ...save, section: bm.snapshot.section, character: bm.snapshot.character, history: bm.history };
+}
+
+export function removeBookmark(save: BookSave, id: string): BookSave {
+  return { ...save, bookmarks: save.bookmarks.filter((b) => b.id !== id) };
+}
