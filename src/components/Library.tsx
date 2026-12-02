@@ -91,11 +91,15 @@ export function Library({ onOpen }: { onOpen: (code: string) => void }) {
                 <div key={b.code} className={`book-card ${s?.completed ? 'completed' : ''}`}>
                   <button type="button" className="book-open" onClick={() => onOpen(b.code)}>
                     <span className="book-num">{b.number}</span>
-                    <span className="book-title">{b.title}</span>
-                    <span className="book-status">
-                      {status}
-                      {s?.character && ` · CS ${s.character.combatSkill} EP ${s.character.endurance}/${s.character.maxEndurance}`}
-                      {cached.has(b.code) && <span title="Stored on this device" className="dl"> ✓ on device</span>}
+                    <span className="book-text-col">
+                      <span className="book-title">{b.title}</span>
+                      {(status || s?.character || cached.has(b.code)) && (
+                        <span className="book-status">
+                          {status}
+                          {s?.character && `${status ? ' · ' : ''}CS ${s.character.combatSkill} EP ${s.character.endurance}/${s.character.maxEndurance}`}
+                          {cached.has(b.code) && <span title="Stored on this device" className="dl">{status || s?.character ? ' · ' : ''}✓ on device</span>}
+                        </span>
+                      )}
                     </span>
                   </button>
                   {s && (

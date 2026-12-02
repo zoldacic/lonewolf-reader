@@ -51,7 +51,6 @@ export function ImportBook({ book, reason, onImported, onExit }: Props) {
     <div className="import-page">
       <div className="panel import-box">
         <h2>{book.number}. {book.title}</h2>
-        <p>This book isn't on this device yet, and it can't be downloaded automatically here.</p>
         <ol>
           <li>
             <b>Long-press</b> this link and choose <i>Download link</i> (Android) or <i>Download Linked File</i> (iPhone):

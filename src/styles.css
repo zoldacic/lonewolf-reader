@@ -43,10 +43,11 @@ input.small, .stepper input { width: 3.6rem; }
 .book-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 0.6rem; }
 .book-card { display: flex; align-items: stretch; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; }
 .book-card.completed { border-color: var(--ok); }
-.book-open { flex: 1; display: grid; grid-template-columns: 2.2rem 1fr; text-align: left; background: none; border: none; padding: 0.6rem; }
-.book-num { grid-row: span 2; font-family: Georgia, serif; font-size: 1.5rem; color: var(--accent); }
+.book-open { flex: 1; display: flex; align-items: center; gap: 0.6rem; text-align: left; background: none; border: none; padding: 0.6rem; }
+.book-num { flex: 0 0 2rem; text-align: center; font-family: Georgia, serif; font-size: 1.5rem; line-height: 1; color: var(--accent); }
+.book-text-col { display: flex; flex-direction: column; gap: 0.15rem; min-width: 0; }
 .book-title { font-weight: 600; }
-.book-status { color: var(--muted); font-size: 0.8rem; min-height: 1em; }
+.book-status { color: var(--muted); font-size: 0.8rem; }
 .library footer { margin-top: 2rem; }
 
 /* Reader */
