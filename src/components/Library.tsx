@@ -3,6 +3,7 @@ import { BOOKS, bookFromHtml, type Series } from '../lib/books';
 import { storeBook, storedBooks } from '../lib/aon';
 import { sectionNumber } from '../lib/gamebook';
 import { deleteSave, loadSave } from '../lib/storage';
+import { createBackup, parseBackup, requestPersistentStorage, restoreBackup, saveBackupFile } from '../lib/backup';
 import { RULES } from '../lib/rules';
 
 const SERIES: Series[] = ['kai', 'magnakai', 'grandmaster', 'neworder'];
@@ -11,6 +12,7 @@ export function Library({ onOpen }: { onOpen: (code: string) => void }) {
   const [cached, setCached] = useState<Set<string>>(new Set());
   const [tick, setTick] = useState(0);
   const [msg, setMsg] = useState<string>();
+  const [backupMsg, setBackupMsg] = useState<string>();
 
   useEffect(() => {
     storedBooks(BOOKS.map((b) => b.code)).then(setCached);
@@ -32,6 +34,34 @@ export function Library({ onOpen }: { onOpen: (code: string) => void }) {
     }
     setMsg([done.length && `Imported: ${done.join(', ')}.`, failed.length && `Not recognised as a Lone Wolf book: ${failed.join(', ')}.`].filter(Boolean).join(' '));
     setTick((t) => t + 1);
+    if (done.length) void requestPersistentStorage();
+  };
+
+  const backup = async () => {
+    const b = createBackup();
+    const n = Object.keys(b.saves).length;
+    if (!n) {
+      setBackupMsg('There is no progress to back up yet.');
+      return;
+    }
+    const how = await saveBackupFile(b);
+    setBackupMsg(how === 'cancelled' ? undefined : `Backed up progress for ${n} book${n > 1 ? 's' : ''}.`);
+  };
+
+  const restore = async (file: File | undefined) => {
+    if (!file) return;
+    try {
+      const b = parseBackup(await file.text());
+      const codes = Object.keys(b.saves);
+      if (!codes.length) throw new Error('That backup contains no progress.');
+      const names = codes.map((c) => BOOKS.find((x) => x.code === c)!.number).sort((a, z) => a - z).join(', ');
+      if (!confirm(`Restore progress for book${codes.length > 1 ? 's' : ''} ${names}? Current progress for ${codes.length > 1 ? 'those books' : 'that book'} will be replaced.`)) return;
+      restoreBackup(b);
+      setBackupMsg(`Restored progress for book${codes.length > 1 ? 's' : ''} ${names}.`);
+      setTick((t) => t + 1);
+    } catch (e) {
+      setBackupMsg(e instanceof Error ? e.message : String(e));
+    }
   };
 
   return (
@@ -79,6 +109,21 @@ export function Library({ onOpen }: { onOpen: (code: string) => void }) {
           </div>
         </section>
       ))}
+      <section className="backup">
+        <h2>Your progress</h2>
+        <p className="hint">
+          Characters, positions and bookmarks are saved on this device. Keep a backup file to protect them
+          or move them to another phone. Books aren't included; import them again from Project Aon.
+        </p>
+        <div className="backup-actions">
+          <button type="button" onClick={backup}>Back up progress</button>
+          <label className="file-button secondary">
+            Restore from backup…
+            <input type="file" accept=".json,application/json" onChange={(e) => { void restore(e.target.files?.[0]); e.target.value = ''; }} />
+          </label>
+        </div>
+        {backupMsg && <p className="hint">{backupMsg}</p>}
+      </section>
       <footer className="hint">
         Lone Wolf text and illustrations © Joe Dever and the illustrators, distributed by Project Aon under the
         {' '}<a href="https://www.projectaon.org/en/Main/License" target="_blank" rel="noreferrer">Project Aon License</a>.

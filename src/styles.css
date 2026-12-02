@@ -163,6 +163,11 @@ input.small, .stepper input { width: 3.6rem; }
 .modal-actions { display: flex; justify-content: space-between; margin-top: 1rem; }
 .center-msg { height: 100vh; display: grid; place-content: center; text-align: center; gap: 0.5rem; }
 
+/* Backup */
+.backup { margin-top: 2rem; border-top: 1px solid var(--border); }
+.backup-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; }
+.file-button.secondary { background: var(--panel-2); color: var(--text); border: 1px solid var(--border); font-weight: normal; padding: 0.35rem 0.7rem; margin: 0; }
+
 /* Import */
 .file-button { display: inline-block; background: var(--accent); color: #1b1712; font-weight: 600; border-radius: 6px; padding: 0.45rem 0.9rem; cursor: pointer; margin: 0.4rem 0; }
 .file-button input { display: none; }

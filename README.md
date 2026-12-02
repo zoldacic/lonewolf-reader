@@ -38,7 +38,11 @@ Every push to `main` runs the tests, builds the app and publishes it with GitHub
    *Download link* / *Download Linked File*, then tap *Choose book file…* and pick the download.
    You can also import several downloaded books at once from the library.
 
-Books are stored on the phone; nothing is uploaded anywhere.
+Books and progress are stored on the phone; nothing is uploaded anywhere. App updates keep both.
+The app asks the browser to keep its data even when space runs low. Use **Back up progress** in the
+library to save characters, positions and bookmarks to a file (on phones this opens the share sheet,
+e.g. to save to Drive or Files), and **Restore from backup…** to bring them back or move them to
+another phone. Books aren't in the backup; import them again.
 
 **Why the import step?** projectaon.org doesn't let other websites download its files (no CORS
 headers), and GitHub Pages can only serve fixed files, so it can't relay the download.
