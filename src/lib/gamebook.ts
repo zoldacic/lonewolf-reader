@@ -1,62 +1,13 @@
-// Parsing of Project Aon gamebook XML (the "gamebook" DTD).
-
-/** Replacement text for Project Aon's <ch.*> (self-closing) character elements and the matching entities. */
-export const CHARS: Record<string, string> = {
-  apos: '’', nbsp: ' ', ellips: '…', endash: '–', emdash: '—',
-  lsquot: '‘', rsquot: '’', ldquot: '“', rdquot: '”', minus: '−',
-  ampersand: '&', thinspace: ' ', frac12: '½', frac14: '¼', frac34: '¾',
-  plusmn: '±', times: '×', copy: '©', eacute: 'é', egrave: 'è', ecirc: 'ê',
-  aacute: 'á', agrave: 'à', acirc: 'â', auml: 'ä', ouml: 'ö', uuml: 'ü',
-  oacute: 'ó', ograve: 'ò', iacute: 'í', uacute: 'ú', ccedil: 'ç', ntilde: 'ñ',
-  aelig: 'æ', deg: '°', frac116: '1⁄16', lellips: '…', blankline: '_______',
-  emdash2: '——', lsaquo: '‹', rsaquo: '›', laquo: '«', raquo: '»',
-  half: '½', quot: '"', mdash: '—', ndash: '–', hellip: '…',
-  lsquo: '‘', rsquo: '’', ldquo: '“', rdquo: '”',
-};
-
-const XML_BUILTIN = new Set(['amp', 'lt', 'gt', 'quot', 'apos']);
-
-/**
- * Make Project Aon XML parseable by DOMParser: the files reference an external
- * DTD and use entities declared there, which a browser will not load.
- */
-export function preprocessXml(text: string): string {
-  return text
-    .replace(/<!DOCTYPE[^[>]*(\[[\s\S]*?\]\s*)?>/, '')
-    .replace(/&([A-Za-z][\w.-]*);/g, (whole, name: string) => {
-      if (XML_BUILTIN.has(name)) return whole;
-      const ch = CHARS[name.replace(/^ch\./, '')];
-      if (ch === undefined) return '';
-      return ch === '&' ? '&amp;' : ch;
-    });
-}
-
-/** Text content with <ch.*> (self-closing) elements expanded. */
-export function textOf(node: Node): string {
-  if (node.nodeType === Node.TEXT_NODE || node.nodeType === Node.CDATA_SECTION_NODE) {
-    return node.nodeValue ?? '';
-  }
-  if (node.nodeType !== Node.ELEMENT_NODE) return '';
-  const el = node as Element;
-  if (el.tagName.startsWith('ch.')) return CHARS[el.tagName.slice(3)] ?? '';
-  let s = '';
-  el.childNodes.forEach((c) => (s += textOf(c)));
-  return s;
-}
-
-export function childElements(el: Element, tag?: string): Element[] {
-  return Array.from(el.children).filter((c) => !tag || c.tagName === tag);
-}
-
-export function sectionTitle(section: Element): string {
-  const meta = childElements(section, 'meta')[0];
-  const title = meta && childElements(meta, 'title')[0];
-  return title ? textOf(title).trim() : section.getAttribute('id') ?? '';
-}
-
-export function sectionData(section: Element): Element | undefined {
-  return childElements(section, 'data')[0];
-}
+// Parsing of Project Aon's single-page "xhtml-simple" book edition
+// (https://www.projectaon.org/en/xhtml-simple/lw/<code>.htm).
+//
+// Layout of that file:
+//   <h1><a id="title">Book title</a></h1>
+//   <div class="frontmatter"><h2><a id="gamerulz">The Game Rules</a></h2> ...</div>   (several)
+//   <div class="numbered"><h2>Numbered Sections</h2>
+//     <h3><a id="sect1">1</a></h3> <p>...</p> <p class="choice">... <a href="#sect141">turn to 141</a></p> ...
+//   </div>
+//   <div class="backmatter">...</div>
 
 export interface Enemy {
   name: string;
@@ -67,16 +18,19 @@ export interface Enemy {
 export interface ContentsEntry {
   id: string;
   title: string;
-  /** The container of all numbered sections; navigate to the first one instead. */
+  /** A container of numbered sections (most books have one, Book 5 has two parts). */
   numbered: boolean;
+  /** For numbered containers: the first section in it. */
+  start?: string;
 }
 
 export interface Gamebook {
   title: string;
-  /** Viewable sections: front/back matter pages and numbered sections. */
+  /** Viewable sections (front/back matter pages and numbered sections), each wrapped in a <div>. */
   sections: Map<string, Element>;
+  sectionTitles: Map<string, string>;
   contents: ContentsEntry[];
-  /** Maps any element id (anchor, footnote, section) to the viewable section containing it. */
+  /** Maps any element id (anchor, footnote, sub-heading) to the viewable section containing it. */
   anchors: Map<string, string>;
   numberedCount: number;
 }
@@ -88,94 +42,113 @@ export function sectionNumber(id: string): number | undefined {
   return isNumberedId(id) ? Number(id.slice(4)) : undefined;
 }
 
-export function parseGamebook(xmlText: string): Gamebook {
-  const doc = new DOMParser().parseFromString(preprocessXml(xmlText), 'application/xml');
-  const err = doc.getElementsByTagName('parsererror')[0];
-  if (err) throw new Error(`Could not parse book XML: ${err.textContent?.slice(0, 200)}`);
-  const root = doc.documentElement;
-  if (root.tagName !== 'gamebook') throw new Error(`Not a gamebook (root is <${root.tagName}>)`);
+const clean = (s: string | null | undefined) => (s ?? '').replace(/\s+/g, ' ').trim();
 
-  const gbMeta = childElements(root, 'meta')[0];
-  const gbTitle = gbMeta && childElements(gbMeta, 'title')[0];
+/** The id of a heading: from its <a id>, or its own id. */
+function headingId(h: Element): string | undefined {
+  return h.querySelector('a[id]')?.getAttribute('id') ?? h.getAttribute('id') ?? undefined;
+}
 
-  // Top-level pages are the children of the root wrapper section's <data>
-  // (if there is a wrapper), otherwise the top-level sections themselves.
-  const top = childElements(root, 'section');
-  let pages: Element[] = top;
-  if (top.length === 1) {
-    const data = sectionData(top[0]);
-    const inner = data ? childElements(data, 'section') : [];
-    if (inner.length) pages = inner;
-  }
+/** Quick check that a file is a Project Aon single-page book. */
+export function looksLikeBook(html: string): boolean {
+  return /class="numbered"/.test(html) && /id="sect1"/.test(html);
+}
+
+export function parseGamebook(html: string): Gamebook {
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  const body = doc.body;
+  if (!body.querySelector('div.numbered')) throw new Error('This file is not a Project Aon book (no numbered sections found).');
 
   const sections = new Map<string, Element>();
+  const sectionTitles = new Map<string, string>();
   const contents: ContentsEntry[] = [];
-  for (const p of pages) {
-    const id = p.getAttribute('id');
-    if (!id) continue;
-    const numberedContainer = p.getAttribute('class') === 'numbered' && !isNumberedId(id);
-    contents.push({ id, title: sectionTitle(p), numbered: numberedContainer });
-    if (!numberedContainer) sections.set(id, p);
-  }
   let numberedCount = 0;
-  for (const s of Array.from(root.getElementsByTagName('section'))) {
-    const id = s.getAttribute('id');
-    if (isNumberedId(id)) {
-      sections.set(id, s);
-      numberedCount++;
+
+  const wrap = (id: string, title: string, nodes: Node[]) => {
+    const div = doc.createElement('div');
+    div.setAttribute('data-section', id);
+    for (const n of nodes) div.appendChild(n);
+    sections.set(id, div);
+    sectionTitles.set(id, title);
+  };
+
+  const pages = Array.from(body.children).filter(
+    (d) => d.tagName === 'DIV' && /\b(frontmatter|numbered|backmatter)\b/.test(d.className),
+  );
+  for (const div of pages) {
+    const h2 = Array.from(div.children).find((c) => c.tagName === 'H2');
+    const id = h2 && headingId(h2);
+    if (/\bnumbered\b/.test(div.className)) {
+      const entry: ContentsEntry = { id: id ?? `numbered${contents.length}`, title: clean(h2?.textContent) || 'Numbered Sections', numbered: true };
+      contents.push(entry);
+      // Split the numbered container at each <h3><a id="sectN">.
+      let current: { id: string; nodes: Node[] } | undefined;
+      const flush = () => {
+        if (!current) return;
+        wrap(current.id, String(sectionNumber(current.id)), current.nodes);
+        numberedCount++;
+      };
+      for (const node of Array.from(div.childNodes)) {
+        if (node === h2) continue;
+        const el = node.nodeType === Node.ELEMENT_NODE ? (node as Element) : undefined;
+        const hid = el?.tagName === 'H3' ? headingId(el) : undefined;
+        if (hid && isNumberedId(hid)) {
+          flush();
+          entry.start ??= hid;
+          current = { id: hid, nodes: [] };
+        } else if (current) {
+          current.nodes.push(node);
+        }
+      }
+      flush();
+    } else if (id && h2) {
+      // The book's own table of contents has no id; the app shows its own.
+      const title = clean(h2.textContent);
+      contents.push({ id, title, numbered: false });
+      wrap(id, title, Array.from(div.childNodes).filter((n) => n !== h2));
     }
   }
 
   const anchors = new Map<string, string>();
-  for (const el of Array.from(root.querySelectorAll('[id]'))) {
-    let cur: Element | null = el;
-    while (cur && !(cur.tagName === 'section' && sections.has(cur.getAttribute('id')!))) {
-      cur = cur.parentElement;
+  for (const [sid, el] of sections) {
+    anchors.set(sid, sid);
+    for (const a of Array.from(el.querySelectorAll('[id]'))) {
+      if (!anchors.has(a.getAttribute('id')!)) anchors.set(a.getAttribute('id')!, sid);
     }
-    if (cur) anchors.set(el.getAttribute('id')!, cur.getAttribute('id')!);
   }
 
   return {
-    title: gbTitle ? textOf(gbTitle).trim() : contents[0]?.title ?? 'Untitled',
+    title: clean(body.querySelector('h1')?.textContent) || clean(doc.title) || 'Untitled',
     sections,
+    sectionTitles,
     contents,
     anchors,
     numberedCount,
   };
 }
 
-/** Enemies from the <combat> elements directly in a section's data. */
-export function combatsIn(section: Element): Enemy[] {
-  const data = sectionData(section);
-  if (!data) return [];
-  return Array.from(data.getElementsByTagName('combat'))
-    .filter((c) => c.closest('section') === section)
-    .map(parseCombat);
+/** Parse "Kraan: COMBAT SKILL 16 ENDURANCE 24" (with optional "(TARGET points)"-style notes). */
+export function parseCombatText(text: string): Enemy | undefined {
+  const t = text.replace(/ /g, ' ').replace(/\s+/g, ' ').trim();
+  const m = /^(.*?):?\s*COMBAT SKILL\s*(\d+)\s*ENDURANCE(?:\s*\([^)]*\))?\s*(\d+)/i.exec(t);
+  if (!m) return undefined;
+  return { name: m[1].trim() || 'Enemy', combatSkill: Number(m[2]), endurance: Number(m[3]) };
 }
 
-export function parseCombat(combat: Element): Enemy {
-  const attr = (cls: string) => {
-    const a = childElements(combat, 'enemy-attribute').find((e) => e.getAttribute('class') === cls);
-    return a ? parseInt(textOf(a), 10) || 0 : 0;
-  };
-  const enemy = childElements(combat, 'enemy')[0];
-  return {
-    name: enemy ? textOf(enemy).trim() : 'Enemy',
-    combatSkill: attr('combatskill'),
-    endurance: attr('endurance'),
-  };
+/** Enemies from the combat lines in a section. */
+export function combatsIn(section: Element): Enemy[] {
+  return Array.from(section.querySelectorAll('.combat'))
+    .map((p) => parseCombatText(p.textContent ?? ''))
+    .filter((e): e is Enemy => !!e);
 }
 
 /** Section ids that a section's choices lead to. */
 export function choicesIn(section: Element): string[] {
-  const data = sectionData(section);
-  if (!data) return [];
-  return Array.from(data.getElementsByTagName('choice'))
-    .map((c) => c.getAttribute('idref'))
-    .filter((x): x is string => !!x);
+  return Array.from(section.querySelectorAll('.choice a[href^="#"]'))
+    .map((a) => a.getAttribute('href')!.slice(1))
+    .filter(Boolean);
 }
 
 export function isDeathSection(section: Element): boolean {
-  const data = sectionData(section);
-  return !!data && data.getElementsByTagName('deadend').length > 0 && choicesIn(section).length === 0;
+  return !!section.querySelector('.deadend') && choicesIn(section).length === 0;
 }

@@ -14,7 +14,7 @@ interface Props {
   onClose: () => void;
 }
 
-const fmt = (l: Loss) => (l === 'K' ? 'K' : `−${l}`);
+const fmt = (l: Loss) => (l === 'K' ? 'K' : l === 0 ? '0' : `−${l}`);
 
 export function CombatPanel({ character, enemy: initial, onCharacterChange, onClose }: Props) {
   const r = RULES[character.series];

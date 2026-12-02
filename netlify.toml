@@ -1,0 +1,11 @@
+# Optional: hosting on Netlify instead of GitHub Pages. Netlify can relay book
+# downloads from projectaon.org, so books download automatically (no import step).
+[build]
+  command = "npm ci && npm test && npm run build"
+  publish = "dist"
+
+[[redirects]]
+  from = "/aon/book/:file"
+  to = "https://www.projectaon.org/en/xhtml-simple/lw/:file"
+  status = 200
+  force = true

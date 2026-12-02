@@ -163,9 +163,28 @@ input.small, .stepper input { width: 3.6rem; }
 .modal-actions { display: flex; justify-content: space-between; margin-top: 1rem; }
 .center-msg { height: 100vh; display: grid; place-content: center; text-align: center; gap: 0.5rem; }
 
+/* Import */
+.file-button { display: inline-block; background: var(--accent); color: #1b1712; font-weight: 600; border-radius: 6px; padding: 0.45rem 0.9rem; cursor: pointer; margin: 0.4rem 0; }
+.file-button input { display: none; }
+.import-page { min-height: 100vh; display: grid; place-items: center; padding: 1rem; }
+.import-box { max-width: 520px; background: var(--panel); border: 1px solid var(--border); border-radius: 10px; }
+.import-box li { margin-bottom: 0.8rem; }
+
 @media (max-width: 900px) {
-  .reader-body { flex-direction: column; }
-  .sidebar { width: auto; border-left: none; border-top: 1px solid var(--border); max-height: 45vh; }
-  .book-text { padding: 1.2rem; }
-  .reader-main { padding: 0.5rem; }
+  .wide { display: none; }
+  .topbar { gap: 0.3rem; padding: 0.4rem; padding-top: max(0.4rem, env(safe-area-inset-top)); }
+  .topbar button { padding: 0.35rem 0.55rem; }
+  .topbar .title { font-size: 0.9rem; }
+  .reader-main { padding: 0 0 4rem; }
+  .book-text { padding: 1.2rem 1rem 2rem; border-radius: 0; font-size: 1.05rem; }
+  /* Side panel becomes a bottom sheet. */
+  .sidebar {
+    position: fixed; left: 0; right: 0; bottom: 0; width: auto; max-height: 75vh;
+    border-left: none; border-top: 1px solid var(--border); border-radius: 12px 12px 0 0;
+    box-shadow: 0 -6px 24px rgba(0, 0, 0, 0.5); z-index: 5;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .sidebar:not(.open) > :not(.tabs) { display: none; }
+  .sidebar .tabs { border-radius: 12px 12px 0 0; }
+  .library { padding: 1rem 0.7rem; }
 }

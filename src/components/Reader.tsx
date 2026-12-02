@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { BOOKS, nextBook, type BookInfo } from '../lib/books';
-import { fetchBookXml } from '../lib/aon';
+import { loadBook } from '../lib/aon';
 import { canHeal, type Character } from '../lib/character';
 import {
-  choicesIn, combatsIn, isDeathSection, isNumberedId, parseGamebook, sectionNumber, sectionTitle,
+  choicesIn, combatsIn, isDeathSection, isNumberedId, parseGamebook, sectionNumber,
   type Enemy, type Gamebook,
 } from '../lib/gamebook';
 import {
@@ -13,7 +13,8 @@ import { ActionChart } from './ActionChart';
 import { CharacterSetup } from './CharacterSetup';
 import { CombatPanel } from './CombatPanel';
 import { RandomNumber } from './RandomNumber';
-import { XmlContent } from './XmlContent';
+import { BookContent } from './BookContent';
+import { ImportBook } from './ImportBook';
 
 export const CONTENTS = '__contents';
 type Tab = 'chart' | 'combat' | 'random' | 'saves';
@@ -23,7 +24,14 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
   const [error, setError] = useState<string>();
   const [save, setSave] = useState<BookSave>(() => loadSave(book.code) ?? emptySave(book.code, CONTENTS));
   const [tab, setTab] = useState<Tab>('chart');
+  // On phones the side panel is a bottom sheet that can be closed.
+  const [panelOpen, setPanelOpen] = useState(false);
+  const openTab = (t: Tab) => {
+    setPanelOpen((open) => !(open && t === tab));
+    setTab(t);
+  };
   const [fight, setFight] = useState<{ enemy: Enemy; key: number }>();
+  const [reload, setReload] = useState(0);
   const [scrollTo, setScrollTo] = useState<string>();
   const [jump, setJump] = useState('');
 
@@ -31,11 +39,11 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
     let live = true;
     setGb(undefined);
     setError(undefined);
-    fetchBookXml(book.code)
-      .then((xml) => live && setGb(parseGamebook(xml)))
+    loadBook(book.code)
+      .then((html) => live && setGb(parseGamebook(html)))
       .catch((e: unknown) => live && setError(e instanceof Error ? e.message : String(e)));
     return () => { live = false; };
-  }, [book.code]);
+  }, [book.code, reload]);
 
   useEffect(() => writeSave(save), [save]);
 
@@ -68,13 +76,7 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
   const setCharacter = (c: Character) => setSave((s) => ({ ...s, character: c }));
 
   if (error) {
-    return (
-      <div className="center-msg">
-        <p>{error}</p>
-        <p className="hint">The book is downloaded from projectaon.org through the app's local proxy. Check your internet connection.</p>
-        <button type="button" onClick={onExit}>Back to library</button>
-      </div>
-    );
+    return <ImportBook book={book} reason={error} onImported={() => setReload((n) => n + 1)} onExit={onExit} />;
   }
   if (!gb) return <div className="center-msg">Loading {book.title}…</div>;
 
@@ -98,14 +100,14 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
   return (
     <div className="reader">
       <header className="topbar">
-        <button type="button" onClick={onExit} title="Library">☰ Library</button>
-        <button type="button" onClick={() => navigate(CONTENTS)}>Contents</button>
-        <button type="button" disabled={!save.history.length} onClick={() => { setScrollTo(undefined); setSave(goBack); }} title="Back (undoes changes made since)">← Back</button>
-        <span className="title">{book.number}. {gb.title}{num !== undefined ? ` — §${num}` : section ? ` — ${sectionTitle(section)}` : ''}</span>
+        <button type="button" onClick={onExit} title="Library">☰<span className="wide"> Library</span></button>
+        <button type="button" onClick={() => navigate(CONTENTS)} title="Contents">≡<span className="wide"> Contents</span></button>
+        <button type="button" disabled={!save.history.length} onClick={() => { setScrollTo(undefined); setSave(goBack); }} title="Back (undoes changes made since)">←<span className="wide"> Back</span></button>
+        <span className="title">{book.number}. {gb.title}{num !== undefined ? ` — §${num}` : section ? ` — ${(gb.sectionTitles.get(save.section) ?? '')}` : ''}</span>
         <form onSubmit={(e) => { e.preventDefault(); if (jump) navigate(`sect${Number(jump)}`); setJump(''); }}>
           <input className="small" placeholder="§" value={jump} onChange={(e) => setJump(e.target.value.replace(/\D/g, ''))} title="Go to section number" />
         </form>
-        <button type="button" onClick={() => setSave((s) => addBookmark(s, num !== undefined ? `§${num}` : 'Bookmark'))}>★ Bookmark</button>
+        <button type="button" title="Bookmark this section" onClick={() => setSave((s) => addBookmark(s, num !== undefined ? `§${num}` : 'Bookmark'))}>★<span className="wide"> Bookmark</span></button>
       </header>
 
       <div className="reader-body">
@@ -115,14 +117,13 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
               <Contents gb={gb} onNavigate={navigate} />
             ) : (
               <>
-                <h1>{num !== undefined ? num : sectionTitle(section)}</h1>
-                <XmlContent
+                <h1>{num !== undefined ? num : (gb.sectionTitles.get(save.section) ?? '')}</h1>
+                <BookContent
                   section={section}
                   ctx={{
                     bookCode: book.code,
-                    sectionId: save.section,
                     onNavigate: navigate,
-                    onFight: (enemy) => { setFight({ enemy, key: Date.now() }); setTab('combat'); },
+                    onFight: (enemy) => { setFight({ enemy, key: Date.now() }); setTab('combat'); setPanelOpen(true); },
                     visited,
                   }}
                 />
@@ -130,7 +131,7 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
                   <div className="banner death">
                     <b>Your adventure ends here.</b>
                     <button type="button" disabled={!save.history.length} onClick={() => setSave(goBack)}>Go back</button>
-                    <button type="button" onClick={() => setTab('saves')}>Load a bookmark</button>
+                    <button type="button" onClick={() => { setTab('saves'); setPanelOpen(true); }}>Load a bookmark</button>
                     <button type="button" onClick={restart}>Restart book</button>
                   </div>
                 )}
@@ -147,12 +148,12 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
           </article>
         </main>
 
-        <aside className="sidebar">
+        <aside className={`sidebar ${panelOpen ? 'open' : ''}`}>
           <nav className="tabs">
-            <button type="button" className={tab === 'chart' ? 'on' : ''} onClick={() => setTab('chart')}>Action Chart</button>
-            <button type="button" className={tab === 'combat' ? 'on' : ''} onClick={() => setTab('combat')}>Combat</button>
-            <button type="button" className={tab === 'random' ? 'on' : ''} onClick={() => setTab('random')}>Random</button>
-            <button type="button" className={tab === 'saves' ? 'on' : ''} onClick={() => setTab('saves')}>Bookmarks</button>
+            <button type="button" className={tab === 'chart' ? 'on' : ''} onClick={() => openTab('chart')}>Action Chart</button>
+            <button type="button" className={tab === 'combat' ? 'on' : ''} onClick={() => openTab('combat')}>Combat</button>
+            <button type="button" className={tab === 'random' ? 'on' : ''} onClick={() => openTab('random')}>Random</button>
+            <button type="button" className={tab === 'saves' ? 'on' : ''} onClick={() => openTab('saves')}>Bookmarks</button>
           </nav>
           {tab === 'chart' && (save.character
             ? <ActionChart character={save.character} onChange={setCharacter} />
@@ -163,7 +164,7 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
                 character={save.character}
                 enemy={fight?.enemy ?? (section && combatsIn(section)[0]) ?? { name: 'Enemy', combatSkill: 10, endurance: 10 }}
                 onCharacterChange={setCharacter}
-                onClose={() => { setFight(undefined); setTab('chart'); }}
+                onClose={() => { setFight(undefined); setTab('chart'); setPanelOpen(false); }}
               />
             : <NoCharacter onCreate={() => setSave((s) => ({ ...s, setupDone: false }))} />)}
           {tab === 'random' && <RandomNumber />}
@@ -210,7 +211,9 @@ function Contents({ gb, onNavigate }: { gb: Gamebook; onNavigate: (id: string) =
         {gb.contents.map((c) => (
           <li key={c.id}>
             {c.numbered
-              ? <button type="button" className="primary" onClick={() => onNavigate('sect1')}>Begin the adventure (§1 of {gb.numberedCount})</button>
+              ? <button type="button" className="primary" onClick={() => onNavigate(c.start ?? 'sect1')}>
+                  {c.start === 'sect1' ? `Begin the adventure (${gb.numberedCount} sections)` : `${c.title}: start at §${sectionNumber(c.start ?? 'sect1')}`}
+                </button>
               : <a href={`#${c.id}`} onClick={(e) => { e.preventDefault(); onNavigate(c.id); }}>{c.title}</a>}
           </li>
         ))}

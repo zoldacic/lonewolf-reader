@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="96" fill="#1b1712"/>
+  <circle cx="256" cy="256" r="196" fill="none" stroke="#c8963e" stroke-width="14"/>
+  <!-- stylised wolf head -->
+  <path d="M150 150 L205 215 L256 196 L307 215 L362 150 L352 262 L300 330 L256 372 L212 330 L160 262 Z"
+        fill="#c8963e"/>
+  <path d="M212 262 L238 274 L212 282 Z M300 262 L274 274 L300 282 Z" fill="#1b1712"/>
+  <path d="M240 330 L256 344 L272 330 Z" fill="#1b1712"/>
+</svg>

@@ -1,33 +1,54 @@
-// Fetching book files from Project Aon through the local /aon proxy
-// (vite dev server or server/server.mjs). Files are kept in the browser's
-// Cache Storage so each book is downloaded only once.
+// Getting book files. Books are fetched through a same-origin proxy at /aon/book/<code>.htm
+// (the Vite dev server, server/server.mjs, or the hosting platform's rewrite rule),
+// because projectaon.org doesn't allow cross-origin requests. Where no proxy exists
+// (e.g. GitHub Pages) the reader instead imports a file the user downloaded.
+// Either way the book is stored in the browser's Cache Storage and works offline.
+import { looksLikeBook } from './gamebook';
 
-const CACHE = 'lwr-aon-v1';
+const CACHE = 'lwr-books-v2';
+const BASE = import.meta.env.BASE_URL;
 
-export const xmlUrl = (code: string) => `/aon/xml/${code}.xml`;
-export const imageUrl = (code: string, file: string) => `/aon/img/${code}/${file}`;
+export const bookUrl = (code: string) => `${BASE}aon/book/${code}.htm`;
+/** Project Aon's own page for a book's single-page edition (for downloading by hand). */
+export const aonBookPage = (code: string) => `https://www.projectaon.org/en/xhtml-simple/lw/${code}.htm`;
+/** Illustrations load straight from Project Aon: images need no CORS. */
+export const illustrationUrl = (code: string, n: number) => `https://www.projectaon.org/en/xhtml/lw/${code}/ill${n}.png`;
 
-export async function fetchBookXml(code: string): Promise<string> {
-  const url = xmlUrl(code);
-  const cache = typeof caches !== 'undefined' ? await caches.open(CACHE).catch(() => undefined) : undefined;
-  const hit = await cache?.match(url);
-  if (hit) return hit.text();
-  const res = await fetch(url);
-  if (!res.ok) throw new Error(`Could not download book ${code} (HTTP ${res.status})`);
-  const text = await res.text();
-  if (!text.includes('<gamebook')) throw new Error(`Download of ${code} did not return a gamebook`);
-  await cache?.put(url, new Response(text, { headers: { 'Content-Type': 'application/xml' } }));
+async function openCache(): Promise<Cache | undefined> {
+  if (typeof caches === 'undefined') return undefined;
+  return caches.open(CACHE).catch(() => undefined);
+}
+
+export async function getStoredBook(code: string): Promise<string | undefined> {
+  const hit = await (await openCache())?.match(bookUrl(code));
+  return hit?.text();
+}
+
+export async function storeBook(code: string, html: string): Promise<void> {
+  if (!looksLikeBook(html)) throw new Error('That file is not a Project Aon book.');
+  await (await openCache())?.put(bookUrl(code), new Response(html, { headers: { 'Content-Type': 'text/html; charset=utf-8' } }));
+}
+
+/** Download a book through the proxy. Throws if there is no proxy or no connection. */
+export async function downloadBook(code: string): Promise<string> {
+  const res = await fetch(bookUrl(code), { cache: 'no-store' });
+  const text = res.ok ? await res.text() : '';
+  if (!looksLikeBook(text)) throw new Error(`Book download is not available here (HTTP ${res.status}).`);
+  await storeBook(code, text);
   return text;
 }
 
-export async function isBookCached(code: string): Promise<boolean> {
-  if (typeof caches === 'undefined') return false;
-  const cache = await caches.open(CACHE).catch(() => undefined);
-  return !!(await cache?.match(xmlUrl(code)));
+export async function loadBook(code: string): Promise<string> {
+  return (await getStoredBook(code)) ?? downloadBook(code);
+}
+
+export async function storedBooks(codes: string[]): Promise<Set<string>> {
+  const cache = await openCache();
+  if (!cache) return new Set();
+  const found = await Promise.all(codes.map(async (c) => ((await cache.match(bookUrl(c))) ? c : undefined)));
+  return new Set(found.filter((c): c is string => !!c));
 }
 
 export async function forgetBook(code: string): Promise<void> {
-  if (typeof caches === 'undefined') return;
-  const cache = await caches.open(CACHE).catch(() => undefined);
-  await cache?.delete(xmlUrl(code));
+  await (await openCache())?.delete(bookUrl(code));
 }

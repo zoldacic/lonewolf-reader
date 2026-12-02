@@ -1,0 +1,124 @@
+import { Fragment, type ReactNode } from 'react';
+import { parseCombatText, type Enemy } from '../lib/gamebook';
+import { illustrationUrl } from '../lib/aon';
+
+export interface RenderContext {
+  bookCode: string;
+  onNavigate: (id: string) => void;
+  onFight: (enemy: Enemy) => void;
+  visited: Set<string>;
+}
+
+// Book HTML is turned into React elements through this allow-list (never innerHTML),
+// so nothing in a downloaded file can run script or load unexpected resources.
+const TAGS = new Set([
+  'p', 'div', 'span', 'ul', 'ol', 'li', 'dl', 'dt', 'dd', 'blockquote', 'h3', 'h4', 'h5',
+  'table', 'caption', 'thead', 'tbody', 'tfoot', 'tr', 'th', 'td',
+  'small', 'cite', 'i', 'em', 'b', 'strong', 'sup', 'sub', 'br', 'hr', 'q', 'code', 'pre',
+]);
+const NO_TEXT = new Set(['table', 'thead', 'tbody', 'tfoot', 'tr', 'ul', 'ol', 'dl']);
+
+const ROMAN: Record<string, number> = { I: 1, V: 5, X: 10, L: 50 };
+export function romanToInt(s: string): number {
+  let n = 0;
+  for (let i = 0; i < s.length; i++) {
+    const v = ROMAN[s[i]] ?? 0;
+    n += v < (ROMAN[s[i + 1]] ?? 0) ? -v : v;
+  }
+  return n;
+}
+
+function children(el: Element, ctx: RenderContext): ReactNode[] {
+  const strip = NO_TEXT.has(el.tagName.toLowerCase());
+  return Array.from(el.childNodes)
+    .filter((n) => !(strip && n.nodeType === Node.TEXT_NODE && !n.nodeValue?.trim()))
+    .map((n, i) => renderNode(n, ctx, i));
+}
+
+function Illustration({ text, code }: { text: string; code: string }) {
+  const m = /Illustration\s+([IVXL]+)/i.exec(text);
+  if (!m) return null;
+  return (
+    <figure className="illustration">
+      <img
+        src={illustrationUrl(code, romanToInt(m[1].toUpperCase()))}
+        alt={text.replace(/[[\]]/g, '')}
+        loading="lazy"
+        onError={(e) => { (e.currentTarget.parentElement as HTMLElement).style.display = 'none'; }}
+      />
+    </figure>
+  );
+}
+
+export function renderNode(node: Node, ctx: RenderContext, key: number | string): ReactNode {
+  if (node.nodeType === Node.TEXT_NODE) return node.nodeValue;
+  if (node.nodeType !== Node.ELEMENT_NODE) return null;
+  const el = node as Element;
+  const tag = el.tagName.toLowerCase();
+  const cls = el.getAttribute('class') ?? '';
+  const id = el.getAttribute('id') ?? undefined;
+
+  if (tag === 'p' && /\bchoice\b/.test(cls)) {
+    const target = el.querySelector('a[href^="#"]')?.getAttribute('href')?.slice(1);
+    if (target) {
+      return (
+        <p key={key} className="choice">
+          <button type="button" className={ctx.visited.has(target) ? 'visited' : undefined} onClick={() => ctx.onNavigate(target)}>
+            {Array.from(el.childNodes).map((n, i) =>
+              n.nodeType === Node.ELEMENT_NODE && (n as Element).tagName === 'A'
+                ? <strong key={i}>{n.textContent}</strong>
+                : renderNode(n, ctx, i))}
+          </button>
+        </p>
+      );
+    }
+  }
+  if (tag === 'p' && /\bcombat\b/.test(cls)) {
+    const enemy = parseCombatText(el.textContent ?? '');
+    if (enemy) {
+      return (
+        <div key={key} className="combat-box">
+          <span className="enemy-name">{enemy.name}</span>
+          <span>COMBAT SKILL <b>{enemy.combatSkill}</b></span>
+          <span>ENDURANCE <b>{enemy.endurance}</b></span>
+          <button type="button" onClick={() => ctx.onFight(enemy)}>Fight</button>
+        </div>
+      );
+    }
+  }
+  if (tag === 'div' && /\billustration\b/.test(cls)) {
+    return <Illustration key={key} text={el.textContent ?? ''} code={ctx.bookCode} />;
+  }
+  if (tag === 'a') {
+    const href = el.getAttribute('href');
+    if (href?.startsWith('#')) {
+      const target = href.slice(1);
+      return (
+        <a key={key} id={id} href={href} onClick={(e) => { e.preventDefault(); ctx.onNavigate(target); }}>
+          {children(el, ctx)}
+        </a>
+      );
+    }
+    if (href && /^https?:\/\//.test(href)) {
+      return <a key={key} id={id} href={href} target="_blank" rel="noreferrer">{children(el, ctx)}</a>;
+    }
+    return <span key={key} id={id}>{children(el, ctx)}</span>;
+  }
+  if (tag === 'img' || tag === 'script' || tag === 'style') return null;
+
+  if (TAGS.has(tag)) {
+    const props: Record<string, unknown> = { key, id, className: cls || undefined };
+    for (const a of ['colspan', 'rowspan', 'scope'] as const) {
+      const v = el.getAttribute(a);
+      if (v) props[a === 'colspan' ? 'colSpan' : a === 'rowspan' ? 'rowSpan' : 'scope'] = v;
+    }
+    if (tag === 'br' || tag === 'hr') return <Fragment key={key}>{tag === 'br' ? <br /> : <hr />}</Fragment>;
+    const Tag = tag as 'div';
+    return <Tag {...props}>{children(el, ctx)}</Tag>;
+  }
+  return <span key={key} id={id}>{children(el, ctx)}</span>;
+}
+
+export function BookContent({ section, ctx }: { section: Element; ctx: RenderContext }) {
+  return <>{children(section, ctx)}</>;
+}

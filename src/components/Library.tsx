@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { BOOKS, type Series } from '../lib/books';
-import { isBookCached } from '../lib/aon';
+import { BOOKS, bookFromHtml, type Series } from '../lib/books';
+import { storeBook, storedBooks } from '../lib/aon';
 import { sectionNumber } from '../lib/gamebook';
 import { deleteSave, loadSave } from '../lib/storage';
 import { RULES } from '../lib/rules';
@@ -9,13 +9,30 @@ const SERIES: Series[] = ['kai', 'magnakai', 'grandmaster', 'neworder'];
 
 export function Library({ onOpen }: { onOpen: (code: string) => void }) {
   const [cached, setCached] = useState<Set<string>>(new Set());
-  const [, setTick] = useState(0);
+  const [tick, setTick] = useState(0);
+  const [msg, setMsg] = useState<string>();
 
   useEffect(() => {
-    Promise.all(BOOKS.map(async (b) => [b.code, await isBookCached(b.code)] as const)).then((r) =>
-      setCached(new Set(r.filter(([, c]) => c).map(([code]) => code))),
-    );
-  }, []);
+    storedBooks(BOOKS.map((b) => b.code)).then(setCached);
+  }, [tick]);
+
+  const importFiles = async (files: FileList | null) => {
+    const done: string[] = [];
+    const failed: string[] = [];
+    for (const f of Array.from(files ?? [])) {
+      const html = await f.text();
+      const book = bookFromHtml(html);
+      try {
+        if (!book) throw new Error();
+        await storeBook(book.code, html);
+        done.push(`${book.number}. ${book.title}`);
+      } catch {
+        failed.push(f.name);
+      }
+    }
+    setMsg([done.length && `Imported: ${done.join(', ')}.`, failed.length && `Not recognised as a Lone Wolf book: ${failed.join(', ')}.`].filter(Boolean).join(' '));
+    setTick((t) => t + 1);
+  };
 
   return (
     <div className="library">
@@ -23,8 +40,13 @@ export function Library({ onOpen }: { onOpen: (code: string) => void }) {
         <h1>Lone Wolf Reader</h1>
         <p className="hint">
           The Lone Wolf gamebooks by Joe Dever, from <a href="https://www.projectaon.org/" target="_blank" rel="noreferrer">Project Aon</a>.
-          Books are downloaded when you first open them and kept in your browser.
+          Books are stored on this device when you first open them, and then work offline.
         </p>
+        <label className="file-button">
+          Import book files…
+          <input type="file" multiple accept=".htm,.html,text/html" onChange={(e) => importFiles(e.target.files)} />
+        </label>
+        {msg && <p className="hint">{msg}</p>}
       </header>
       {SERIES.map((series) => (
         <section key={series}>
@@ -42,7 +64,7 @@ export function Library({ onOpen }: { onOpen: (code: string) => void }) {
                     <span className="book-status">
                       {status}
                       {s?.character && ` · CS ${s.character.combatSkill} EP ${s.character.endurance}/${s.character.maxEndurance}`}
-                      {cached.has(b.code) && <span title="Downloaded" className="dl"> ⬇</span>}
+                      {cached.has(b.code) && <span title="Stored on this device" className="dl"> ✓ on device</span>}
                     </span>
                   </button>
                   {s && (

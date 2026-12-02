@@ -37,6 +37,7 @@ export const BOOKS: BookInfo[] = [
   { number: 26, code: '26tfobm', title: 'The Fall of Blood Mountain', series: 'neworder' },
   { number: 27, code: '27v', title: 'Vampirium', series: 'neworder' },
   { number: 28, code: '28thos', title: 'The Hunger of Sejanoz', series: 'neworder' },
+  { number: 29, code: '29tsoc', title: 'The Storms of Chai', series: 'neworder' },
 ];
 
 export function bookByCode(code: string): BookInfo | undefined {
@@ -46,4 +47,14 @@ export function bookByCode(code: string): BookInfo | undefined {
 export function nextBook(code: string): BookInfo | undefined {
   const b = bookByCode(code);
   return b ? BOOKS.find((x) => x.number === b.number + 1) : undefined;
+}
+
+const norm = (t: string) => t.toLowerCase().replace(/[’‘']/g, "'").replace(/\s+/g, ' ').trim();
+
+/** Identify a downloaded book file by its <title>. */
+export function bookFromHtml(html: string): BookInfo | undefined {
+  const m = /<title>([^<]*)<\/title>/i.exec(html);
+  if (!m) return undefined;
+  const t = norm(m[1].replace(/&rsquo;|&#8217;|&apos;/g, "'"));
+  return BOOKS.find((b) => norm(b.title) === t);
 }
