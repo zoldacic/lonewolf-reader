@@ -308,9 +308,6 @@ function StartPage({ gb, book, onNavigate, onCreate }: {
           <BookContent section={story} ctx={{ bookCode: book.code, onNavigate, onFight: () => {}, visited: new Set() }} />
         </section>
       )}
-      <div className="start-actions">
-        <button type="button" className="primary" onClick={onCreate}>Create your character</button>
-      </div>
     </div>
   );
 }
