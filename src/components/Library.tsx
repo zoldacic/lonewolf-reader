@@ -5,6 +5,7 @@ import { sectionNumber } from '../lib/gamebook';
 import { deleteSave, loadSave } from '../lib/storage';
 import { createBackup, parseBackup, requestPersistentStorage, restoreBackup, saveBackupFile } from '../lib/backup';
 import { RULES } from '../lib/rules';
+import { APP_VERSION } from '../lib/version';
 
 const SERIES: Series[] = ['kai', 'magnakai', 'grandmaster', 'neworder'];
 
@@ -74,7 +75,7 @@ export function Library({ onOpen }: { onOpen: (code: string) => void }) {
         </p>
         <label className="file-button">
           Import book files…
-          <input type="file" multiple accept=".htm,.html,text/html" onChange={(e) => importFiles(e.target.files)} />
+          <input type="file" multiple onChange={(e) => importFiles(e.target.files)} />
         </label>
         {msg && <p className="hint">{msg}</p>}
       </header>
@@ -119,12 +120,13 @@ export function Library({ onOpen }: { onOpen: (code: string) => void }) {
           <button type="button" onClick={backup}>Back up progress</button>
           <label className="file-button secondary">
             Restore from backup…
-            <input type="file" accept=".json,application/json" onChange={(e) => { void restore(e.target.files?.[0]); e.target.value = ''; }} />
+            <input type="file" onChange={(e) => { void restore(e.target.files?.[0]); e.target.value = ''; }} />
           </label>
         </div>
         {backupMsg && <p className="hint">{backupMsg}</p>}
       </section>
       <footer className="hint">
+        App version {APP_VERSION}.{' '}
         Lone Wolf text and illustrations © Joe Dever and the illustrators, distributed by Project Aon under the
         {' '}<a href="https://www.projectaon.org/en/Main/License" target="_blank" rel="noreferrer">Project Aon License</a>.
       </footer>

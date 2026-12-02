@@ -62,7 +62,7 @@ export function ImportBook({ book, reason, onImported, onExit }: Props) {
             <br />
             <label className="file-button">
               Choose book file…
-              <input type="file" accept=".htm,.html,text/html" disabled={busy} onChange={(e) => onFile(e.target.files?.[0])} />
+              <input type="file" disabled={busy} onChange={(e) => onFile(e.target.files?.[0])} />
             </label>
           </li>
         </ol>

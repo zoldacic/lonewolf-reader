@@ -38,6 +38,8 @@ self.addEventListener('fetch', (event) => {
     return;
   }
   if (url.origin !== self.location.origin || url.pathname.includes('/aon/')) return;
+  // Always ask the server which version is deployed.
+  if (url.pathname.endsWith('/version.json')) return;
 
   // Pages: try the network for updates, fall back to the stored app.
   if (req.mode === 'navigate') {
