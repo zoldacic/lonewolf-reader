@@ -267,3 +267,23 @@ export function combatSkillHints(section: Element): CombatSkillHint[] {
   }
   return out;
 }
+
+/**
+ * Whether the section says the enemy can't be hurt by a psychic discipline: "This creature is immune to
+ * Mindblast (but not Psi-surge)", "immune to all forms of psychic attack, except Kai-surge and Kai-blast",
+ * but not "Kai-surge, to which the Wild Dogs are not immune".
+ */
+export function immuneTo(section: Element, discipline: string): boolean {
+  const text = (section.textContent ?? '').replace(/ /g, ' ').replace(/\s+/g, ' ');
+  const name = discipline.toLowerCase();
+  for (const m of text.matchAll(/\b(not )?immune to ([^.;]*)/gi)) {
+    if (m[1]) continue;
+    // What it's immune to, up to an exception: "(but not ...)", ", but he is vulnerable to ...", "except ...".
+    const [list, ...rest] = m[2].split(/\(?\bbut\b|\bexcept\b|\bonly\b|\bpartial\b/i);
+    const except = rest.join(' ').toLowerCase();
+    if (except.includes(name)) continue;
+    const l = list.toLowerCase();
+    if (l.includes(name) || /\b(all forms of )?psychic( attacks?| powers?)?\b|\ball psychic\b/.test(l)) return true;
+  }
+  return false;
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { combatSkillHints } from '../src/lib/gamebook';
+import { combatSkillHints, immuneTo } from '../src/lib/gamebook';
 import { newCharacter, withBook1Equipment, defaultModifiers } from '../src/lib/character';
 
 const section = (...paras: string[]) => {
@@ -73,5 +73,20 @@ describe('combatSkillHints edge cases', () => {
     const h = combatSkillHints(section('<p>If you are not using an edged weapon (e.g. a Mace, a Quarterstaff, or a Warhammer), deduct 4 points from your COMBAT SKILL for the duration of this combat.</p>'));
     expect(h).toEqual([expect.objectContaining({ delta: -4, auto: false })]);
     expect(h[0].text.startsWith('If you')).toBe(true);
+  });
+});
+
+describe('immuneTo', () => {
+  const p = (t: string) => section(`<p>${t}</p>`);
+  it('reads the books’ immunity sentences', () => {
+    expect(immuneTo(p('This creature is immune to Mindblast (but not Psi-surge).'), 'Mindblast')).toBe(true);
+    expect(immuneTo(p('This creature is immune to Mindblast (but not Psi-surge).'), 'Psi-surge')).toBe(false);
+    expect(immuneTo(p('These beings are immune to all forms of psychic attack, except Kai-surge and Kai-blast.'), 'Psi-surge')).toBe(true);
+    expect(immuneTo(p('These beings are immune to all forms of psychic attack, except Kai-surge and Kai-blast.'), 'Kai-surge')).toBe(false);
+    expect(immuneTo(p('Arch Druid Cadak is immune to Mindblast and Psi-surge, but he is vulnerable to Kai-surge.'), 'Psi-surge')).toBe(true);
+    expect(immuneTo(p('These undead creatures are immune to Mindblast, Psi-surge, and Kai-surge.'), 'Kai-surge')).toBe(true);
+    expect(immuneTo(p('You possess the Grand Master Discipline of Kai-surge to which the Wild Dogs are not immune, so you add 8 points.'), 'Kai-surge')).toBe(false);
+    expect(immuneTo(p('Zashnor is immune to Mindblast, and has partial resistance to Kai-surge and Kai-blast.'), 'Kai-surge')).toBe(false);
+    expect(immuneTo(p('Two Giaks attack you.'), 'Mindblast')).toBe(false);
   });
 });

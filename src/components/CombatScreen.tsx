@@ -13,6 +13,8 @@ interface Props {
   enemy: Enemy;
   /** COMBAT SKILL changes mentioned in the section's text. */
   hints?: CombatSkillHint[];
+  /** The text says the enemy is immune to your psychic attack (Mindblast, Psi-surge, Kai-surge). */
+  immune?: boolean;
   art?: EnemyArt;
   /** The next enemy in this section, fought after this one. */
   next?: Enemy;
@@ -31,12 +33,13 @@ const fmt = (l: Loss) => (l === 'K' ? 'K' : l === 0 ? '0' : `−${l}`);
 const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0');
 
 /** Full-screen combat: the enemy's picture, both fighters' Endurance, and one button per round. */
-export function CombatScreen({ character, enemy, hints = [], art, next, onNext, onCharacterChange, onClose }: Props) {
+export function CombatScreen({ character, enemy, hints = [], immune = false, art, next, onNext, onCharacterChange, onClose }: Props) {
   const r = RULES[character.series];
   const [enemyEp, setEnemyEp] = useState(enemy.endurance);
   const [applied, setApplied] = useState<boolean[]>(() => hints.map((h) => h.auto));
   const [mods, setMods] = useState<CombatModifiers>(() => {
     let m = defaultModifiers(character);
+    if (immune) m = { ...m, mindblast: false };
     hints.forEach((h) => { if (h.auto) m = applyHint(m, h, true, r.unarmedPenalty); });
     return m;
   });
@@ -133,6 +136,7 @@ export function CombatScreen({ character, enemy, hints = [], art, next, onNext, 
           {terms.map(([name, n]) => <span key={name} className={n > 0 ? 'plus' : 'minus'}> {n > 0 ? '+' : '−'} {name} <b>{Math.abs(n)}</b></span>)}
           {terms.length > 0 && <span> = <b>{cs}</b></span>}
         </div>
+        {immune && r.mindblast && hasDiscipline(character, r.mindblast.name) && <div><small>{enemy.name} is immune to {r.mindblast.name}.</small></div>}
         <div>
           <span><b>{cs}</b> − {enemy.name} <b>{enemy.combatSkill}</b> = Combat Ratio <b className={ratio > 0 ? 'good' : ratio < 0 ? 'bad' : undefined}>{signed(ratio)}</b></span>
         </div>
@@ -172,7 +176,7 @@ export function CombatScreen({ character, enemy, hints = [], art, next, onNext, 
       <details className="combat-more">
         <summary>Modifiers: {summary}</summary>
         <div className="mods">
-          {r.mindblast && hasDiscipline(character, r.mindblast.name) && (
+          {r.mindblast && !immune && hasDiscipline(character, r.mindblast.name) && (
             <label><input type="checkbox" checked={mods.mindblast} onChange={() => toggle('mindblast')} />
               {r.mindblast.name} +{r.mindblast.bonus}{r.mindblast.enduranceCost ? ` (−${r.mindblast.enduranceCost} EP/round)` : ''}</label>
           )}
