@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkChoice, choiceCondition, sectionConditions } from '../src/lib/choices';
+import { checkChoice, choiceCondition, hasItem, sectionConditions } from '../src/lib/choices';
 import { newCharacter } from '../src/lib/character';
 
 const kai = { ...newCharacter('kai', 15, 25), disciplines: ['Sixth Sense', 'Healing', 'Mindblast', 'Hunting', 'Camouflage'] };
@@ -37,5 +37,54 @@ describe('choice conditions', () => {
     expect(choiceCondition('If you do not possess this healing herb, turn to 225.')).toBeUndefined();
     expect(choiceCondition('If you possess neither of these Grand Master Disciplines or choose not to use them, turn to 81.')).toBeUndefined();
     expect(checkChoice(choiceCondition('If you have the Kai Discipline of Tracking, turn to 67.'), undefined)).toBeUndefined();
+  });
+});
+
+const packed = { ...kai, weapons: ['Axe', 'Bow'], backpack: ['Rope', 'Torch'], specialItems: ['Quiver (6 Arrows)'], gold: 5 };
+const check = (text: string, c = packed) => checkChoice(choiceCondition(text), c);
+
+describe('item conditions', () => {
+  it('checks the Action Chart for an item', () => {
+    expect(check('If you possess a Rope, turn to 211.')).toEqual({ met: true, label: 'You have Rope' });
+    expect(check('If you possess the Sommerswerd, turn to 213.')).toEqual({ met: false, label: "Requires Sommerswerd, which isn't on your Action Chart" });
+    expect(check('If you have a Kalte Firesphere or a Lantern, turn to 9.')?.met).toBe(false);
+    expect(check('If you possess a Bow and wish to use it, turn to 286.')?.met).toBe(true);
+  });
+  it('needs every item joined by "and", and none for "do not have"', () => {
+    expect(check('If you possess a Torch and a Tinderbox in your Backpack, turn to 29.'))
+      .toEqual({ met: false, label: "Requires Torch and Tinderbox, and Tinderbox isn't on your Action Chart" });
+    expect(check('If you possess a Bow and Arrows and wish to use them, turn to 176.')?.met).toBe(true);
+    expect(check('If you do not have a Bow, turn to 343.')).toEqual({ met: false, label: 'Only without Bow, and you have Bow' });
+    expect(check('If you have no Arrows, turn to 268.')?.met).toBe(false);
+  });
+  it('leaves tangled or unrelated conditions alone', () => {
+    expect(choiceCondition('If you have a Lantern, a Torch and Tinderbox, or a Kalte Firesphere, turn to 283.')).toBeUndefined();
+    expect(choiceCondition('If you have no Arrows, or if you choose to defend yourself with a hand weapon, turn to 268.')).toBeUndefined();
+    expect(choiceCondition('If you have attained the Kai rank of Grand Crown or higher, turn to 246.')).toBeUndefined();
+    // No items on the chart at all: the reader isn't tracking them.
+    expect(check('If you possess a Rope, turn to 211.', kai)).toBeUndefined();
+  });
+  it('matches item names loosely', () => {
+    expect(hasItem(['Gaoler’s Keys'], "Gaoler's Key")).toBe(true);
+    expect(hasItem(['2 Potions of Laumspur'], 'Potion of Laumspur')).toBe(true);
+    expect(hasItem(['Map of Sommerlund'], 'Map of Varetta')).toBe(false);
+  });
+});
+
+describe('gold conditions', () => {
+  it('reads how many Gold Crowns a choice needs', () => {
+    expect(check('If you want a room for the night, pay the innkeeper 2 Gold Crowns and turn to 56.')).toEqual({ met: true, label: 'You have 5 Gold Crowns' });
+    expect(check('If you have 10 Gold Crowns and wish to pay him, turn to 262.')).toEqual({ met: false, label: 'Requires 10 Gold Crowns, and you have 5' });
+    expect(check('If you wish to board the barge, pay the captain 40 Lune (or 10 Gold Crowns) and turn to 266.')?.met).toBe(false);
+    expect(check('If you give them three Gold Crowns (twelve Lune) or more, turn to 28.')?.met).toBe(true);
+    expect(check('If you wish to give her a Gold Crown, make the adjustment to your Action Chart and turn to 397.')?.met).toBe(true);
+  });
+  it('handles "or less", "no Gold Crowns" and "sufficient"', () => {
+    expect(check('If you now possess 2 Gold Crowns or less, turn to 214.')).toEqual({ met: false, label: 'Only with 2 Gold Crowns or less, and you have 5 Gold Crowns' });
+    expect(check('If you have no Gold Crowns, turn to 65.')?.met).toBe(false);
+    const [, notEnough] = sectionConditions(['If you wish to pay the sergeant 10 Gold Crowns, turn to 332.', 'If you do not have sufficient Gold Crowns, turn to 338.']);
+    expect(checkChoice(notEnough, packed)?.met).toBe(true);
+    expect(choiceCondition('If you give them less than three Gold Crowns, turn to 235.')).toBeUndefined();
+    expect(choiceCondition('If you wish to bribe them with Gold Crowns, turn to 319.')).toBeUndefined();
   });
 });

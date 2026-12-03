@@ -19,12 +19,19 @@ const make = (code: string, n: number): EnemyArt => ({
   source: `Book ${bookByCode(code)?.number ?? '?'}, illustration ${ROMAN[n] ?? n}`,
 });
 
+// Words that say what someone does, not what they are: only used for an exact name.
+const GENERIC = new Set(['bodyguard', 'courier', 'horseman', 'madman', 'bargee', 'guard', 'warrior', 'leader', 'captain', 'sergeant', 'soldier']);
+
 /** Name keys to try, most specific first: "Helkona Drakkarim" -> helkona drakkarim, drakkarim. */
 function keys(name: string): string[] {
   const full = enemyKey(name);
   const parts = full.split(/\s*(?:\+|&|\band\b)\s*/).map(enemyKey).filter(Boolean);
-  const last = parts.map((p) => enemyKey(p.split(/\s+/).at(-1) ?? ''));
-  return [...new Set([full, ...parts, ...last])].filter((k) => k.length >= 3);
+  const words = parts.map((p) => p.split(/\s+/));
+  const last = words.map((w) => enemyKey(w.at(-1) ?? ''));
+  // Then any word: "Drakkarim Warrior" -> drakkarim.
+  const any = words.flat().map(enemyKey);
+  const rest = [...parts, ...last, ...any].filter((k) => !GENERIC.has(k));
+  return [...new Set([full, ...rest])].filter((k) => k.length >= 4);
 }
 
 /**
