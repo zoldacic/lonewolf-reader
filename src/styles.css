@@ -341,8 +341,8 @@ input.small, .stepper input { width: 3.6rem; }
   .sheet-handle .grip { width: 3rem; height: 5px; border-radius: 3px; background: var(--muted); }
   /* The map fills a taller sheet instead of scrolling inside it. */
   .sidebar.open.tab-map { height: 85vh; max-height: 85vh; height: 85dvh; max-height: 85dvh; display: flex; flex-direction: column; overflow: hidden; }
-  .sidebar.tab-map .map-panel { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-  .sidebar.tab-map .map-box { flex: 1; min-height: 0; height: auto; }
+  .sidebar.open.tab-map .map-panel { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .sidebar.open.tab-map .map-box { flex: 1; min-height: 0; height: auto; }
   .sidebar .tabs { border-radius: 12px 12px 0 0; }
   .library { padding: 1rem 0.7rem; }
 }
