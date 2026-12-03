@@ -356,7 +356,7 @@ input.small, .stepper input { width: 3.6rem; }
   padding: max(0.6rem, env(safe-area-inset-top)) 1rem calc(1.5rem + env(safe-area-inset-bottom));
   display: flex; flex-direction: column; gap: 0.7rem; animation: combat-in 0.25s ease-out;
 }
-.combat-screen > * { width: 100%; max-width: 560px; margin-left: auto; margin-right: auto; }
+.combat-screen > * { width: 100%; max-width: 560px; margin-left: auto; margin-right: auto; flex-shrink: 0; }
 @keyframes combat-in { from { opacity: 0; transform: scale(0.98); } }
 .combat-top { display: flex; justify-content: space-between; align-items: center; }
 .combat-round { font-family: Georgia, serif; color: var(--accent-2); font-size: 1.05rem; letter-spacing: 0.04em; }

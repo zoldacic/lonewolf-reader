@@ -196,7 +196,7 @@ export function CombatScreen({ character, enemy, hints = [], art, next, onNext, 
       )}
 
       <button type="button" className="link crt-toggle" onClick={() => setShowCrt(!showCrt)}>{showCrt ? 'Hide' : 'Show'} Combat Results Table</button>
-      {showCrt && <CrtTable highlightRatio={ratio} highlightRandom={last?.random} />}
+      {showCrt && <div ref={(el) => { if (el) requestAnimationFrame(() => el.scrollIntoView({ behavior: 'smooth', block: 'nearest' })); }}><CrtTable highlightRatio={ratio} highlightRandom={last?.random} /></div>}
     </div>
   );
 }
