@@ -156,6 +156,7 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
 
   const section = save.section === CONTENTS ? undefined : gb.sections.get(save.section);
   const choiceParas = section ? Array.from(section.querySelectorAll('p.choice')) : [];
+  const openTool = (t: 'chart' | 'random') => { setTab(t); setPanelOpen(true); };
   const afterParagraph = new Map<Element, ReactNode>();
   if (section && save.character && isNumberedId(save.section)) {
     chartEffects(section).forEach(({ paragraph, effects }, i) => {
@@ -163,6 +164,18 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
         <ChartNote key={`${save.section}-${i}`} effects={effects} character={save.character!} onChange={setCharacter} />
       ));
     });
+    // Other changes the text asks for ("adjust your Action Chart accordingly"): open the chart to make them.
+    for (const p of Array.from(section.querySelectorAll('p'))) {
+      if (afterParagraph.has(p) || /\b(choice|combat)\b/.test(p.className)) continue;
+      if (!/Action Chart|Weapons List|Special Items list|Belt Pouch/i.test(p.textContent ?? '')) continue;
+      afterParagraph.set(p, (
+        <div className="chart-note">
+          <div className="chart-offers">
+            <button type="button" onClick={() => openTool('chart')}>📜 Add to Action Chart</button>
+          </div>
+        </div>
+      ));
+    }
   }
   const choiceChecks = new Map<Element, ChoiceCheck>();
   sectionConditions(choiceParas.map((p) => p.textContent ?? '')).forEach((c, i) => {
@@ -246,6 +259,7 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
                     visited,
                     choiceChecks,
                     afterParagraph,
+                    onOpenTool: openTool,
                   }}
                 />
                 {dead && (

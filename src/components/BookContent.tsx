@@ -11,6 +11,8 @@ export interface RenderContext {
   inertLinks?: boolean;
   /** Choices that depend on a discipline, and whether the character meets them. */
   choiceChecks?: Map<Element, ChoiceCheck>;
+  /** Opens the app's own Action Chart or Random Number Table instead of the book's printed ones. */
+  onOpenTool?: (tool: 'chart' | 'random') => void;
   /** Extra content shown after a paragraph (Action Chart notes). */
   afterParagraph?: Map<Element, ReactNode>;
 }
@@ -110,6 +112,12 @@ export function renderNode(node: Node, ctx: RenderContext, key: number | string)
   if (tag === 'a' && ctx.inertLinks) return <span key={key}>{children(el, ctx)}</span>;
   if (tag === 'a') {
     const href = el.getAttribute('href');
+    // The printed Action Chart is replaced by the app's; the Random Number Table opens the app's own.
+    if (href === '#action' && ctx.onOpenTool) return <span key={key} id={id}>{children(el, ctx)}</span>;
+    if (href === '#random' && ctx.onOpenTool) {
+      const open = ctx.onOpenTool;
+      return <a key={key} id={id} href={href} onClick={(e) => { e.preventDefault(); open('random'); }}>{children(el, ctx)}</a>;
+    }
     if (href?.startsWith('#')) {
       const target = href.slice(1);
       return (
