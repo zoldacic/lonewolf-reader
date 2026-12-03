@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { BOOKS, nextBook, type BookInfo } from '../lib/books';
 import { loadBook } from '../lib/aon';
 import { canHeal, type Character } from '../lib/character';
@@ -71,14 +71,26 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
   useEffect(() => {
     const el = scrollTo ? document.getElementById(scrollTo) : undefined;
     if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    else document.querySelector('.reader-main')?.scrollTo({ top: 0 });
+    else mainRef.current?.scrollTo({ top: 0 });
   }, [save.section, scrollTo]);
 
   // Page turn: forwards when moving on, backwards when going back. None when the book opens.
-  const turn = useRef<{ section: string; depth: number; dir?: 'forward' | 'back' }>({ section: save.section, depth: save.history.length });
+  // The old page is copied as it was on screen (the DOM still shows it while rendering the new one):
+  // going forward it flips over to the left, uncovering the new page; going back the new page flips onto it.
+  const articleRef = useRef<HTMLElement>(null);
+  const mainRef = useRef<HTMLElement>(null);
+  const [, redraw] = useReducer((n: number) => n + 1, 0);
+  const turn = useRef<{ section: string; depth: number; dir?: 'forward' | 'back'; old?: { html: string; scroll: number; key: number } }>({ section: save.section, depth: save.history.length });
   if (turn.current.section !== save.section) {
-    turn.current = { section: save.section, depth: save.history.length, dir: save.history.length < turn.current.depth ? 'back' : 'forward' };
+    const html = articleRef.current?.outerHTML.replace(/\sid="[^"]*"/g, '');
+    turn.current = {
+      section: save.section,
+      depth: save.history.length,
+      dir: save.history.length < turn.current.depth ? 'back' : 'forward',
+      old: html ? { html, scroll: mainRef.current?.scrollTop ?? 0, key: Date.now() } : undefined,
+    };
   }
+  const endTurn = () => { turn.current.old = undefined; redraw(); };
 
   const previous = useMemo(() => findPreviousCharacter(book), [book]);
   // Character setup is opened by the reader (from the start page, or when beginning without one).
@@ -178,8 +190,13 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
       </header>
 
       <div className="reader-body">
-        <main className="reader-main">
-          <article key={save.section} className={`book-text${turn.current.dir ? ` turn-${turn.current.dir}` : ''}`}>
+        <main className="reader-main" ref={mainRef}>
+          {turn.current.old && (
+            <div key={turn.current.old.key} className={`old-page old-page-${turn.current.dir}`} aria-hidden="true" onAnimationEnd={endTurn}>
+              <div style={{ transform: `translateY(${-turn.current.old.scroll}px)` }} dangerouslySetInnerHTML={{ __html: turn.current.old.html }} />
+            </div>
+          )}
+          <article ref={articleRef} key={save.section} className={`book-text${turn.current.dir ? ` turn-${turn.current.dir}` : ''}`}>
             {!section && !save.setupDone ? (
               <StartPage
                 gb={gb}

@@ -62,29 +62,41 @@ input.small, .stepper input { width: 3.6rem; }
   box-shadow: 0 4px 24px rgba(0, 0, 0, 0.5);
 }
 .book-text h1 { text-align: center; font-size: 2rem; margin-top: 0; }
-/* Page turn when changing section: the new page swings in from its spine, with a shadow that fades. */
+/* Page turn when changing section. Forward: the old page lifts at its right edge and flips over to the
+   left, uncovering the new one. Back: the previous page flips back over from the left onto the old one. */
+.reader-main { position: relative; }
+.old-page {
+  position: absolute; inset: 0; padding: inherit; overflow: hidden; pointer-events: none;
+  transform-origin: left center; backface-visibility: hidden;
+}
+.old-page > div > .book-text { margin: 0 auto; }
+.old-page-forward { z-index: 2; animation: page-flip-away 0.7s cubic-bezier(0.45, 0.05, 0.55, 0.95) forwards; }
+.old-page-back { z-index: 0; animation: page-stay 0.7s linear forwards; }
 .book-text { position: relative; transform-origin: left center; }
-.book-text.turn-back { transform-origin: right center; }
-.book-text.turn-forward { animation: page-turn-forward 0.55s cubic-bezier(0.2, 0.7, 0.3, 1); }
-.book-text.turn-back { animation: page-turn-back 0.55s cubic-bezier(0.2, 0.7, 0.3, 1); }
-.book-text.turn-forward::after, .book-text.turn-back::after {
+.book-text.turn-back { z-index: 1; backface-visibility: hidden; animation: page-flip-back 0.7s cubic-bezier(0.45, 0.05, 0.55, 0.95); }
+/* The shadow the turning page casts on the page beneath. */
+.book-text.turn-forward::after, .old-page-back::after {
   content: ''; position: absolute; inset: 0; pointer-events: none; border-radius: inherit;
-  animation: page-shade 0.55s ease-out forwards;
+  background: linear-gradient(to right, rgba(40, 25, 5, 0.45), rgba(40, 25, 5, 0.1));
+  animation: page-shade 0.7s ease-in forwards;
 }
-.book-text.turn-forward::after { background: linear-gradient(to right, rgba(60, 40, 10, 0.35), rgba(60, 40, 10, 0) 70%); }
-.book-text.turn-back::after { background: linear-gradient(to left, rgba(60, 40, 10, 0.35), rgba(60, 40, 10, 0) 70%); }
-@keyframes page-turn-forward {
-  from { transform: perspective(1400px) rotateY(-70deg); opacity: 0.4; }
-  to { transform: perspective(1400px) rotateY(0); opacity: 1; }
+.old-page-back::after { animation-name: page-shade-in; }
+@keyframes page-flip-away {
+  from { transform: perspective(1600px) rotateY(0); }
+  to { transform: perspective(1600px) rotateY(-100deg); }
 }
-@keyframes page-turn-back {
-  from { transform: perspective(1400px) rotateY(70deg); opacity: 0.4; }
-  to { transform: perspective(1400px) rotateY(0); opacity: 1; }
+@keyframes page-flip-back {
+  from { transform: perspective(1600px) rotateY(-100deg); }
+  to { transform: perspective(1600px) rotateY(0); }
 }
+@keyframes page-stay { from { opacity: 1; } to { opacity: 1; } }
 @keyframes page-shade { from { opacity: 1; } to { opacity: 0; } }
+@keyframes page-shade-in { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) {
-  .book-text.turn-forward, .book-text.turn-back, .book-text.turn-forward::after, .book-text.turn-back::after { animation: none; }
+  .old-page { display: none; }
+  .book-text.turn-back, .book-text.turn-forward::after { animation: none; }
 }
+
 .book-text a { color: #8a4d12; }
 .book-text table { border-collapse: collapse; margin: 1rem auto; font-size: 0.85rem; }
 .book-text th, .book-text td { border: 1px solid #b8a682; padding: 0.2rem 0.4rem; text-align: center; }
