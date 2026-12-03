@@ -134,7 +134,7 @@ input.small, .stepper input { width: 3.6rem; }
 .sidebar { width: 380px; border-left: 1px solid var(--border); background: var(--panel); overflow-y: auto; }
 .tabs { display: flex; gap: 0.2rem; padding: 0.4rem; border-bottom: 1px solid var(--border); position: sticky; top: 0; background: var(--panel); z-index: 1; }
 .tabs button { flex: 1; font-size: 0.85rem; padding: 0.35rem 0.25rem; min-width: 0; }
-.sidebar .tabs button { display: flex; flex-direction: column; align-items: center; gap: 0.3rem; font-size: 0.75rem; line-height: 1.1; padding: 0.4rem 0.1rem 0.35rem; white-space: nowrap; }
+.sidebar .tabs button { display: flex; flex-direction: column; align-items: center; gap: 0.3rem; font-size: 0.75rem; line-height: 1.1; padding: 0.5rem 0.1rem 0.3rem; white-space: nowrap; }
 .tab-icon { font-size: 1.15rem; line-height: 1; }
 .tabs button.on { background: var(--accent); color: #1b1712; }
 .panel { padding: 0.8rem 1rem 1.5rem; }
