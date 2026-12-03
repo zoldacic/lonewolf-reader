@@ -74,6 +74,12 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
     else document.querySelector('.reader-main')?.scrollTo({ top: 0 });
   }, [save.section, scrollTo]);
 
+  // Page turn: forwards when moving on, backwards when going back. None when the book opens.
+  const turn = useRef<{ section: string; depth: number; dir?: 'forward' | 'back' }>({ section: save.section, depth: save.history.length });
+  if (turn.current.section !== save.section) {
+    turn.current = { section: save.section, depth: save.history.length, dir: save.history.length < turn.current.depth ? 'back' : 'forward' };
+  }
+
   const previous = useMemo(() => findPreviousCharacter(book), [book]);
   // Character setup is opened by the reader (from the start page, or when beginning without one).
   const [setupOpen, setSetupOpen] = useState(false);
@@ -173,7 +179,7 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
 
       <div className="reader-body">
         <main className="reader-main">
-          <article className="book-text">
+          <article key={save.section} className={`book-text${turn.current.dir ? ` turn-${turn.current.dir}` : ''}`}>
             {!section && !save.setupDone ? (
               <StartPage
                 gb={gb}

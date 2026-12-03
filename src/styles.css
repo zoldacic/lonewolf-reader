@@ -55,13 +55,36 @@ input.small, .stepper input { width: 3.6rem; }
 .topbar { display: flex; gap: 0.5rem; align-items: center; padding: 0.5rem 0.8rem; background: var(--panel); border-bottom: 1px solid var(--border); }
 .topbar .title { flex: 1; font-family: Georgia, serif; color: var(--accent-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .reader-body { flex: 1; display: flex; min-height: 0; }
-.reader-main { flex: 1; overflow-y: auto; padding: 1.5rem; }
+.reader-main { flex: 1; overflow-y: auto; overflow-x: hidden; padding: 1.5rem; }
 .book-text {
   max-width: 44rem; margin: 0 auto; background: var(--paper); color: var(--ink); padding: 2rem 2.5rem 3rem;
   border-radius: 4px; font-family: Georgia, 'Times New Roman', serif; font-size: 1.08rem; line-height: 1.6;
   box-shadow: 0 4px 24px rgba(0, 0, 0, 0.5);
 }
 .book-text h1 { text-align: center; font-size: 2rem; margin-top: 0; }
+/* Page turn when changing section: the new page swings in from its spine, with a shadow that fades. */
+.book-text { position: relative; transform-origin: left center; }
+.book-text.turn-back { transform-origin: right center; }
+.book-text.turn-forward { animation: page-turn-forward 0.32s cubic-bezier(0.2, 0.7, 0.3, 1); }
+.book-text.turn-back { animation: page-turn-back 0.32s cubic-bezier(0.2, 0.7, 0.3, 1); }
+.book-text.turn-forward::after, .book-text.turn-back::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none; border-radius: inherit;
+  animation: page-shade 0.32s ease-out forwards;
+}
+.book-text.turn-forward::after { background: linear-gradient(to right, rgba(60, 40, 10, 0.35), rgba(60, 40, 10, 0) 70%); }
+.book-text.turn-back::after { background: linear-gradient(to left, rgba(60, 40, 10, 0.35), rgba(60, 40, 10, 0) 70%); }
+@keyframes page-turn-forward {
+  from { transform: perspective(1400px) rotateY(-70deg); opacity: 0.4; }
+  to { transform: perspective(1400px) rotateY(0); opacity: 1; }
+}
+@keyframes page-turn-back {
+  from { transform: perspective(1400px) rotateY(70deg); opacity: 0.4; }
+  to { transform: perspective(1400px) rotateY(0); opacity: 1; }
+}
+@keyframes page-shade { from { opacity: 1; } to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .book-text.turn-forward, .book-text.turn-back, .book-text.turn-forward::after, .book-text.turn-back::after { animation: none; }
+}
 .book-text a { color: #8a4d12; }
 .book-text table { border-collapse: collapse; margin: 1rem auto; font-size: 0.85rem; }
 .book-text th, .book-text td { border: 1px solid #b8a682; padding: 0.2rem 0.4rem; text-align: center; }
