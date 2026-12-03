@@ -37,7 +37,8 @@ export function ChartNote({ effects, character, onChange, onOpenChart }: Props) 
           {optional.map(([e, i]) => {
             const done = taken.has(i) || (e.kind === 'remove' || (e.kind === 'add' && e.slot !== 'meals')) && isApplied(character, e);
             const label = e.kind === 'add' ? (e.slot === 'meals' ? (done ? 'Took a Meal' : 'Take a Meal') : `${done ? 'Took' : 'Take'} ${e.item}`)
-              : e.kind === 'remove' ? `${done ? 'Erased' : 'Erase'} ${e.item}` : describe(e);
+              : e.kind === 'remove' ? `${done ? 'Erased' : 'Erase'} ${e.item}`
+              : `${e.delta > 0 ? (done ? 'Took' : 'Take') : (done ? 'Paid' : 'Pay')} ${describe(e).slice(1)}`;
             return (
               <button
                 key={i}
@@ -50,7 +51,7 @@ export function ChartNote({ effects, character, onChange, onOpenChart }: Props) 
                 }}
                 title={done ? (taken.has(i) ? 'Tap to take it back' : 'Already on your Action Chart') : describe(e)}
               >
-                {done ? '✓ ' : e.kind === 'remove' ? '− ' : '+ '}{label}
+                {done ? '✓ ' : e.kind === 'remove' || (e.kind === 'gold' && e.delta < 0) ? '− ' : '+ '}{label}
                 {e.kind === 'add' && e.slot !== 'meals' && <small> {describe(e).replace(/^.*\(/, '(')}</small>}
               </button>
             );

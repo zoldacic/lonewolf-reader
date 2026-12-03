@@ -31,6 +31,14 @@ describe('Action Chart changes in the text', () => {
       .toEqual([{ kind: 'gold', delta: -7, optional: false }]);
     expect(effects('Inside the box you find 15 Gold Crowns and a Silver Key. If you wish to keep the key, remember to mark it on your Action Chart.'))
       .toEqual([{ kind: 'gold', delta: 15, optional: false }, { kind: 'add', item: 'Silver Key', slot: 'backpack', optional: true }]);
+    expect(effects('A quick search reveals 6 Gold Crowns, 2 Spears, and a Dagger.')).toEqual([{ kind: 'gold', delta: 6, optional: true }]);
+    expect(effects('You open it to discover 3 Gold Crowns. Pocketing these coins, you leave the lair.')).toEqual([{ kind: 'gold', delta: 3, optional: true }]);
+    expect(effects('The search reveals a Mace and 3 Gold Crowns.', 'You take the Mace and Crowns and return to the square.'))
+      .toEqual([{ kind: 'gold', delta: 3, optional: true }]);
+    expect(effects('You find 12 Gold Crowns in the robber’s purse and another 4 Gold Crowns in a wooden box under the counter.'))
+      .toEqual([{ kind: 'gold', delta: 16, optional: false }]);
+    expect(effects('You discover 8 Gold Crowns and a Brass Whistle. You may take these if you wish.')).toEqual([{ kind: 'gold', delta: 8, optional: true }]);
+    expect(effects('You take a Gold Crown from your money pouch and flick it in the air.')).toEqual([]);
     expect(effects('After a few moments he offers you 15 Gold Crowns.')).toEqual([{ kind: 'gold', delta: 15, optional: true }]);
     expect(effects('‘The fare to Port Bax is 20 Gold Crowns,’ says the coachman.')).toEqual([]);
     expect(effects('If your total is higher than the other players, you win 6 Gold Crowns.')).toEqual([]);

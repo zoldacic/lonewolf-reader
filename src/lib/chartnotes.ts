@@ -106,36 +106,56 @@ function itemEffects(sentence: string, before: string[], optionalContext: boolea
   return [{ kind: 'add', item: slot === 'meals' ? 'Meal' : item, slot, optional }];
 }
 
-function goldEffects(s: string, before: string[], optionalContext: boolean): ChartEffect[] {
-  const m = new RegExp(`\\b(${NUM})\\s+Gold Crowns?\\b`, 'i').exec(s);
+/** "6 Gold Crowns", "five gold coins", "3 Crowns". */
+const GOLD_SUM = new RegExp(`\\b(${NUM})\\s+(?:Gold Crowns?|gold coins?|Crowns)\\b`, "i");
+/** Picking money up: "reveals", "nets you", "you scoop up", "pocketing", "help yourself to". */
+const TAKE_GOLD = /\b(reveal(s|ed|ing)?|nets? you|yields?|earn(s|ed)? you|scoop(s|ed|ing)? up|pocket(s|ed|ing)?|pick(s|ed|ing)? up|collect(s|ed|ing)?|gather(s|ed|ing)?|grab(s|bed|bing)?|help yourself|discover(s|ed)?|uncover(s|ed)?|finds?|found|takes? (it|them|the)|(you|and) take)\b/i;
+
+function goldEffects(s: string, before: string[], optionalContext: boolean, counted: Set<string> = new Set()): ChartEffect[] {
+  const m = GOLD_SUM.exec(s);
   const optional = optionalContext || OPTIONAL.test(s);
   if (!m) {
+    // "Pocketing the coins, you...", "You take the Crowns": the sum was given just before.
+    if (/^(?!.*\b(his|her|their|pay|give|hand)\b).*\b(pocket(s|ed|ing)?|scoop(s|ed|ing)? up|take|pick(s|ed|ing)? up|collect(s|ed|ing)?|gather(s|ed|ing)?|grab(s|bed|bing)?)\b[^.]*\b(coins|Crowns|gold|money)\b/i.test(s)) {
+      for (let i = before.length - 1; i >= Math.max(0, before.length - 3); i--) {
+        const g = GOLD_SUM.exec(before[i]);
+        // Already given a button where the sum was found ("...reveals a Mace and 3 Gold Crowns." "You take the Mace and Crowns").
+        if (g && counted.has(before[i])) return [];
+        if (g && !/\b(pay|price|cost|fee|fare|toll|asks|demands|bet|wager|stake)\b/i.test(before[i])) return [{ kind: 'gold', delta: toNumber(g[1]), optional: true }];
+      }
+    }
     // "The hostel-keeper pockets your Crowns (erase these from your Action Chart)": the sum came earlier.
     if (/\b(erase|deduct)\b.*\bthese\b|\bCrowns\b.*\b(erase|deduct)\b/i.test(s) && /Action Chart/.test(s)) {
       for (let i = before.length - 1; i >= Math.max(0, before.length - 2); i--) {
-        const g = new RegExp(`\\b(${NUM})\\s+Gold Crowns?\\b`, 'i').exec(before[i]);
+        const g = GOLD_SUM.exec(before[i]);
         if (g && /\b(pay|price|cost|fee|fare|toll|hand|give|place|count)/i.test(before[i])) return [{ kind: 'gold', delta: -toNumber(g[1]), optional }];
       }
     }
     return [];
   }
   const n = toNumber(m[1]);
+  // "12 Gold Crowns in the robber’s purse and another 4 Gold Crowns in a wooden box".
+  const found = [...s.matchAll(new RegExp(GOLD_SUM.source, 'gi'))].reduce((t, g) => t + (toNumber(g[1]) ?? 0), 0);
   if (!n) return [];
   // Selling by the item, gambling: depends on what the reader does.
   if (/\b(per|each|apiece)\b|\bif\b.*\b(win|wins|won|lose|total|score)\b|\b(win|wins|won|lose)\b.*\bif\b/i.test(s)) return [];
   const pre = s.slice(0, m.index);
   // Prices, offers you haven't taken up, bets, exchange rates: not a change yet.
-  if (/\b(will|would|could|cost|costs|costing|price|worth|equivalent|equals|limit|minimum|bet|wager|stake|asks|demands|want|fare|fee|toll|each|per|apiece)\b|=|‘|’/i.test(s) && !/\b(erase|deduct)\b/i.test(s)) {
+  if (/\b(will|would|could|cost|costs|costing|price|worth|equivalent|equals|limit|minimum|bet|wager|stake|asks|demands|want|fare|fee|toll|each|per|apiece)\b|=|‘/i.test(s) && !/\b(erase|deduct)\b/i.test(s)) {
     if (/\boffers? you\b/i.test(pre)) return [{ kind: 'gold', delta: n, optional: true }];
     return [];
   }
   if (/\boffers? you\b/i.test(pre)) return [{ kind: 'gold', delta: n, optional: true }];
-  if (/\byou\b[^.]*\b(hand over|hand (him|her|them|it)|give (him|her|them|it)|pay|place|count out|tip|spend|toss|slip)\b|\b(erase|deduct)\b/i.test(pre + ' ' + s.slice(m.index))
+  if (!/\babout to\b/i.test(pre) && /\byou\b[^.]*\b(hand over|hand (him|her|them|it)|give (him|her|them|it)|pay|place|count out|tip|spend|toss|slip)\b|\b(erase|deduct)\b/i.test(pre + ' ' + s.slice(m.index))
       && !/\b(gives? you|hands? you|pays? you)\b/i.test(pre)) {
     return [{ kind: 'gold', delta: -n, optional }];
   }
   if (/\b(you (also )?(find|found|discover|uncover|count|collect|receive|win|won)|contain(s|ing)?|gives? you|hands? you|pays? you|add)\b/i.test(pre)) {
-    return [{ kind: 'gold', delta: n, optional }];
+    return [{ kind: 'gold', delta: found, optional }];
+  }
+  // Money lying there to be picked up: a Take button. Not coins taken out of your own pouch.
+  if (TAKE_GOLD.test(pre) && !/\b(take|takes|took) out\b|\bfrom (your|his|her) (money |belt )?(pouch|purse)\b/i.test(s) && !/\b(he|she|they|it) (finds?|found|discovers?|takes?|pockets?)\b|\bif you\b/i.test(pre)) {
+    return [{ kind: 'gold', delta: found, optional: true }];
   }
   return [];
 }
@@ -145,6 +165,7 @@ export function chartEffects(section: Element): ParagraphEffects[] {
   const out: ParagraphEffects[] = [];
   const paragraphs = Array.from(section.querySelectorAll('p')).filter((p) => !/\b(combat|choice)\b/.test(p.className));
   let previous: string[] = [];
+  const counted = new Set<string>();
   for (const p of paragraphs) {
     const sentences = sentencesOf(p.textContent ?? '');
     const effects: ChartEffect[] = [];
@@ -154,8 +175,12 @@ export function chartEffects(section: Element): ParagraphEffects[] {
       // "You may take it if you wish. Mark it on your Action Chart..." is still optional.
       const optionalContext = sentences.slice(Math.max(0, i - 2), i).some((x) => /\b(if you wish|you may|if you want|if you decide)\b/i.test(x)) && /\b(it|them|this)\b/i.test(s);
       // "(erase these from your Action Chart)" right after the sum was already counted.
-      const gold = goldEffects(s, before, optionalContext);
-      const repeat = goldBefore && !new RegExp(`\\b(${NUM})\\s+Gold Crowns?\\b`, 'i').test(s);
+      // "...8 Gold Crowns and a Brass Whistle. You may take these if you wish."
+      const next = sentences[i + 1] ?? '';
+      const offeredAfter = /\b(you may|if you wish|take what)\b/i.test(next) && /\b(these|them|any|what you)\b/i.test(next);
+      const gold = goldEffects(s, before, optionalContext, counted).map((e) => (e.kind === 'gold' && e.delta > 0 && offeredAfter ? { ...e, optional: true } : e));
+      if (gold.length) counted.add(s);
+      const repeat = goldBefore && !GOLD_SUM.test(s);
       goldBefore = gold.length > 0;
       effects.push(...itemEffects(s, before, optionalContext), ...(repeat ? [] : gold));
     });
