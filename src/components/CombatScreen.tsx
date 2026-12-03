@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { Character, CombatModifiers } from '../lib/character';
-import { defaultModifiers, effectiveCombatSkill } from '../lib/character';
+import { defaultModifiers, effectiveCombatSkill, hasDiscipline } from '../lib/character';
 import { CRT_COLUMNS, fightRound, ratioColumn, type Loss, type RoundResult } from '../lib/combat';
 import type { EnemyArt } from '../lib/enemyart';
 import type { CombatSkillHint, Enemy } from '../lib/gamebook';
@@ -172,11 +172,11 @@ export function CombatScreen({ character, enemy, hints = [], art, next, onNext, 
       <details className="combat-more">
         <summary>Modifiers: {summary}</summary>
         <div className="mods">
-          {r.mindblast && (
+          {r.mindblast && hasDiscipline(character, r.mindblast.name) && (
             <label><input type="checkbox" checked={mods.mindblast} onChange={() => toggle('mindblast')} />
               {r.mindblast.name} +{r.mindblast.bonus}{r.mindblast.enduranceCost ? ` (−${r.mindblast.enduranceCost} EP/round)` : ''}</label>
           )}
-          {r.weaponskill && (
+          {r.weaponskill && hasDiscipline(character, r.weaponskill.name) && (
             <label><input type="checkbox" checked={mods.weaponskill} onChange={() => toggle('weaponskill')} />
               {r.weaponskill.name} +{r.weaponskill.bonus}</label>
           )}
