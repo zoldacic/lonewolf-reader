@@ -11,6 +11,8 @@ export interface RenderContext {
   inertLinks?: boolean;
   /** Choices that depend on a discipline, and whether the character meets them. */
   choiceChecks?: Map<Element, ChoiceCheck>;
+  /** Extra content shown after a paragraph (Action Chart notes). */
+  afterParagraph?: Map<Element, ReactNode>;
 }
 
 // Book HTML is turned into React elements through this allow-list (never innerHTML),
@@ -131,6 +133,8 @@ export function renderNode(node: Node, ctx: RenderContext, key: number | string)
     }
     if (tag === 'br' || tag === 'hr') return <Fragment key={key}>{tag === 'br' ? <br /> : <hr />}</Fragment>;
     const Tag = tag as 'div';
+    const after = ctx.afterParagraph?.get(el);
+    if (after) return <Fragment key={key}><Tag {...props} key={undefined}>{children(el, ctx)}</Tag>{after}</Fragment>;
     return <Tag {...props}>{children(el, ctx)}</Tag>;
   }
   return <span key={key} id={id}>{children(el, ctx)}</span>;

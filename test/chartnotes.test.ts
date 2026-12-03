@@ -1,0 +1,48 @@
+import { describe, expect, it } from 'vitest';
+import { applyEffect, arrivalEffects, chartEffects, isApplied } from '../src/lib/chartnotes';
+import { newCharacter } from '../src/lib/character';
+
+const section = (...paras: string[]) => {
+  const div = document.createElement('div');
+  div.innerHTML = paras.map((p) => `<p>${p}</p>`).join('');
+  return div;
+};
+const effects = (...paras: string[]) => chartEffects(section(...paras)).flatMap((p) => p.effects);
+
+describe('Action Chart changes in the text', () => {
+  it('adds items the text says to record', () => {
+    expect(effects('(Record this Platinum Amulet, which you wear around your neck, as a Special Item on your Action Chart.)'))
+      .toEqual([{ kind: 'add', item: 'Platinum Amulet', slot: 'specialItems', optional: false }]);
+    expect(effects('You place the Scroll in your pocket. (Mark this as a Special Item on your Action Chart.)'))
+      .toEqual([{ kind: 'add', item: 'Scroll', slot: 'specialItems', optional: false }]);
+  });
+  it('offers items the reader may take', () => {
+    expect(effects('If you wish to take this Silver Rod, mark it on your Action Chart as a Special Item which you carry tucked through your belt.'))
+      .toEqual([{ kind: 'add', item: 'Silver Rod', slot: 'specialItems', optional: true }]);
+    expect(effects('At one of the exits you discover a Quarterstaff propped against the wall. (If you wish to take this, remember to mark it on your Action Chart.)'))
+      .toEqual([{ kind: 'add', item: 'Quarterstaff', slot: 'weapons', optional: true }]);
+    expect(effects('If you wish to take either a Pick or a Shovel, do so and mark it on your Action Chart as a Backpack Item.')).toEqual([]);
+  });
+  it('removes items and handles gold', () => {
+    expect(effects('Then, Lord Axim removes the Seal of Hammerdal from your finger. (Remember to erase the Seal of Hammerdal from your Action Chart.)'))
+      .toEqual([{ kind: 'remove', item: 'Seal of Hammerdal', optional: false }]);
+    expect(effects('You may still keep the Blue Stone Triangle—you need not erase it from your Action Chart.')).toEqual([]);
+    expect(effects('You hand over 7 Gold Crowns (erase these from your Action Chart) to a young ticket seller.'))
+      .toEqual([{ kind: 'gold', delta: -7, optional: false }]);
+    expect(effects('Inside the box you find 15 Gold Crowns and a Silver Key. If you wish to keep the key, remember to mark it on your Action Chart.'))
+      .toEqual([{ kind: 'gold', delta: 15, optional: false }, { kind: 'add', item: 'Silver Key', slot: 'backpack', optional: true }]);
+    expect(effects('After a few moments he offers you 15 Gold Crowns.')).toEqual([{ kind: 'gold', delta: 15, optional: true }]);
+    expect(effects('‘The fare to Port Bax is 20 Gold Crowns,’ says the coachman.')).toEqual([]);
+    expect(effects('If your total is higher than the other players, you win 6 Gold Crowns.')).toEqual([]);
+  });
+  it('applies changes to a character', () => {
+    let c = { ...newCharacter('kai', 15, 25), gold: 45, backpack: ['Rope'] };
+    for (const e of arrivalEffects(section('You find 15 Gold Crowns.', '(Record this Tome of Darkness on your Action Chart as a Special Item.)', '(Erase the Rope from your Action Chart.)'))) c = applyEffect(c, e);
+    expect(c.gold).toBe(50);
+    expect(c.specialItems).toEqual(['Tome of Darkness']);
+    expect(c.backpack).toEqual([]);
+    expect(isApplied(c, { kind: 'add', item: 'Tome of Darkness', slot: 'specialItems', optional: true })).toBe(true);
+    // Adding again doesn't duplicate.
+    expect(applyEffect(c, { kind: 'add', item: 'Tome of Darkness', slot: 'specialItems', optional: false }).specialItems).toHaveLength(1);
+  });
+});

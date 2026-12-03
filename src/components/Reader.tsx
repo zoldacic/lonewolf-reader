@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react';
 import { BOOKS, nextBook, type BookInfo } from '../lib/books';
 import { loadBook } from '../lib/aon';
 import { canHeal, type Character } from '../lib/character';
 import { RULES } from '../lib/rules';
 import { checkChoice, sectionConditions, type ChoiceCheck } from '../lib/choices';
+import { applyEffect, arrivalEffects, chartEffects } from '../lib/chartnotes';
+import { ChartNote } from './ChartNote';
 import {
   choicesIn, combatSkillHints, combatsIn, disciplineInfo, isDeathSection, isNumberedId, parseGamebook, sectionNumber,
   type Enemy, type Gamebook,
@@ -126,6 +128,12 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
     setSave((s) => {
       let character = s.character;
       const section = gb.sections.get(target);
+      // Items and gold the text adds or takes away ("Record this Platinum Amulet as a Special Item").
+      // Back restores the chart from before, and coming here again adds them again; a loop back to a
+      // section already on the path doesn't.
+      if (character && section && isNumberedId(target) && target !== s.section && !s.history.some((h) => h.section === target)) {
+        character = arrivalEffects(section).reduce(applyEffect, character);
+      }
       // Healing-type disciplines restore 1 EP for each new section without combat.
       if (character && section && isNumberedId(target) && !s.visited.includes(target) && canHeal(character)
           && combatsIn(section).length === 0 && character.endurance > 0 && character.endurance < character.maxEndurance) {
@@ -148,6 +156,14 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
 
   const section = save.section === CONTENTS ? undefined : gb.sections.get(save.section);
   const choiceParas = section ? Array.from(section.querySelectorAll('p.choice')) : [];
+  const afterParagraph = new Map<Element, ReactNode>();
+  if (section && save.character && isNumberedId(save.section)) {
+    chartEffects(section).forEach(({ paragraph, effects }, i) => {
+      afterParagraph.set(paragraph, (
+        <ChartNote key={`${save.section}-${i}`} effects={effects} character={save.character!} onChange={setCharacter} />
+      ));
+    });
+  }
   const choiceChecks = new Map<Element, ChoiceCheck>();
   sectionConditions(choiceParas.map((p) => p.textContent ?? '')).forEach((c, i) => {
     const check = checkChoice(c, save.character);
@@ -229,6 +245,7 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
                     onNavigate: navigate,
                     visited,
                     choiceChecks,
+                    afterParagraph,
                   }}
                 />
                 {dead && (

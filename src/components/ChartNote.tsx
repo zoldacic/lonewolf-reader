@@ -1,0 +1,57 @@
+import { useState } from 'react';
+import type { Character } from '../lib/character';
+import { applyEffect, describe, isApplied, type ChartEffect } from '../lib/chartnotes';
+
+interface Props {
+  effects: ChartEffect[];
+  character: Character;
+  onChange: (c: Character) => void;
+}
+
+/** The inverse of an optional change, for taking it back. */
+function undo(c: Character, e: ChartEffect): Character {
+  if (e.kind === 'gold') return applyEffect(c, { ...e, delta: -e.delta });
+  if (e.kind === 'add') return e.slot === 'meals' ? { ...c, meals: Math.max(0, c.meals - 1) } : applyEffect(c, { kind: 'remove', item: e.item, optional: true });
+  return c;
+}
+
+/** Under a paragraph that changes the Action Chart: what was done, and buttons for what the reader may choose. */
+export function ChartNote({ effects, character, onChange }: Props) {
+  const [taken, setTaken] = useState<Set<number>>(new Set());
+  const auto = effects.filter((e) => !e.optional);
+  const optional = effects.map((e, i) => [e, i] as const).filter(([e]) => e.optional);
+  return (
+    <div className="chart-note">
+      {auto.length > 0 && (
+        <p className="chart-done" title="Done for you when you arrived. Back undoes it.">
+          📜 Action Chart: {auto.map(describe).join(' · ')}
+        </p>
+      )}
+      {optional.length > 0 && (
+        <div className="chart-offers">
+          {optional.map(([e, i]) => {
+            const done = taken.has(i) || (e.kind === 'remove' || (e.kind === 'add' && e.slot !== 'meals')) && isApplied(character, e);
+            const label = e.kind === 'add' ? (e.slot === 'meals' ? (done ? 'Took a Meal' : 'Take a Meal') : `${done ? 'Took' : 'Take'} ${e.item}`)
+              : e.kind === 'remove' ? `${done ? 'Erased' : 'Erase'} ${e.item}` : describe(e);
+            return (
+              <button
+                key={i}
+                type="button"
+                className={done ? 'done' : ''}
+                onClick={() => {
+                  if (done && !taken.has(i)) return;
+                  onChange(done ? undo(character, e) : applyEffect(character, e));
+                  setTaken((t) => { const n = new Set(t); if (done) n.delete(i); else n.add(i); return n; });
+                }}
+                title={done ? (taken.has(i) ? 'Tap to take it back' : 'Already on your Action Chart') : describe(e)}
+              >
+                {done ? '✓ ' : e.kind === 'remove' ? '− ' : '+ '}{label}
+                {e.kind === 'add' && e.slot !== 'meals' && <small> {describe(e).replace(/^.*\(/, '(')}</small>}
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}

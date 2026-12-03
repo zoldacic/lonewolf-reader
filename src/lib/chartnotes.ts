@@ -1,0 +1,195 @@
+// Action Chart changes the text asks for: "Record this Platinum Amulet as a Special Item on your
+// Action Chart", "You hand over the 10 Gold Crowns (erase these from your Action Chart)", "Remember
+// to erase the Sabito Root". Plain instructions are applied on arriving at a section; ones the reader
+// may decline ("If you wish to take this Silver Rod, mark it...") are offered as a button.
+import type { Character } from './character';
+import { hasItem } from './choices';
+
+export type Slot = 'weapons' | 'backpack' | 'specialItems' | 'meals';
+
+export type ChartEffect =
+  | { kind: 'add'; item: string; slot: Slot; optional: boolean }
+  | { kind: 'remove'; item: string; optional: boolean }
+  | { kind: 'gold'; delta: number; optional: boolean };
+
+export interface ParagraphEffects {
+  paragraph: Element;
+  effects: ChartEffect[];
+}
+
+/** Most Gold Crowns a Belt Pouch can hold. */
+export const MAX_GOLD = 50;
+
+const WORDS: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, fifteen: 15, twenty: 20, thirty: 30, forty: 40, fifty: 50 };
+const NUM = `\\d+|${Object.keys(WORDS).join('|')}`;
+const toNumber = (s: string) => (/^\d+$/.test(s) ? Number(s) : WORDS[s.toLowerCase()]);
+
+const WORD = `\\p{Lu}[\\p{L}\\p{N}’'-]*`;
+const NAME = `${WORD}(?:\\s+(?:of|the|de|from)\\s+${WORD}|\\s+${WORD})*`;
+/** Capitalised phrases that are parts of the Action Chart or rules, not items. */
+const GENERIC = /^(Action Chart|Special Items?|Backpack Items?|Backpack|Weapons?(?: List)?|Belt Pouch|Meals?|Gold Crowns?|Crowns?|ENDURANCE|COMBAT SKILL|Kai|Lone Wolf|Random Number Table|Item|Items|Quiver|Arrows?|Lune|Ren|Kika|Nobles?)$/;
+const WEAPONS = /\b(Sword|Broadsword|Short Sword|Axe|Dagger|Spear|Mace|Warhammer|Quarterstaff|Bow|Sabre|Scimitar|Lance|Staff)$/;
+/** Words that make the instruction something the reader may decline or that depends on them. */
+const OPTIONAL = /\b(if|may|can|could|wish|want|choose|choice|decide|either|any of|should you|prefer|accept)\b/i;
+
+const clean = (s: string) => s.replace(/ /g, ' ').replace(/\s+/g, ' ').trim();
+
+function sentencesOf(text: string): string[] {
+  return clean(text)
+    .replace(/\b(e\.g|i\.e|etc)\./gi, (m) => m.replace(/\./g, '․'))
+    .split(/(?<=[.!?])\s+|(?<=\))\s+(?=\p{Lu})|\s+(?=\()/u)
+    .map((s) => s.replace(/․/g, '.').replace(/^\(|\)$/g, '').trim())
+    .filter(Boolean);
+}
+
+/** Item names in a phrase, e.g. "the Nza’pok Amulet, the Künae Ring, and the Scarab" -> three names. */
+function namesIn(s: string): string[] {
+  const out: string[] = [];
+  // A name, and any listed straight after it: "the Robe and Mask".
+  for (const m of s.matchAll(new RegExp(`\\b(?:this|these|the|a|an|your|some|one)\\s+(${NAME}(?:\\s*(?:,\\s*and|,|and)\\s+(?:the\\s+|a\\s+|an\\s+)?${NAME})*)`, 'gu'))) {
+    for (const n of m[1].split(/\s*(?:,\s*and|,|\band)\s+(?:the\s+|a\s+|an\s+)?/)) if (!GENERIC.test(n)) out.push(n);
+  }
+  return out;
+}
+
+/** The last item named before this sentence, for "mark it on your Action Chart". */
+function lastNamed(before: string[]): string | undefined {
+  for (let i = before.length - 1; i >= Math.max(0, before.length - 3); i--) {
+    const names = namesIn(before[i]);
+    if (names.length) return names.length === 1 ? names[0] : undefined;
+  }
+  return undefined;
+}
+
+function slotOf(s: string, item: string): Slot {
+  if (/Special Items?/.test(s)) return 'specialItems';
+  if (/Backpack Items?/.test(s)) return 'backpack';
+  if (/\bWeapons?\b/.test(s)) return 'weapons';
+  if (/\bMeals?\b/.test(s)) return 'meals';
+  return WEAPONS.test(item) ? 'weapons' : 'backpack';
+}
+
+const CHART = /\b(Action Chart|Special Items? list|Weapons list)\b/;
+
+function itemEffects(s: string, before: string[], optionalContext: boolean): ChartEffect[] {
+  const optional = optionalContext || OPTIONAL.test(s);
+  if (/\b(need not|not need|do not|don['’]t|no need|not have to)\b/i.test(s)) return [];
+  // Removals: "Remember to erase the Sabito Root from your Action Chart."
+  if (/\b(erase|delete|remove|cross off|discard)\b/i.test(s) && (CHART.test(s) || /^remember\b/i.test(s))) {
+    if (/\bGold\b|\bCrowns?\b|\ball\b|\bany\b|\bfirst\b|\bsecond\b|\bthird\b|\bchoice\b/i.test(s)) return [];
+    const target = s.replace(/\bfrom (the \w+ section of )?your Action Chart.*$/i, '');
+    if (/\bor\b/.test(target)) return [];
+    let names = namesIn(target);
+    if (!names.length && /\b(it|this)\b/i.test(target)) {
+      const n = lastNamed(before);
+      names = n ? [n] : [];
+    }
+    return names.map((item) => ({ kind: 'remove', item, optional }));
+  }
+  // Additions: "Record this Tracker-Gem as a Special Item on your Action Chart."
+  if (!/\b(mark|record|note|add|enter)\b/i.test(s) || !CHART.test(s)) return [];
+  if (/\b(ENDURANCE|COMBAT SKILL|number|margin|code|word|x)\b|‘/.test(s)) return [];
+  if (/\b(them|these|those|any|all|either)\b/i.test(s)) return [];
+  const asName = new RegExp(`\\bas\\s+(${NAME})`, 'u').exec(s)?.[1];
+  let item: string | undefined = namesIn(s)[0] ?? (asName && !GENERIC.test(asName) ? asName : undefined);
+  if (!item && /\b(it|this)\b/i.test(s)) item = lastNamed(before);
+  if (!item) return [];
+  const slot = slotOf(s, item);
+  return [{ kind: 'add', item: slot === 'meals' ? 'Meal' : item, slot, optional }];
+}
+
+function goldEffects(s: string, before: string[], optionalContext: boolean): ChartEffect[] {
+  const m = new RegExp(`\\b(${NUM})\\s+Gold Crowns?\\b`, 'i').exec(s);
+  const optional = optionalContext || OPTIONAL.test(s);
+  if (!m) {
+    // "The hostel-keeper pockets your Crowns (erase these from your Action Chart)": the sum came earlier.
+    if (/\b(erase|deduct)\b.*\bthese\b|\bCrowns\b.*\b(erase|deduct)\b/i.test(s) && /Action Chart/.test(s)) {
+      for (let i = before.length - 1; i >= Math.max(0, before.length - 2); i--) {
+        const g = new RegExp(`\\b(${NUM})\\s+Gold Crowns?\\b`, 'i').exec(before[i]);
+        if (g && /\b(pay|price|cost|fee|fare|toll|hand|give|place|count)/i.test(before[i])) return [{ kind: 'gold', delta: -toNumber(g[1]), optional }];
+      }
+    }
+    return [];
+  }
+  const n = toNumber(m[1]);
+  if (!n) return [];
+  // Selling by the item, gambling: depends on what the reader does.
+  if (/\b(per|each|apiece)\b|\bif\b.*\b(win|wins|won|lose|total|score)\b|\b(win|wins|won|lose)\b.*\bif\b/i.test(s)) return [];
+  const pre = s.slice(0, m.index);
+  // Prices, offers you haven't taken up, bets, exchange rates: not a change yet.
+  if (/\b(will|would|could|cost|costs|costing|price|worth|equivalent|equals|limit|minimum|bet|wager|stake|asks|demands|want|fare|fee|toll|each|per|apiece)\b|=|‘|’/i.test(s) && !/\b(erase|deduct)\b/i.test(s)) {
+    if (/\boffers? you\b/i.test(pre)) return [{ kind: 'gold', delta: n, optional: true }];
+    return [];
+  }
+  if (/\boffers? you\b/i.test(pre)) return [{ kind: 'gold', delta: n, optional: true }];
+  if (/\byou\b[^.]*\b(hand over|hand (him|her|them|it)|give (him|her|them|it)|pay|place|count out|tip|spend|toss|slip)\b|\b(erase|deduct)\b/i.test(pre + ' ' + s.slice(m.index))
+      && !/\b(gives? you|hands? you|pays? you)\b/i.test(pre)) {
+    return [{ kind: 'gold', delta: -n, optional }];
+  }
+  if (/\b(you (also )?(find|found|discover|uncover|count|collect|receive|win|won)|contain(s|ing)?|gives? you|hands? you|pays? you|add)\b/i.test(pre)) {
+    return [{ kind: 'gold', delta: n, optional }];
+  }
+  return [];
+}
+
+/** Action Chart changes asked for in a section, by paragraph. */
+export function chartEffects(section: Element): ParagraphEffects[] {
+  const out: ParagraphEffects[] = [];
+  const paragraphs = Array.from(section.querySelectorAll('p')).filter((p) => !/\b(combat|choice)\b/.test(p.className));
+  let previous: string[] = [];
+  for (const p of paragraphs) {
+    const sentences = sentencesOf(p.textContent ?? '');
+    const effects: ChartEffect[] = [];
+    let goldBefore = false;
+    sentences.forEach((s, i) => {
+      const before = [...previous, ...sentences.slice(0, i)];
+      // "You may take it if you wish. Mark it on your Action Chart..." is still optional.
+      const optionalContext = sentences.slice(Math.max(0, i - 2), i).some((x) => /\b(if you wish|you may|if you want|if you decide)\b/i.test(x)) && /\b(it|them|this)\b/i.test(s);
+      // "(erase these from your Action Chart)" right after the sum was already counted.
+      const gold = goldEffects(s, before, optionalContext);
+      const repeat = goldBefore && !new RegExp(`\\b(${NUM})\\s+Gold Crowns?\\b`, 'i').test(s);
+      goldBefore = gold.length > 0;
+      effects.push(...itemEffects(s, before, optionalContext), ...(repeat ? [] : gold));
+    });
+    if (effects.length) out.push({ paragraph: p, effects });
+    previous = sentences;
+  }
+  return out;
+}
+
+const inventory = (c: Character) => [...c.weapons, ...c.backpack, ...c.specialItems];
+
+/** Whether the effect is already reflected on the chart (an item is there or gone). */
+export function isApplied(c: Character, e: ChartEffect): boolean {
+  if (e.kind === 'add') return e.slot === 'meals' ? false : hasItem(c[e.slot], e.item);
+  if (e.kind === 'remove') return !hasItem(inventory(c), e.item);
+  return false;
+}
+
+export function applyEffect(c: Character, e: ChartEffect): Character {
+  if (e.kind === 'gold') return { ...c, gold: Math.max(0, Math.min(MAX_GOLD, c.gold + e.delta)) };
+  if (e.kind === 'add') {
+    if (e.slot === 'meals') return { ...c, meals: c.meals + 1 };
+    if (hasItem(c[e.slot], e.item)) return c;
+    return { ...c, [e.slot]: [...c[e.slot], e.item] };
+  }
+  // Remove the first entry that is this item, from wherever it is.
+  for (const slot of ['specialItems', 'backpack', 'weapons'] as const) {
+    const i = c[slot].findIndex((x) => hasItem([x], e.item));
+    if (i >= 0) return { ...c, [slot]: c[slot].filter((_, j) => j !== i) };
+  }
+  return c;
+}
+
+const SLOT_LABEL: Record<Slot, string> = { weapons: 'Weapon', backpack: 'Backpack Item', specialItems: 'Special Item', meals: 'Meal' };
+
+export function describe(e: ChartEffect): string {
+  if (e.kind === 'gold') return `${e.delta > 0 ? '+' : '−'}${Math.abs(e.delta)} Gold Crown${Math.abs(e.delta) === 1 ? '' : 's'}`;
+  if (e.kind === 'remove') return `− ${e.item}`;
+  return e.slot === 'meals' ? '+1 Meal' : `+ ${e.item} (${SLOT_LABEL[e.slot]})`;
+}
+
+/** The changes to make on arriving at a section: the ones the text doesn't leave to the reader. */
+export function arrivalEffects(section: Element): ChartEffect[] {
+  return chartEffects(section).flatMap((p) => p.effects).filter((e) => !e.optional);
+}
