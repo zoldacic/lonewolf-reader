@@ -425,3 +425,12 @@ input.small, .stepper input { width: 3.6rem; }
 .chart-offers button.done { background: #d9e8c9; border-color: #6c8a4a; color: #3c5a1c; }
 .chart-offers button small { opacity: 0.7; }
 .chart-offers button.open-chart { background: transparent; border-style: dashed; }
+
+/* Starting equipment in character setup. */
+.equip-gold { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; margin: 0.4rem 0; }
+.equip-choose { margin: 0.6rem 0 0.3rem; }
+.equip-options { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: 0.25rem 0.6rem; }
+.equip-options label { display: flex; gap: 0.45rem; align-items: baseline; cursor: pointer; padding: 0.15rem 0; }
+.equip-options label.full { opacity: 0.5; }
+.equip-options small { color: var(--muted); }
+.equip-options input { accent-color: var(--accent); width: 1.1rem; height: 1.1rem; }

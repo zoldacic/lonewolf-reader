@@ -6,6 +6,7 @@ import { RULES } from '../lib/rules';
 import { checkChoice, sectionConditions, type ChoiceCheck } from '../lib/choices';
 import { applyEffect, arrivalEffects, chartEffects, offeredItems } from '../lib/chartnotes';
 import { ChartNote } from './ChartNote';
+import { bookEquipment } from '../lib/equipment';
 import {
   choicesIn, combatSkillHints, combatsIn, disciplineInfo, isDeathSection, isNumberedId, parseGamebook, sectionNumber,
   type Enemy, type Gamebook,
@@ -108,6 +109,7 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
   needsSetup.current = !save.setupDone;
   const [startAfterSetup, setStartAfterSetup] = useState<string>();
   const bookMap = useMemo(() => (gb ? buildMap(gb) : undefined), [gb]);
+  const equipment = useMemo(() => (gb ? bookEquipment(gb) : undefined), [gb]);
   const disciplines = useMemo(
     () => (gb ? disciplineInfo(gb, RULES[save.character?.series ?? book.series].disciplines) : undefined),
     [gb, save.character?.series, book.series],
@@ -342,6 +344,7 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
           book={book}
           previous={previous}
           disciplineInfo={disciplines}
+          equipment={equipment}
           onCancel={() => { setSetupOpen(false); setStartAfterSetup(undefined); }}
           onDone={(c) => {
             setSave((s) => ({ ...s, setupDone: true, character: c ?? s.character }));
