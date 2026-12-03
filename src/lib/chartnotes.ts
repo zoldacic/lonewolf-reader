@@ -61,12 +61,15 @@ function lastNamed(before: string[]): string | undefined {
   return undefined;
 }
 
-function slotOf(s: string, item: string): Slot {
+function slotOf(s: string, item: string, context = ''): Slot {
   if (/Special Items?/.test(s)) return 'specialItems';
   if (/Backpack Items?/.test(s)) return 'backpack';
   if (/\bWeapons?\b/.test(s)) return 'weapons';
   if (/\bMeals?\b/.test(s)) return 'meals';
-  return WEAPONS.test(item) ? 'weapons' : 'backpack';
+  if (WEAPONS.test(item)) return 'weapons';
+  // Things you wear are Special Items: "place the chain around your neck".
+  if (/\b(around|round) your (neck|wrist|waist)|on your (finger|wrist|head)|\byou (wear|put on|don)\b/i.test(`${context} ${s}`)) return 'specialItems';
+  return 'backpack';
 }
 
 const CHART = /\b(Action Chart|Special Items? list|Weapons list)\b/;
@@ -96,7 +99,10 @@ function itemEffects(sentence: string, before: string[], optionalContext: boolea
   let item: string | undefined = namesIn(s)[0] ?? (asName && !GENERIC.test(asName) ? asName : undefined);
   if (!item && /\b(it|this)\b/i.test(s)) item = lastNamed(before);
   if (!item) return [];
-  const slot = slotOf(s, item);
+  // "the Crystal Star", named in full earlier as "a small Crystal Star Pendant".
+  const full = before.flatMap((b) => [...b.matchAll(new RegExp(NAME, 'gu'))].map((m) => m[0])).find((n) => n.startsWith(`${item} `));
+  if (full && !GENERIC.test(full)) item = full;
+  const slot = slotOf(s, item, before.slice(-2).join(' '));
   return [{ kind: 'add', item: slot === 'meals' ? 'Meal' : item, slot, optional }];
 }
 

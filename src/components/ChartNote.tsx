@@ -20,8 +20,11 @@ function undo(c: Character, e: ChartEffect): Character {
 /** Under a paragraph that changes the Action Chart: what was done, and buttons for what the reader may choose. */
 export function ChartNote({ effects, character, onChange, onOpenChart }: Props) {
   const [taken, setTaken] = useState<Set<number>>(new Set());
-  const auto = effects.filter((e) => !e.optional);
-  const optional = effects.map((e, i) => [e, i] as const).filter(([e]) => e.optional);
+  // A change made on arrival that isn't on the chart (e.g. the page was opened from a bookmark) is offered instead.
+  const missing = (e: ChartEffect) => (e.kind === 'remove' || (e.kind === 'add' && e.slot !== 'meals')) && !isApplied(character, e);
+  const [offered] = useState(() => new Set(effects.flatMap((e, i) => (!e.optional && missing(e) ? [i] : []))));
+  const auto = effects.filter((e, i) => !e.optional && !offered.has(i));
+  const optional = effects.map((e, i) => [e, i] as const).filter(([e, i]) => e.optional || offered.has(i));
   return (
     <div className="chart-note">
       {auto.length > 0 && (
