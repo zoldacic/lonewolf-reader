@@ -78,12 +78,8 @@ input.small, .stepper input { width: 3.6rem; }
 .choice-req { display: block; margin-top: 0.3rem; font-family: system-ui, sans-serif; font-size: 0.78rem; }
 .choice-req.met { color: #3f6b2a; }
 .choice-req.unmet { color: #7a2b22; }
-.combat-box {
-  display: flex; gap: 1rem; flex-wrap: wrap; align-items: center; justify-content: center;
-  border: 2px solid #8a4d12; padding: 0.6rem; margin: 1rem 0; font-family: system-ui, sans-serif; font-size: 0.95rem;
-}
-.combat-box .enemy-name { font-weight: 700; text-transform: uppercase; }
-.combat-box button { background: #8a4d12; color: #fff; border-color: #8a4d12; }
+.combat-line { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.3rem 1.2rem; margin: 1rem 0; font-family: system-ui, sans-serif; font-size: 0.9rem; letter-spacing: 0.03em; }
+.combat-line .enemy-name { font-weight: 700; text-transform: uppercase; }
 .deadend { font-weight: 700; text-align: center; color: #7a1d12; }
 .signpost { text-align: center; font-variant: small-caps; letter-spacing: 0.05em; margin: 1rem 0; }
 .poetry { margin: 1rem 2rem; font-style: italic; }

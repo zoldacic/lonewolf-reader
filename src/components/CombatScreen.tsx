@@ -14,6 +14,9 @@ interface Props {
   /** COMBAT SKILL changes mentioned in the section's text. */
   hints?: CombatSkillHint[];
   art?: EnemyArt;
+  /** The next enemy in this section, fought after this one. */
+  next?: Enemy;
+  onNext?: () => void;
   onCharacterChange: (c: Character) => void;
   onClose: () => void;
 }
@@ -28,7 +31,7 @@ const fmt = (l: Loss) => (l === 'K' ? 'K' : l === 0 ? '0' : `−${l}`);
 const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0');
 
 /** Full-screen combat: the enemy's picture, both fighters' Endurance, and one button per round. */
-export function CombatScreen({ character, enemy, hints = [], art, onCharacterChange, onClose }: Props) {
+export function CombatScreen({ character, enemy, hints = [], art, next, onNext, onCharacterChange, onClose }: Props) {
   const r = RULES[character.series];
   const [enemyEp, setEnemyEp] = useState(enemy.endurance);
   const [applied, setApplied] = useState<boolean[]>(() => hints.map((h) => h.auto));
@@ -93,8 +96,8 @@ export function CombatScreen({ character, enemy, hints = [], art, onCharacterCha
     <div className={`combat-screen ${over ?? ''}`} role="dialog" aria-label={`Combat with ${enemy.name}`}>
       <header className="combat-top">
         <span className="combat-round">⚔ {over ? 'Combat over' : `Round ${rounds.length + 1}`}</span>
-        <button type="button" className="combat-x" onClick={onClose} aria-label={over ? 'Close combat' : 'Evade or close combat'}>
-          {over ? 'Close' : 'Evade ✕'}
+        <button type="button" className="combat-x" onClick={onClose}>
+          {over ? 'Close' : rounds.length ? 'Evade ✕' : '📖 Read the text'}
         </button>
       </header>
 
@@ -139,7 +142,9 @@ export function CombatScreen({ character, enemy, hints = [], art, onCharacterCha
           <b>{over === 'won' ? 'Victory!' : 'You have been killed.'}</b>
           <span>{over === 'won' ? `You have defeated ${enemy.name} in ${rounds.length} round${rounds.length > 1 ? 's' : ''}.` : 'Your adventure ends here, unless you go back.'}</span>
           <div>
-            <button type="button" className="primary" onClick={onClose}>{over === 'won' ? 'Continue reading' : 'Close'}</button>
+            {over === 'won' && next && onNext
+              ? <button type="button" className="primary" onClick={onNext}>⚔ Next: {next.name}</button>
+              : <button type="button" className="primary" onClick={onClose}>{over === 'won' ? 'Continue reading' : 'Close'}</button>}
             <button type="button" onClick={restart}>Restart fight</button>
           </div>
         </div>

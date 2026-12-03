@@ -36,7 +36,10 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
     setPanelOpen((open) => !(open && t === tab));
     setTab(t);
   };
-  const [fight, setFight] = useState<{ enemy: Enemy; key: number; fromText: boolean }>();
+  // The current fight: one enemy after another for sections with several.
+  const [fight, setFight] = useState<{ queue: Enemy[]; index: number; key: number; fromText: boolean }>();
+  // Set when moving to a section, so its fight opens once we get there.
+  const fightOnArrival = useRef<string | undefined>(undefined);
   const [reload, setReload] = useState(0);
   const [scrollTo, setScrollTo] = useState<string>();
   const [jump, setJump] = useState('');
@@ -52,6 +55,18 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
   }, [book.code, reload]);
 
   useEffect(() => writeSave(save), [save]);
+
+  // Arriving at a section with combat switches to the combat screen.
+  useEffect(() => {
+    if (!gb || fightOnArrival.current !== save.section) return;
+    fightOnArrival.current = undefined;
+    const here = gb.sections.get(save.section);
+    const enemies = here && isNumberedId(save.section) ? combatsIn(here) : [];
+    if (enemies.length && save.character) {
+      setPanelOpen(false);
+      setFight({ queue: enemies, index: 0, key: Date.now(), fromText: true });
+    }
+  }, [gb, save.section, save.character]);
 
   useEffect(() => {
     const el = scrollTo ? document.getElementById(scrollTo) : undefined;
@@ -81,6 +96,7 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
       return;
     }
     setFight(undefined);
+    fightOnArrival.current = target;
     setScrollTo(target === idref ? undefined : idref);
     setSave((s) => {
       let character = s.character;
@@ -132,7 +148,7 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
     }
     const fromText = !!section && combatsIn(section).some((e) => e.name === enemy.name && e.combatSkill === enemy.combatSkill);
     setPanelOpen(false);
-    setFight({ enemy, key: Date.now(), fromText });
+    setFight({ queue: [enemy], index: 0, key: Date.now(), fromText });
   };
 
   const restart = () => {
@@ -181,7 +197,6 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
                   ctx={{
                     bookCode: book.code,
                     onNavigate: navigate,
-                    onFight: startFight,
                     visited,
                     choiceChecks,
                   }}
@@ -252,11 +267,13 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
 
       {fight && save.character && (
         <CombatScreen
-          key={fight.key}
+          key={`${fight.key}-${fight.index}`}
           character={save.character}
-          enemy={fight.enemy}
+          enemy={fight.queue[fight.index]}
           hints={fight.fromText && section ? combatSkillHints(section) : []}
-          art={enemyArt(book.code, fight.fromText ? section : undefined, fight.enemy.name)}
+          art={enemyArt(book.code, fight.fromText ? section : undefined, fight.queue[fight.index].name)}
+          next={fight.queue[fight.index + 1]}
+          onNext={() => setFight({ ...fight, index: fight.index + 1 })}
           onCharacterChange={setCharacter}
           onClose={() => setFight(undefined)}
         />
@@ -348,7 +365,7 @@ function StartPage({ gb, book, onNavigate, onCreate }: {
       {story && (
         <section className="story-so-far">
           <h2>{gb.sectionTitles.get('tssf')}</h2>
-          <BookContent section={story} ctx={{ bookCode: book.code, onNavigate, onFight: () => {}, visited: new Set() }} />
+          <BookContent section={story} ctx={{ bookCode: book.code, onNavigate, visited: new Set() }} />
         </section>
       )}
     </div>

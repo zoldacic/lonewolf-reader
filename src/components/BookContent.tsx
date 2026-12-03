@@ -1,12 +1,11 @@
 import { Fragment, type ReactNode } from 'react';
-import { parseCombatText, type Enemy } from '../lib/gamebook';
+import { parseCombatText } from '../lib/gamebook';
 import { illustrationUrl } from '../lib/aon';
 import type { ChoiceCheck } from '../lib/choices';
 
 export interface RenderContext {
   bookCode: string;
   onNavigate: (id: string) => void;
-  onFight: (enemy: Enemy) => void;
   visited: Set<string>;
   /** Render links as plain text (for excerpts shown outside the reader, e.g. discipline info). */
   inertLinks?: boolean;
@@ -93,13 +92,13 @@ export function renderNode(node: Node, ctx: RenderContext, key: number | string)
   if (tag === 'p' && /\bcombat\b/.test(cls)) {
     const enemy = parseCombatText(el.textContent ?? '');
     if (enemy) {
+      // The fight itself opens in the combat screen; the text just names the enemy.
       return (
-        <div key={key} className="combat-box">
+        <p key={key} className="combat-line">
           <span className="enemy-name">{enemy.name}</span>
           <span>COMBAT SKILL <b>{enemy.combatSkill}</b></span>
           <span>ENDURANCE <b>{enemy.endurance}</b></span>
-          <button type="button" onClick={() => ctx.onFight(enemy)}>Fight</button>
-        </div>
+        </p>
       );
     }
   }

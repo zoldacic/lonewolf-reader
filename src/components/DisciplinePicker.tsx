@@ -16,7 +16,7 @@ const noop = () => {};
 
 export function DisciplinePicker({ disciplines, selected, onToggle, info, bookCode, locked = [] }: Props) {
   const [open, setOpen] = useState<string>();
-  const ctx: RenderContext = { bookCode, onNavigate: noop, onFight: noop, visited: new Set(), inertLinks: true };
+  const ctx: RenderContext = { bookCode, onNavigate: noop, visited: new Set(), inertLinks: true };
   const shown = open && info?.get(open);
   return (
     <div className="discipline-picker">
