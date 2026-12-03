@@ -198,3 +198,48 @@ export function disciplineInfo(gb: Gamebook, names: string[]): Map<string, Eleme
   });
   return out;
 }
+
+export interface CombatSkillHint {
+  /** The sentence from the book. */
+  text: string;
+  /** Change to COMBAT SKILL, e.g. +4 or −2. */
+  delta: number;
+  /** True when the sentence has no condition or round limit, so it can be applied automatically. */
+  auto: boolean;
+  /** The −4 for fighting without a weapon: apply as the No weapon option rather than an extra modifier. */
+  unarmed?: boolean;
+}
+
+const WORD_NUMBERS: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
+const CONDITIONAL = /\b(if|unless|except|instead|further|every|each|per|first|round|rounds|only|choose|possess|have the|has the)\b/i;
+
+/** COMBAT SKILL changes the section's text asks for, e.g. "add 4 points to your COMBAT SKILL". */
+export function combatSkillHints(section: Element): CombatSkillHint[] {
+  const out: CombatSkillHint[] = [];
+  for (const p of Array.from(section.querySelectorAll('p'))) {
+    if (/\b(combat|choice)\b/.test(p.className)) continue;
+    const text = (p.textContent ?? '').replace(/ /g, ' ').replace(/\s+/g, ' ').trim();
+    const unarmedHere = /\b(unarmed|bare[ -]?hand(ed|s)?|open[ -]?handed|without (a|your) weapon|weaponless)\b/i.test(text);
+    // Don't end a sentence at abbreviations such as "e.g.".
+    const sentences = text
+      .replace(/\b(e\.g|i\.e|etc)\./gi, (m) => m.replace(/\./g, '․'))
+      .split(/(?<=[.!?])\s+/)
+      .map((s) => s.replace(/․/g, '.'));
+    for (const sentence of sentences) {
+      if (!/combat skill/i.test(sentence)) continue;
+      const verb = /\b(add|adds|increase|raise|gain|deduct|subtract|reduce|lose|lower|decrease)\b/i.exec(sentence);
+      if (!verb) continue;
+      const after = sentence.slice(verb.index);
+      const num = /\b(\d+|one|two|three|four|five|six|seven|eight|nine|ten)\b/i.exec(after);
+      if (!num || !/combat skill/i.test(after)) continue;
+      // "reduce your COMBAT SKILL score to 15" sets a value; leave that to the reader.
+      if (/combat skill(?: score)?\s+to\s+\d+/i.test(after)) continue;
+      const n = /^\d+$/.test(num[1]) ? Number(num[1]) : WORD_NUMBERS[num[1].toLowerCase()];
+      if (!n) continue;
+      const sign = /^(add|adds|increase|raise|gain)$/i.test(verb[1]) ? 1 : -1;
+      const unarmed = unarmedHere && sign < 0 && n === 4;
+      out.push({ text: sentence, delta: sign * n, auto: !CONDITIONAL.test(sentence), ...(unarmed ? { unarmed } : {}) });
+    }
+  }
+  return out;
+}

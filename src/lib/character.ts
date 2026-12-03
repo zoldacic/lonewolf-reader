@@ -114,3 +114,43 @@ export function effectiveCombatSkill(c: Character, m: CombatModifiers): number {
   if (m.unarmed) cs -= r.unarmedPenalty;
   return cs;
 }
+
+/** What Lone Wolf finds in the ruins of the monastery at the start of Book 1, by random number. */
+export const BOOK1_FINDS: { item: string; kind: 'weapon' | 'special' | 'meals' | 'backpack' | 'gold'; endurance?: number; amount?: number }[] = [
+  { item: 'Broadsword', kind: 'weapon' },
+  { item: 'Sword', kind: 'weapon' },
+  { item: 'Helmet', kind: 'special', endurance: 2 },
+  { item: 'Two Meals', kind: 'meals', amount: 2 },
+  { item: 'Chainmail Waistcoat', kind: 'special', endurance: 4 },
+  { item: 'Mace', kind: 'weapon' },
+  { item: 'Healing Potion', kind: 'backpack' },
+  { item: 'Quarterstaff', kind: 'weapon' },
+  { item: 'Spear', kind: 'weapon' },
+  { item: '12 Gold Crowns', kind: 'gold', amount: 12 },
+];
+
+/**
+ * Book 1's starting equipment: an Axe, 1 Meal, the Map of Sommerlund,
+ * Gold Crowns equal to one random number and one find from a second random number.
+ */
+export function withBook1Equipment(c: Character, gold: number, find: number): Character {
+  const f = BOOK1_FINDS[find];
+  const out: Character = {
+    ...c,
+    weapons: ['Axe'],
+    meals: 1,
+    gold,
+    specialItems: ['Map of Sommerlund'],
+    backpack: [],
+  };
+  if (f.kind === 'weapon') out.weapons = [...out.weapons, f.item];
+  if (f.kind === 'special') out.specialItems = [...out.specialItems, f.item];
+  if (f.kind === 'backpack') out.backpack = [f.item];
+  if (f.kind === 'meals') out.meals += f.amount!;
+  if (f.kind === 'gold') out.gold += f.amount!;
+  if (f.endurance) {
+    out.endurance += f.endurance;
+    out.maxEndurance += f.endurance;
+  }
+  return out;
+}

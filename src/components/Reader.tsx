@@ -4,7 +4,7 @@ import { loadBook } from '../lib/aon';
 import { canHeal, type Character } from '../lib/character';
 import { RULES } from '../lib/rules';
 import {
-  choicesIn, combatsIn, disciplineInfo, isDeathSection, isNumberedId, parseGamebook, sectionNumber,
+  choicesIn, combatSkillHints, combatsIn, disciplineInfo, isDeathSection, isNumberedId, parseGamebook, sectionNumber,
   type Enemy, type Gamebook,
 } from '../lib/gamebook';
 import {
@@ -208,6 +208,7 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
                 key={fight?.key ?? 'manual'}
                 character={save.character}
                 enemy={fight?.enemy ?? (section && combatsIn(section)[0]) ?? { name: 'Enemy', combatSkill: 10, endurance: 10 }}
+                hints={section ? combatSkillHints(section) : []}
                 onCharacterChange={setCharacter}
                 onClose={() => { setFight(undefined); setTab('chart'); setPanelOpen(false); }}
               />

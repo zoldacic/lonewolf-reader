@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import type { BookInfo } from '../lib/books';
-import { carryOver, disciplinesToPick, newCharacter, rollStats, type Character } from '../lib/character';
+import { BOOK1_FINDS, carryOver, disciplinesToPick, newCharacter, rollStats, withBook1Equipment, type Character } from '../lib/character';
 import { randomNumber } from '../lib/random';
 import { RULES, WEAPONSKILL_TABLE } from '../lib/rules';
 import { DisciplinePicker } from './DisciplinePicker';
@@ -19,6 +19,8 @@ export function CharacterSetup({ book, previous, onDone, onCancel, disciplineInf
   const rules = RULES[book.series];
   const [mode, setMode] = useState<'new' | 'carry'>(previous ? 'carry' : 'new');
   const [stats, setStats] = useState(() => rollStats(book.series));
+  const [equip, setEquip] = useState(() => ({ gold: randomNumber(), find: randomNumber() }));
+  const book1 = book.number === 1 && mode === 'new';
   const base = useMemo(
     () => (mode === 'carry' && previous ? carryOver(previous.character, book.series) : newCharacter(book.series, stats.combatSkill, stats.endurance)),
     [mode, previous, book.series, stats],
@@ -36,7 +38,7 @@ export function CharacterSetup({ book, previous, onDone, onCancel, disciplineInf
 
   const finish = () => {
     const c: Character = {
-      ...base,
+      ...(book1 ? withBook1Equipment(base, equip.gold, equip.find) : base),
       disciplines: [...base.disciplines, ...picked],
       skilledWeapons: needsWeapon && skilled ? [skilled] : base.skilledWeapons,
     };
@@ -77,7 +79,21 @@ export function CharacterSetup({ book, previous, onDone, onCancel, disciplineInf
             </button>
             <p className="hint">Or type in numbers you rolled yourself.</p>
           </div>
-        ) : (
+        ) : null}
+        {book1 && (
+          <div className="stat-roll equipment">
+            <b>Equipment</b>
+            <p>
+              An Axe, 1 Meal, the Map of Sommerlund and <b>{equip.gold} Gold Crown{equip.gold === 1 ? '' : 's'}</b>. In the ruins you find:{' '}
+              <b>{BOOK1_FINDS[equip.find].item}</b>
+              {BOOK1_FINDS[equip.find].endurance ? ` (+${BOOK1_FINDS[equip.find].endurance} Endurance)` : ''}.
+            </p>
+            <button type="button" className="stat-roll-button" onClick={() => setEquip({ gold: randomNumber(), find: randomNumber() })}>
+              🎲 Roll gold and find again
+            </button>
+          </div>
+        )}
+        {mode !== 'new' && (
           <p>
             Combat Skill {base.combatSkill}, Endurance restored to {base.maxEndurance}. Items, gold and disciplines are kept.
             {previous && previous.character.series !== book.series && ` You are entering the ${rules.label} series: earlier disciplines are kept aside.`}

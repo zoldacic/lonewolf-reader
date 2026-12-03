@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { Character, CombatModifiers } from '../lib/character';
 import { defaultModifiers, effectiveCombatSkill } from '../lib/character';
 import { fightRound, type Loss, type RoundResult } from '../lib/combat';
-import type { Enemy } from '../lib/gamebook';
+import type { CombatSkillHint, Enemy } from '../lib/gamebook';
 import { randomNumber } from '../lib/random';
 import { RULES } from '../lib/rules';
 import { CrtTable } from './CrtTable';
@@ -10,17 +10,35 @@ import { CrtTable } from './CrtTable';
 interface Props {
   character: Character;
   enemy: Enemy;
+  /** COMBAT SKILL changes mentioned in the section's text. */
+  hints?: CombatSkillHint[];
   onCharacterChange: (c: Character) => void;
   onClose: () => void;
 }
 
+/** Apply or remove a COMBAT SKILL change from the text. Fighting unarmed uses the No weapon option. */
+function applyHint(m: CombatModifiers, h: CombatSkillHint, on: boolean, unarmedPenalty: number): CombatModifiers {
+  if (h.unarmed && unarmedPenalty > 0) return { ...m, unarmed: on };
+  return { ...m, extra: m.extra + (on ? h.delta : -h.delta) };
+}
+
 const fmt = (l: Loss) => (l === 'K' ? 'K' : l === 0 ? '0' : `−${l}`);
 
-export function CombatPanel({ character, enemy: initial, onCharacterChange, onClose }: Props) {
+export function CombatPanel({ character, enemy: initial, hints = [], onCharacterChange, onClose }: Props) {
   const r = RULES[character.series];
   const [enemy, setEnemy] = useState<Enemy>(initial);
   const [enemyEp, setEnemyEp] = useState(initial.endurance);
-  const [mods, setMods] = useState<CombatModifiers>(() => defaultModifiers(character));
+  const [applied, setApplied] = useState<boolean[]>(() => hints.map((h) => h.auto));
+  const [mods, setMods] = useState<CombatModifiers>(() => {
+    let m = defaultModifiers(character);
+    hints.forEach((h) => { if (h.auto) m = applyHint(m, h, true, r.unarmedPenalty); });
+    return m;
+  });
+  const toggleHint = (i: number) => {
+    const on = !applied[i];
+    setApplied((a) => a.map((x, j) => (j === i ? on : x)));
+    setMods((m) => applyHint(m, hints[i], on, r.unarmedPenalty));
+  };
   const [rounds, setRounds] = useState<RoundResult[]>([]);
   const [manual, setManual] = useState('');
   const [double, setDouble] = useState(false);
@@ -76,6 +94,20 @@ export function CombatPanel({ character, enemy: initial, onCharacterChange, onCl
         )}
         {r.unarmedPenalty > 0 && (
           <label><input type="checkbox" checked={mods.unarmed} onChange={() => toggle('unarmed')} /> No weapon −{r.unarmedPenalty}</label>
+        )}
+        {hints.length > 0 && (
+          <div className="cs-hints">
+            <small>From the text:</small>
+            {hints.map((h, i) => (
+              <div key={i} className={`cs-hint ${applied[i] ? 'on' : ''}`}>
+                <q>{h.text}</q>
+                <button type="button" onClick={() => toggleHint(i)} aria-pressed={applied[i]}>
+                  {applied[i] ? '✓ Applied' : 'Apply'} {h.delta > 0 ? `+${h.delta}` : `−${-h.delta}`}
+                </button>
+              </div>
+            ))}
+            <small>Applied changes go into Other modifier (or No weapon). Check that they apply to you.</small>
+          </div>
         )}
         <label>Other modifier <input type="number" className="small" value={mods.extra} onChange={(e) => setMods({ ...mods, extra: Number(e.target.value) || 0 })} /></label>
         <label><input type="checkbox" checked={double} onChange={() => setDouble(!double)} /> Enemy loses double</label>
