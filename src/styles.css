@@ -333,6 +333,8 @@ input.small, .stepper input { width: 3.6rem; }
     padding-bottom: env(safe-area-inset-bottom);
   }
   .sidebar:not(.open) > :not(.tabs) { display: none; }
+  /* Lowered: no tab is showing, so none looks selected. */
+  .sidebar:not(.open) .tabs button.on { background: var(--panel-2); color: var(--text); }
   /* Tap outside the sheet, or its handle, to lower it. */
   .sheet-backdrop { display: block; position: fixed; inset: 0; z-index: 4; background: rgba(0, 0, 0, 0.25); }
   .sheet-handle {
