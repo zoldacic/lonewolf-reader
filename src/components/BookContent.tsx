@@ -1,6 +1,7 @@
 import { Fragment, type ReactNode } from 'react';
 import { parseCombatText, type Enemy } from '../lib/gamebook';
 import { illustrationUrl } from '../lib/aon';
+import type { ChoiceCheck } from '../lib/choices';
 
 export interface RenderContext {
   bookCode: string;
@@ -9,6 +10,8 @@ export interface RenderContext {
   visited: Set<string>;
   /** Render links as plain text (for excerpts shown outside the reader, e.g. discipline info). */
   inertLinks?: boolean;
+  /** Choices that depend on a discipline, and whether the character meets them. */
+  choiceChecks?: Map<Element, ChoiceCheck>;
 }
 
 // Book HTML is turned into React elements through this allow-list (never innerHTML),
@@ -63,13 +66,25 @@ export function renderNode(node: Node, ctx: RenderContext, key: number | string)
   if (tag === 'p' && /\bchoice\b/.test(cls)) {
     const target = el.querySelector('a[href^="#"]')?.getAttribute('href')?.slice(1);
     if (target) {
+      const check = ctx.choiceChecks?.get(el);
+      const locked = check && !check.met;
+      const go = () => {
+        if (locked && !confirm(`${check.label}. Go anyway?`)) return;
+        ctx.onNavigate(target);
+      };
+      const classes = [ctx.visited.has(target) && 'visited', locked && 'locked'].filter(Boolean).join(' ') || undefined;
       return (
         <p key={key} className="choice">
-          <button type="button" className={ctx.visited.has(target) ? 'visited' : undefined} onClick={() => ctx.onNavigate(target)}>
+          <button type="button" className={classes} onClick={go} aria-disabled={locked || undefined}>
             {Array.from(el.childNodes).map((n, i) =>
               n.nodeType === Node.ELEMENT_NODE && (n as Element).tagName === 'A'
                 ? <strong key={i}>{n.textContent}</strong>
                 : renderNode(n, ctx, i))}
+            {check && (
+              <span className={`choice-req ${check.met ? 'met' : 'unmet'}`}>
+                {check.met ? '✓ ' : '🔒 '}{check.label}
+              </span>
+            )}
           </button>
         </p>
       );

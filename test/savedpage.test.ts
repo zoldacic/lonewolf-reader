@@ -55,3 +55,20 @@ describe('unwrapSavedPage', () => {
     });
   }
 });
+
+describe('links in a saved page', () => {
+  it('points the book’s own links back inside the book', () => {
+    const own = 'https://www.projectaon.org/en/xhtml-simple/lw/01fftd.htm';
+    const saved = '<html><body>'
+      + '<div class="frontmatter"><h2><a id="tssf">Story</a></h2><p><a href="https://www.projectaon.org/en/xhtml-simple/lw/02fotw.htm#title">Book 2</a></p></div>'
+      + '<div class="numbered"><h2><a id="numbered">Numbered Sections</a></h2>'
+      + `<h3><a id="sect1">1</a></h3><p class="choice"><a href="${own}#sect2">Turn to 2</a> or see the <a href="${own}#random">Random Number Table</a>.</p>`
+      + `<h3><a id="sect2">2</a></h3><p class="choice"><a href="${own}#sect1">Turn to 1</a></p></div>`
+      + '</body></html>';
+    const gb = parseGamebook(saved);
+    const hrefs = (id: string) => Array.from(gb.sections.get(id)!.querySelectorAll('a')).map((a) => a.getAttribute('href'));
+    expect(hrefs('sect1')).toEqual(['#sect2', '#random']);
+    expect(hrefs('sect2')).toEqual(['#sect1']);
+    expect(hrefs('tssf')).toEqual(['https://www.projectaon.org/en/xhtml-simple/lw/02fotw.htm#title']);
+  });
+});

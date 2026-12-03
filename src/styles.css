@@ -73,6 +73,11 @@ input.small, .stepper input { width: 3.6rem; }
 .choice button:hover { background: #dccaa4; border-color: #8a4d12; }
 .choice button.visited { opacity: 0.8; }
 .choice button.visited::after { content: ' ✓'; color: #6c5a3c; }
+.choice button.locked { opacity: 0.55; background: #e6dcc6; border-style: dashed; }
+.choice button.locked strong { font-weight: 600; }
+.choice-req { display: block; margin-top: 0.3rem; font-family: system-ui, sans-serif; font-size: 0.78rem; }
+.choice-req.met { color: #3f6b2a; }
+.choice-req.unmet { color: #7a2b22; }
 .combat-box {
   display: flex; gap: 1rem; flex-wrap: wrap; align-items: center; justify-content: center;
   border: 2px solid #8a4d12; padding: 0.6rem; margin: 1rem 0; font-family: system-ui, sans-serif; font-size: 0.95rem;
