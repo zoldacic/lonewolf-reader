@@ -1,0 +1,244 @@
+import { useState } from 'react';
+import type { Character, CombatModifiers } from '../lib/character';
+import { defaultModifiers, effectiveCombatSkill } from '../lib/character';
+import { fightRound, type Loss, type RoundResult } from '../lib/combat';
+import type { EnemyArt } from '../lib/enemyart';
+import type { CombatSkillHint, Enemy } from '../lib/gamebook';
+import { randomNumber } from '../lib/random';
+import { RULES } from '../lib/rules';
+import { CrtTable } from './CrtTable';
+
+interface Props {
+  character: Character;
+  enemy: Enemy;
+  /** COMBAT SKILL changes mentioned in the section's text. */
+  hints?: CombatSkillHint[];
+  art?: EnemyArt;
+  onCharacterChange: (c: Character) => void;
+  onClose: () => void;
+}
+
+/** Apply or remove a COMBAT SKILL change from the text. Fighting unarmed uses the No weapon option. */
+function applyHint(m: CombatModifiers, h: CombatSkillHint, on: boolean, unarmedPenalty: number): CombatModifiers {
+  if (h.unarmed && unarmedPenalty > 0) return { ...m, unarmed: on };
+  return { ...m, extra: m.extra + (on ? h.delta : -h.delta) };
+}
+
+const fmt = (l: Loss) => (l === 'K' ? 'K' : l === 0 ? '0' : `−${l}`);
+const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0');
+
+/** Full-screen combat: the enemy's picture, both fighters' Endurance, and one button per round. */
+export function CombatScreen({ character, enemy, hints = [], art, onCharacterChange, onClose }: Props) {
+  const r = RULES[character.series];
+  const [enemyEp, setEnemyEp] = useState(enemy.endurance);
+  const [applied, setApplied] = useState<boolean[]>(() => hints.map((h) => h.auto));
+  const [mods, setMods] = useState<CombatModifiers>(() => {
+    let m = defaultModifiers(character);
+    hints.forEach((h) => { if (h.auto) m = applyHint(m, h, true, r.unarmedPenalty); });
+    return m;
+  });
+  const [rounds, setRounds] = useState<RoundResult[]>([]);
+  const [manual, setManual] = useState('');
+  const [double, setDouble] = useState(false);
+  const [noLoss, setNoLoss] = useState(false);
+  const [showCrt, setShowCrt] = useState(false);
+  const [artFailed, setArtFailed] = useState(false);
+
+  const cs = effectiveCombatSkill(character, mods);
+  const ratio = cs - enemy.combatSkill;
+  const over = enemyEp <= 0 ? 'won' : character.endurance <= 0 ? 'lost' : undefined;
+  const last = rounds.at(-1);
+
+  const toggleHint = (i: number) => {
+    const on = !applied[i];
+    setApplied((a) => a.map((x, j) => (j === i ? on : x)));
+    setMods((m) => applyHint(m, hints[i], on, r.unarmedPenalty));
+  };
+  const toggle = (k: 'mindblast' | 'weaponskill' | 'unarmed') => setMods((m) => ({ ...m, [k]: !m[k] }));
+
+  const fight = () => {
+    const pick = manual === '' ? randomNumber() : Number(manual);
+    const res = fightRound(
+      { combatSkill: cs, endurance: character.endurance },
+      { combatSkill: enemy.combatSkill, endurance: enemyEp },
+      pick,
+      rounds.length + 1,
+      { enemyLossMultiplier: double ? 2 : 1, ignorePlayerLoss: noLoss },
+    );
+    const surgeCost = mods.mindblast && r.mindblast?.enduranceCost ? r.mindblast.enduranceCost : 0;
+    const playerEp = Math.max(0, res.playerEndurance - surgeCost);
+    setRounds((rs) => [...rs, { ...res, playerEndurance: playerEp }]);
+    setEnemyEp(res.enemyEndurance);
+    setManual('');
+    setNoLoss(false);
+    onCharacterChange({ ...character, endurance: playerEp });
+  };
+
+  const restart = () => {
+    setRounds([]);
+    setEnemyEp(enemy.endurance);
+  };
+
+  const textSum = hints.reduce((s, h, i) => s + (applied[i] && !(h.unarmed && r.unarmedPenalty > 0) ? h.delta : 0), 0);
+  // A one-line summary of what changes your COMBAT SKILL in this fight.
+  const summary = [
+    mods.mindblast && r.mindblast && `${r.mindblast.name} +${r.mindblast.bonus}`,
+    mods.weaponskill && r.weaponskill && `${r.weaponskill.name} +${r.weaponskill.bonus}`,
+    mods.unarmed && r.unarmedPenalty > 0 && `No weapon −${r.unarmedPenalty}`,
+    textSum !== 0 && `From the text ${signed(textSum)}`,
+    mods.extra - textSum !== 0 && `Other ${signed(mods.extra - textSum)}`,
+  ].filter(Boolean).join(' · ') || 'None';
+
+  return (
+    <div className={`combat-screen ${over ?? ''}`} role="dialog" aria-label={`Combat with ${enemy.name}`}>
+      <header className="combat-top">
+        <span className="combat-round">⚔ {over ? 'Combat over' : `Round ${rounds.length + 1}`}</span>
+        <button type="button" className="combat-x" onClick={onClose} aria-label={over ? 'Close combat' : 'Evade or close combat'}>
+          {over ? 'Close' : 'Evade ✕'}
+        </button>
+      </header>
+
+      <figure className="combat-art">
+        {art && !artFailed ? (
+          <img key={last?.round ?? 0} className={over === 'won' ? 'defeated' : last && last.enemyLoss !== 0 ? 'hit' : undefined} src={art.url} alt={enemy.name} onError={() => setArtFailed(true)} />
+        ) : (
+          <Emblem name={enemy.name} />
+        )}
+        {last && <span key={`e${last.round}`} className="damage foe-dmg">{fmt(last.enemyLoss)}</span>}
+        {art && !artFailed && <figcaption>{art.source}</figcaption>}
+      </figure>
+
+      <h2 className="enemy-title">{enemy.name}</h2>
+
+      <div className="versus">
+        <Fighter label="Lone Wolf" cs={cs} ep={character.endurance} max={character.maxEndurance} kind="you"
+          damage={last ? { key: last.round, text: fmt(last.playerLoss) } : undefined} />
+        <div className="ratio">
+          <small>Combat Ratio</small>
+          <b className={ratio > 0 ? 'good' : ratio < 0 ? 'bad' : undefined}>{signed(ratio)}</b>
+        </div>
+        <Fighter label={enemy.name} cs={enemy.combatSkill} ep={enemyEp} max={enemy.endurance} kind="foe" />
+      </div>
+
+      {last && (
+        <p key={last.round} className="last-round">
+          Round {last.round}: rolled <b>{last.random}</b>. {enemy.name} {fmt(last.enemyLoss)}, you {fmt(last.playerLoss)}.
+        </p>
+      )}
+
+      {!over ? (
+        <div className="combat-go">
+          <button type="button" className="primary fight-button" onClick={fight}>
+            🎲 Fight round {rounds.length + 1}
+          </button>
+          <input className="small own-roll" inputMode="numeric" placeholder="0–9" aria-label="Your own random number (optional)"
+            value={manual} onChange={(e) => setManual(e.target.value.replace(/[^0-9]/g, '').slice(-1))} />
+        </div>
+      ) : (
+        <div className={`combat-end ${over}`}>
+          <b>{over === 'won' ? 'Victory!' : 'You have been killed.'}</b>
+          <span>{over === 'won' ? `You have defeated ${enemy.name} in ${rounds.length} round${rounds.length > 1 ? 's' : ''}.` : 'Your adventure ends here, unless you go back.'}</span>
+          <div>
+            <button type="button" className="primary" onClick={onClose}>{over === 'won' ? 'Continue reading' : 'Close'}</button>
+            <button type="button" onClick={restart}>Restart fight</button>
+          </div>
+        </div>
+      )}
+
+      <details className="combat-more">
+        <summary>Modifiers: {summary}</summary>
+        <div className="mods">
+          {r.mindblast && (
+            <label><input type="checkbox" checked={mods.mindblast} onChange={() => toggle('mindblast')} />
+              {r.mindblast.name} +{r.mindblast.bonus}{r.mindblast.enduranceCost ? ` (−${r.mindblast.enduranceCost} EP/round)` : ''}</label>
+          )}
+          {r.weaponskill && (
+            <label><input type="checkbox" checked={mods.weaponskill} onChange={() => toggle('weaponskill')} />
+              {r.weaponskill.name} +{r.weaponskill.bonus}</label>
+          )}
+          {r.unarmedPenalty > 0 && (
+            <label><input type="checkbox" checked={mods.unarmed} onChange={() => toggle('unarmed')} /> No weapon −{r.unarmedPenalty}</label>
+          )}
+          {hints.length > 0 && (
+            <div className="cs-hints">
+              <small>From the text:</small>
+              {hints.map((h, i) => (
+                <div key={i} className={`cs-hint ${applied[i] ? 'on' : ''}`}>
+                  <q>{h.text}</q>
+                  <button type="button" onClick={() => toggleHint(i)} aria-pressed={applied[i]}>
+                    {applied[i] ? '✓ Applied' : 'Apply'} {signed(h.delta)}
+                  </button>
+                </div>
+              ))}
+              <small>Applied changes go into Other modifier (or No weapon). Check that they apply to you.</small>
+            </div>
+          )}
+          <label>Other modifier <input type="number" className="small" value={mods.extra} onChange={(e) => setMods({ ...mods, extra: Number(e.target.value) || 0 })} /></label>
+          <label><input type="checkbox" checked={double} onChange={() => setDouble(!double)} /> Enemy loses double</label>
+          <label><input type="checkbox" checked={noLoss} onChange={() => setNoLoss(!noLoss)} /> Ignore my losses this round</label>
+        </div>
+      </details>
+
+      {rounds.length > 0 && (
+        <details className="combat-more">
+          <summary>All rounds ({rounds.length})</summary>
+          <table className="rounds">
+            <thead><tr><th>#</th><th>Roll</th><th>{enemy.name}</th><th>You</th><th>Their EP</th><th>Your EP</th></tr></thead>
+            <tbody>
+              {rounds.map((rd) => (
+                <tr key={rd.round}>
+                  <td>{rd.round}</td><td>{rd.random}</td><td>{fmt(rd.enemyLoss)}</td><td>{fmt(rd.playerLoss)}</td>
+                  <td>{rd.enemyEndurance}</td><td>{rd.playerEndurance}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </details>
+      )}
+
+      <button type="button" className="link crt-toggle" onClick={() => setShowCrt(!showCrt)}>{showCrt ? 'Hide' : 'Show'} Combat Results Table</button>
+      {showCrt && <CrtTable highlightRatio={ratio} highlightRandom={last?.random} />}
+    </div>
+  );
+}
+
+function Fighter({ label, cs, ep, max, kind, damage }: {
+  label: string; cs: number; ep: number; max: number; kind: 'you' | 'foe'; damage?: { key: number; text: string };
+}) {
+  const pct = Math.max(0, Math.min(100, (100 * ep) / Math.max(1, max)));
+  return (
+    <div className={`fighter ${kind}`}>
+      <span className="fighter-name">{label}</span>
+      <span className="fighter-cs">Combat Skill <b>{cs}</b></span>
+      <div className="ep-track" role="meter" aria-label={`${label} Endurance`} aria-valuemin={0} aria-valuemax={max} aria-valuenow={ep}>
+        <div style={{ width: `${pct}%` }} />
+      </div>
+      <span className="fighter-ep"><b>{ep}</b> / {max} Endurance</span>
+      {damage && <span key={damage.key} className="damage you-dmg">{damage.text}</span>}
+    </div>
+  );
+}
+
+/** Shown when the book has no picture of this enemy. */
+function Emblem({ name }: { name: string }) {
+  return (
+    <svg className="emblem" viewBox="0 0 200 200" role="img" aria-label={name}>
+      <defs>
+        <radialGradient id="emblem-bg" cx="50%" cy="45%" r="60%">
+          <stop offset="0%" stopColor="#4a3a22" />
+          <stop offset="100%" stopColor="#15110d" />
+        </radialGradient>
+      </defs>
+      <circle cx="100" cy="100" r="92" fill="url(#emblem-bg)" stroke="#c8963e" strokeWidth="3" />
+      <circle cx="100" cy="100" r="80" fill="none" stroke="#c8963e" strokeOpacity="0.4" strokeWidth="1.5" />
+      {[-1, 1].map((s) => (
+        <g key={s} transform={`translate(100 100) rotate(${s * 45})`} fill="#e9d9b4" stroke="#15110d" strokeWidth="1.5">
+          <path d="M -4 -70 L 0 -80 L 4 -70 L 4 20 L -4 20 Z" />
+          <rect x="-16" y="20" width="32" height="6" rx="2" fill="#c8963e" />
+          <rect x="-3.5" y="26" width="7" height="22" fill="#6b4a22" />
+          <circle cx="0" cy="52" r="5" fill="#c8963e" />
+        </g>
+      ))}
+    </svg>
+  );
+}

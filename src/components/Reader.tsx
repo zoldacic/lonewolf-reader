@@ -13,6 +13,8 @@ import {
 import { ActionChart } from './ActionChart';
 import { CharacterSetup } from './CharacterSetup';
 import { CombatPanel } from './CombatPanel';
+import { CombatScreen } from './CombatScreen';
+import { enemyArt } from '../lib/enemyart';
 import { RandomNumber } from './RandomNumber';
 import { BookContent } from './BookContent';
 import { MapView } from './MapView';
@@ -33,7 +35,7 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
     setPanelOpen((open) => !(open && t === tab));
     setTab(t);
   };
-  const [fight, setFight] = useState<{ enemy: Enemy; key: number }>();
+  const [fight, setFight] = useState<{ enemy: Enemy; key: number; fromText: boolean }>();
   const [reload, setReload] = useState(0);
   const [scrollTo, setScrollTo] = useState<string>();
   const [jump, setJump] = useState('');
@@ -114,6 +116,18 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
     if (next) onOpenBook(next.code);
   };
 
+  // Combat opens its own full-screen view. Fights against the section's own enemies also
+  // get its picture and COMBAT SKILL changes.
+  const startFight = (enemy: Enemy) => {
+    if (!save.character) {
+      setSetupOpen(true);
+      return;
+    }
+    const fromText = !!section && combatsIn(section).some((e) => e.name === enemy.name && e.combatSkill === enemy.combatSkill);
+    setPanelOpen(false);
+    setFight({ enemy, key: Date.now(), fromText });
+  };
+
   const restart = () => {
     if (!confirm('Restart this book? Your progress and character for this book will be reset (bookmarks and the map are kept).')) return;
     setSave((s) => restartSave(s, CONTENTS));
@@ -160,7 +174,7 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
                   ctx={{
                     bookCode: book.code,
                     onNavigate: navigate,
-                    onFight: (enemy) => { setFight({ enemy, key: Date.now() }); setTab('combat'); setPanelOpen(true); },
+                    onFight: startFight,
                     visited,
                   }}
                 />
@@ -204,14 +218,7 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
             ? <ActionChart character={save.character} onChange={setCharacter} disciplineInfo={disciplines} bookCode={book.code} />
             : <NoCharacter onCreate={() => setSetupOpen(true)} />)}
           {tab === 'combat' && (save.character
-            ? <CombatPanel
-                key={fight?.key ?? 'manual'}
-                character={save.character}
-                enemy={fight?.enemy ?? (section && combatsIn(section)[0]) ?? { name: 'Enemy', combatSkill: 10, endurance: 10 }}
-                hints={section ? combatSkillHints(section) : []}
-                onCharacterChange={setCharacter}
-                onClose={() => { setFight(undefined); setTab('chart'); setPanelOpen(false); }}
-              />
+            ? <CombatPanel key={save.section} enemies={section ? combatsIn(section) : []} onStart={startFight} />
             : <NoCharacter onCreate={() => setSetupOpen(true)} />)}
           {tab === 'random' && <RandomNumber />}
           {tab === 'map' && bookMap && (
@@ -234,6 +241,18 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
           )}
         </aside>
       </div>
+
+      {fight && save.character && (
+        <CombatScreen
+          key={fight.key}
+          character={save.character}
+          enemy={fight.enemy}
+          hints={fight.fromText && section ? combatSkillHints(section) : []}
+          art={enemyArt(book.code, fight.fromText ? section : undefined, fight.enemy.name)}
+          onCharacterChange={setCharacter}
+          onClose={() => setFight(undefined)}
+        />
+      )}
 
       {setupOpen && (
         <CharacterSetup
