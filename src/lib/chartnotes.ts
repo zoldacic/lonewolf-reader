@@ -71,7 +71,9 @@ function slotOf(s: string, item: string): Slot {
 
 const CHART = /\b(Action Chart|Special Items? list|Weapons list)\b/;
 
-function itemEffects(s: string, before: string[], optionalContext: boolean): ChartEffect[] {
+function itemEffects(sentence: string, before: string[], optionalContext: boolean): ChartEffect[] {
+  // "(mark this as a Special Item; you need not discard another...)": the rest is about something else.
+  const s = sentence.split(';')[0];
   const optional = optionalContext || OPTIONAL.test(s);
   if (/\b(need not|not need|do not|don['’]t|no need|not have to)\b/i.test(s)) return [];
   // Removals: "Remember to erase the Sabito Root from your Action Chart."
@@ -192,4 +194,32 @@ export function describe(e: ChartEffect): string {
 /** The changes to make on arriving at a section: the ones the text doesn't leave to the reader. */
 export function arrivalEffects(section: Element): ChartEffect[] {
   return chartEffects(section).flatMap((p) => p.effects).filter((e) => !e.optional);
+}
+
+const COUNT = '(?:[Aa]|[Aa]n|[Ss]ome|[Oo]ne|[Tt]wo|[Tt]hree|[Ff]our|[Ff]ive|[Ss]ix|[Aa]nother|(?:[Aa]|[Oo]ne) pair of|[Aa] set of|[Aa] bag of|[Aa] flask of|[Aa] vial of|[Aa] jar of)';
+/** Capitalised words that name people, peoples or places rather than things you can carry. */
+const NOT_THING = /^(Lord|Lady|King|Queen|Prince|Princess|Captain|Sergeant|Master|Brother|Sister|Father|Mother|Sir|Mount|Port|River|Lake|Forest|City|Kai|Magnakai|Giaks?|Drakkarim|Darklords?|Sommlending|Sommerlund)\b/;
+
+/**
+ * Items a paragraph offers without saying exactly what to record ("Next to the chest are a Short Sword and
+ * a Tinderbox. You may take them and a Torch if you wish"): every capitalised thing introduced by "a", "an",
+ * "some" or a number.
+ */
+export function offeredItems(paragraph: Element): ChartEffect[] {
+  const text = clean(paragraph.textContent ?? '');
+  const out: ChartEffect[] = [];
+  // A paragraph about losing or handing over things offers nothing.
+  if (/\b(erase|delete|lose|lost|discard|hand (it )?over|confiscat|stake|gamble|neither)\w*/i.test(text)) return [];
+  const special = /\bas (a )?Special Items?\b/.test(text);
+  for (const m of text.matchAll(new RegExp(`\\b${COUNT}\\s+(${NAME})`, 'gu'))) {
+    const item = m[1].replace(/\s+\d+$/, '');
+    // "a Durenese herbwarden", "a V-shaped joint": a describing word, not a thing.
+    const next = /^\s+([a-z][\p{L}-]*)/u.exec(text.slice(m.index! + m[0].length))?.[1];
+    if (next && !/^(and|or|of|on|in|at|to|from|with|that|which|who|for|by|under|lying|hanging|tucked|propped|standing|attached|before|but|if|as|bearing|bears|containing|made|carved|wrapped|slung|inside|beside|among|near|nor)$/.test(next)) continue;
+    if (GENERIC.test(item) || NOT_THING.test(item) || out.some((e) => e.kind === 'add' && e.item === item)) continue;
+    if (/^Gold\b|Crowns?$|ENDURANCE|COMBAT/.test(item)) continue;
+    const slot: Slot = /^Meals?$/.test(item) ? 'meals' : WEAPONS.test(item.replace(/s$/, '')) ? 'weapons' : special ? 'specialItems' : 'backpack';
+    out.push({ kind: 'add', item: slot === 'meals' ? 'Meal' : item, slot, optional: true });
+  }
+  return out;
 }

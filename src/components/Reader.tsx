@@ -4,7 +4,7 @@ import { loadBook } from '../lib/aon';
 import { canHeal, type Character } from '../lib/character';
 import { RULES } from '../lib/rules';
 import { checkChoice, sectionConditions, type ChoiceCheck } from '../lib/choices';
-import { applyEffect, arrivalEffects, chartEffects } from '../lib/chartnotes';
+import { applyEffect, arrivalEffects, chartEffects, offeredItems } from '../lib/chartnotes';
 import { ChartNote } from './ChartNote';
 import {
   choicesIn, combatSkillHints, combatsIn, disciplineInfo, isDeathSection, isNumberedId, parseGamebook, sectionNumber,
@@ -168,12 +168,9 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
     for (const p of Array.from(section.querySelectorAll('p'))) {
       if (afterParagraph.has(p) || /\b(choice|combat)\b/.test(p.className)) continue;
       if (!/Action Chart|Weapons List|Special Items list|Belt Pouch/i.test(p.textContent ?? '')) continue;
+      // Items it names get their own Take button; the chart button covers anything else.
       afterParagraph.set(p, (
-        <div className="chart-note">
-          <div className="chart-offers">
-            <button type="button" onClick={() => openTool('chart')}>📜 Add to Action Chart</button>
-          </div>
-        </div>
+        <ChartNote key={`${save.section}-v${afterParagraph.size}`} effects={offeredItems(p)} character={save.character} onChange={setCharacter} onOpenChart={() => openTool('chart')} />
       ));
     }
   }

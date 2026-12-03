@@ -6,6 +6,8 @@ interface Props {
   effects: ChartEffect[];
   character: Character;
   onChange: (c: Character) => void;
+  /** Shows a button that opens the Action Chart, for changes the app can't make itself. */
+  onOpenChart?: () => void;
 }
 
 /** The inverse of an optional change, for taking it back. */
@@ -16,7 +18,7 @@ function undo(c: Character, e: ChartEffect): Character {
 }
 
 /** Under a paragraph that changes the Action Chart: what was done, and buttons for what the reader may choose. */
-export function ChartNote({ effects, character, onChange }: Props) {
+export function ChartNote({ effects, character, onChange, onOpenChart }: Props) {
   const [taken, setTaken] = useState<Set<number>>(new Set());
   const auto = effects.filter((e) => !e.optional);
   const optional = effects.map((e, i) => [e, i] as const).filter(([e]) => e.optional);
@@ -27,7 +29,7 @@ export function ChartNote({ effects, character, onChange }: Props) {
           📜 Action Chart: {auto.map(describe).join(' · ')}
         </p>
       )}
-      {optional.length > 0 && (
+      {(optional.length > 0 || onOpenChart) && (
         <div className="chart-offers">
           {optional.map(([e, i]) => {
             const done = taken.has(i) || (e.kind === 'remove' || (e.kind === 'add' && e.slot !== 'meals')) && isApplied(character, e);
@@ -50,6 +52,9 @@ export function ChartNote({ effects, character, onChange }: Props) {
               </button>
             );
           })}
+          {onOpenChart && (
+            <button type="button" className="open-chart" onClick={onOpenChart}>📜 {optional.length ? 'Action Chart' : 'Add to Action Chart'}</button>
+          )}
         </div>
       )}
     </div>

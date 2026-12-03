@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyEffect, arrivalEffects, chartEffects, isApplied } from '../src/lib/chartnotes';
+import { applyEffect, arrivalEffects, chartEffects, isApplied, offeredItems } from '../src/lib/chartnotes';
 import { newCharacter } from '../src/lib/character';
 
 const section = (...paras: string[]) => {
@@ -44,5 +44,15 @@ describe('Action Chart changes in the text', () => {
     expect(isApplied(c, { kind: 'add', item: 'Tome of Darkness', slot: 'specialItems', optional: true })).toBe(true);
     // Adding again doesn't duplicate.
     expect(applyEffect(c, { kind: 'add', item: 'Tome of Darkness', slot: 'specialItems', optional: false }).specialItems).toHaveLength(1);
+  });
+});
+
+describe('items a paragraph offers', () => {
+  const offered = (t: string) => offeredItems(section(t).querySelector('p')!).map((e) => e.kind === 'add' && `${e.item}:${e.slot}`);
+  it('finds the things named, not people or descriptions', () => {
+    expect(offered('Next to the chest are a Short Sword and a Tinderbox. You may take them and a Torch if you wish but make sure that you mark them on your Action Chart.'))
+      .toEqual(['Short Sword:weapons', 'Tinderbox:backpack', 'Torch:backpack']);
+    expect(offered('You are also visited by a Durenese herbwarden called Madin Rendalim. Adjust your Action Chart.')).toEqual([]);
+    expect(offered('You lose one of your weapons. If this is a Bow, erase it from your Action Chart.')).toEqual([]);
   });
 });

@@ -422,3 +422,4 @@ input.small, .stepper input { width: 3.6rem; }
 }
 .chart-offers button.done { background: #d9e8c9; border-color: #6c8a4a; color: #3c5a1c; }
 .chart-offers button small { opacity: 0.7; }
+.chart-offers button.open-chart { background: transparent; border-style: dashed; }
