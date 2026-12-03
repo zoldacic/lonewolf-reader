@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { BOOKS, nextBook, type BookInfo } from '../lib/books';
 import { loadBook } from '../lib/aon';
 import { canHeal, type Character } from '../lib/character';
@@ -68,7 +68,8 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
     }
   }, [gb, save.section, save.character]);
 
-  useEffect(() => {
+  // Before painting, so the new page never shows at the old scroll position.
+  useLayoutEffect(() => {
     const el = scrollTo ? document.getElementById(scrollTo) : undefined;
     if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
     else mainRef.current?.scrollTo({ top: 0 });
@@ -82,7 +83,8 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
   const [, redraw] = useReducer((n: number) => n + 1, 0);
   const turn = useRef<{ section: string; depth: number; dir?: 'forward' | 'back'; old?: { html: string; scroll: number; key: number } }>({ section: save.section, depth: save.history.length });
   if (turn.current.section !== save.section) {
-    const html = articleRef.current?.outerHTML.replace(/\sid="[^"]*"/g, '');
+    // Without ids (no duplicates) and without its own turn, so the copy doesn't animate again.
+    const html = articleRef.current?.outerHTML.replace(/\sid="[^"]*"/g, '').replace(/\bturn-(forward|back)\b/g, '');
     turn.current = {
       section: save.section,
       depth: save.history.length,
@@ -90,7 +92,12 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
       old: html ? { html, scroll: mainRef.current?.scrollTop ?? 0, key: Date.now() } : undefined,
     };
   }
-  const endTurn = () => { turn.current.old = undefined; redraw(); };
+  const endTurn = (e: React.AnimationEvent) => {
+    // Only the page's own flip, not animations inside it or its shadow.
+    if (e.target !== e.currentTarget || e.pseudoElement) return;
+    turn.current.old = undefined;
+    redraw();
+  };
 
   const previous = useMemo(() => findPreviousCharacter(book), [book]);
   // Character setup is opened by the reader (from the start page, or when beginning without one).
