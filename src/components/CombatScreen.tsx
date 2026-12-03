@@ -77,11 +77,6 @@ export function CombatScreen({ character, enemy, hints = [], art, next, onNext, 
     onCharacterChange({ ...character, endurance: playerEp });
   };
 
-  const restart = () => {
-    setRounds([]);
-    setEnemyEp(enemy.endurance);
-  };
-
   const textSum = hints.reduce((s, h, i) => s + (applied[i] && !(h.unarmed && r.unarmedPenalty > 0) ? h.delta : 0), 0);
   // A one-line summary of what changes your COMBAT SKILL in this fight.
   const summary = [
@@ -145,7 +140,6 @@ export function CombatScreen({ character, enemy, hints = [], art, next, onNext, 
             {over === 'won' && next && onNext
               ? <button type="button" className="primary" onClick={onNext}>⚔ Next: {next.name}</button>
               : <button type="button" className="primary" onClick={onClose}>{over === 'won' ? 'Continue reading' : 'Close'}</button>}
-            <button type="button" onClick={restart}>Restart fight</button>
           </div>
         </div>
       )}
