@@ -180,7 +180,8 @@ export function CombatScreen({ character, enemy, hints = [], art, next, onNext, 
             <label><input type="checkbox" checked={mods.weaponskill} onChange={() => toggle('weaponskill')} />
               {r.weaponskill.name} +{r.weaponskill.bonus}</label>
           )}
-          {r.unarmedPenalty > 0 && (
+          {/* Only when you have no weapon, or the text says you fight without one. */}
+          {r.unarmedPenalty > 0 && (character.weapons.length === 0 || mods.unarmed) && (
             <label><input type="checkbox" checked={mods.unarmed} onChange={() => toggle('unarmed')} /> No weapon −{r.unarmedPenalty}</label>
           )}
           {hints.length > 0 && (
