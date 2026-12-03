@@ -192,6 +192,11 @@ input.small, .stepper input { width: 3.6rem; }
 @media (max-width: 420px) { .crt { font-size: 0.65rem; } }
 .crt .hl { background: #4d3c1d; }
 .crt .hl-row td, .crt .hl-row th { outline: 1px solid var(--accent); }
+.crt th.hl { background: var(--accent); color: #1b140b; }
+.crt td.hit { background: var(--accent); outline: 2px solid #fff3d6; outline-offset: -2px; }
+.crt td.hit span { color: #1b140b; font-weight: bold; }
+.crt-where { margin: 0.4rem 0 0; font-size: 0.8rem; color: var(--muted); }
+.crt-where b { color: var(--text); }
 
 /* Random */
 .random-panel { text-align: center; }
@@ -395,6 +400,13 @@ input.small, .stepper input { width: 3.6rem; }
 .foe-dmg { top: 40%; left: 50%; font-size: 2.6rem; transform: translateX(-50%); }
 .you-dmg { top: -0.6rem; right: 0.5rem; font-size: 1.3rem; }
 @keyframes float-up { from { opacity: 1; translate: 0 0.5rem; } to { opacity: 0; translate: 0 -1.6rem; } }
+.ratio-calc { display: grid; gap: 0.15rem; text-align: center; font-size: 0.85rem; color: var(--muted); }
+.ratio-calc b { color: var(--text); }
+.ratio-calc b.good { color: #8fc46a; }
+.ratio-calc b.bad { color: #e0806f; }
+.ratio-calc .plus b { color: #8fc46a; }
+.ratio-calc .minus b { color: #e0806f; }
+.ratio-calc .link { font-size: 0.85rem; padding: 0.1rem; }
 .last-round { text-align: center; margin: 0; color: var(--muted); font-size: 0.9rem; animation: combat-in 0.3s ease-out; }
 .last-round b { color: var(--text); }
 .combat-go { display: grid; grid-template-columns: 1fr 5.5rem; gap: 0.5rem; }

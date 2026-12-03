@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { Character, CombatModifiers } from '../lib/character';
 import { defaultModifiers, effectiveCombatSkill } from '../lib/character';
-import { fightRound, type Loss, type RoundResult } from '../lib/combat';
+import { CRT_COLUMNS, fightRound, ratioColumn, type Loss, type RoundResult } from '../lib/combat';
 import type { EnemyArt } from '../lib/enemyart';
 import type { CombatSkillHint, Enemy } from '../lib/gamebook';
 import { randomNumber } from '../lib/random';
@@ -86,6 +86,15 @@ export function CombatScreen({ character, enemy, hints = [], art, next, onNext, 
     textSum !== 0 && `From the text ${signed(textSum)}`,
     mods.extra - textSum !== 0 && `Other ${signed(mods.extra - textSum)}`,
   ].filter(Boolean).join(' · ') || 'None';
+  // How your COMBAT SKILL is reached: the base, then each change.
+  const terms: [string, number][] = ([
+    [r.mindblast?.name ?? 'Mindblast', mods.mindblast && r.mindblast ? r.mindblast.bonus : 0],
+    [r.weaponskill?.name ?? 'Weaponskill', mods.weaponskill && r.weaponskill ? r.weaponskill.bonus : 0],
+    ['No weapon', mods.unarmed ? -r.unarmedPenalty : 0],
+    ['From the text', textSum],
+    ['Other', mods.extra - textSum],
+  ] as [string, number][]).filter(([, n]) => n !== 0);
+  const column = CRT_COLUMNS[ratioColumn(ratio)];
 
   return (
     <div className={`combat-screen ${over ?? ''}`} role="dialog" aria-label={`Combat with ${enemy.name}`}>
@@ -116,6 +125,22 @@ export function CombatScreen({ character, enemy, hints = [], art, next, onNext, 
           <b className={ratio > 0 ? 'good' : ratio < 0 ? 'bad' : undefined}>{signed(ratio)}</b>
         </div>
         <Fighter label={enemy.name} cs={enemy.combatSkill} ep={enemyEp} max={enemy.endurance} kind="foe" />
+      </div>
+
+      <div className="ratio-calc" aria-label="How the Combat Ratio is worked out">
+        <div>
+          <span>Your Combat Skill <b>{character.combatSkill}</b></span>
+          {terms.map(([name, n]) => <span key={name} className={n > 0 ? 'plus' : 'minus'}> {n > 0 ? '+' : '−'} {name} <b>{Math.abs(n)}</b></span>)}
+          {terms.length > 0 && <span> = <b>{cs}</b></span>}
+        </div>
+        <div>
+          <span><b>{cs}</b> − {enemy.name} <b>{enemy.combatSkill}</b> = Combat Ratio <b className={ratio > 0 ? 'good' : ratio < 0 ? 'bad' : undefined}>{signed(ratio)}</b></span>
+        </div>
+        <div>
+          <button type="button" className="link" onClick={() => setShowCrt(true)}>
+            → column <b>{column}</b> of the Combat Results Table{last ? <>, row <b>{last.random}</b></> : ''}
+          </button>
+        </div>
       </div>
 
       {last && (
