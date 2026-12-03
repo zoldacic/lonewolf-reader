@@ -65,11 +65,11 @@ input.small, .stepper input { width: 3.6rem; }
 /* Page turn when changing section: the new page swings in from its spine, with a shadow that fades. */
 .book-text { position: relative; transform-origin: left center; }
 .book-text.turn-back { transform-origin: right center; }
-.book-text.turn-forward { animation: page-turn-forward 0.32s cubic-bezier(0.2, 0.7, 0.3, 1); }
-.book-text.turn-back { animation: page-turn-back 0.32s cubic-bezier(0.2, 0.7, 0.3, 1); }
+.book-text.turn-forward { animation: page-turn-forward 0.55s cubic-bezier(0.2, 0.7, 0.3, 1); }
+.book-text.turn-back { animation: page-turn-back 0.55s cubic-bezier(0.2, 0.7, 0.3, 1); }
 .book-text.turn-forward::after, .book-text.turn-back::after {
   content: ''; position: absolute; inset: 0; pointer-events: none; border-radius: inherit;
-  animation: page-shade 0.32s ease-out forwards;
+  animation: page-shade 0.55s ease-out forwards;
 }
 .book-text.turn-forward::after { background: linear-gradient(to right, rgba(60, 40, 10, 0.35), rgba(60, 40, 10, 0) 70%); }
 .book-text.turn-back::after { background: linear-gradient(to left, rgba(60, 40, 10, 0.35), rgba(60, 40, 10, 0) 70%); }
