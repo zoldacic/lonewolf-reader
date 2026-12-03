@@ -54,10 +54,34 @@ export function looksLikeBook(html: string): boolean {
   return /class="numbered"/.test(html) && /id="sect1"/.test(html);
 }
 
+/**
+ * A page saved by a browser (e.g. Chrome's offline pages) has its links rewritten to full
+ * addresses, like "https://www.projectaon.org/en/xhtml-simple/lw/01fftd.htm#sect141".
+ * Turn links to the book's own file back into links within the book ("#sect141").
+ */
+function relinkSavedPage(body: HTMLElement) {
+  const links = Array.from(body.querySelectorAll('a[href]'));
+  const fileOf = (href: string) => /^[a-z]+:\/\/[^#]*?([^/#]+)#/i.exec(href)?.[1];
+  // The book's own file is the one its "turn to" links point at.
+  const counts = new Map<string, number>();
+  for (const a of links) {
+    const href = a.getAttribute('href')!;
+    const file = /#sect\d+$/.test(href) ? fileOf(href) : undefined;
+    if (file) counts.set(file, (counts.get(file) ?? 0) + 1);
+  }
+  const own = [...counts].sort((x, y) => y[1] - x[1])[0]?.[0];
+  if (!own) return;
+  for (const a of links) {
+    const href = a.getAttribute('href')!;
+    if (fileOf(href) === own) a.setAttribute('href', href.slice(href.indexOf('#')));
+  }
+}
+
 export function parseGamebook(html: string): Gamebook {
   const doc = new DOMParser().parseFromString(html, 'text/html');
   const body = doc.body;
   if (!body.querySelector('div.numbered')) throw new Error('This file is not a Project Aon book (no numbered sections found).');
+  relinkSavedPage(body);
 
   const sections = new Map<string, Element>();
   const sectionTitles = new Map<string, string>();

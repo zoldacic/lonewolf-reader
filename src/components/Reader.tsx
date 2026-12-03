@@ -3,6 +3,7 @@ import { BOOKS, nextBook, type BookInfo } from '../lib/books';
 import { loadBook } from '../lib/aon';
 import { canHeal, type Character } from '../lib/character';
 import { RULES } from '../lib/rules';
+import { checkChoice, sectionConditions, type ChoiceCheck } from '../lib/choices';
 import {
   choicesIn, combatSkillHints, combatsIn, disciplineInfo, isDeathSection, isNumberedId, parseGamebook, sectionNumber,
   type Enemy, type Gamebook,
@@ -105,6 +106,12 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
   if (!gb) return <div className="center-msg">Loading {book.title}…</div>;
 
   const section = save.section === CONTENTS ? undefined : gb.sections.get(save.section);
+  const choiceParas = section ? Array.from(section.querySelectorAll('p.choice')) : [];
+  const choiceChecks = new Map<Element, ChoiceCheck>();
+  sectionConditions(choiceParas.map((p) => p.textContent ?? '')).forEach((c, i) => {
+    const check = checkChoice(c, save.character);
+    if (check) choiceChecks.set(choiceParas[i], check);
+  });
   const num = sectionNumber(save.section);
   const visited = new Set(save.visited);
   const dead = (section && isDeathSection(section)) || (save.character && save.character.endurance <= 0);
@@ -176,6 +183,7 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
                     onNavigate: navigate,
                     onFight: startFight,
                     visited,
+                    choiceChecks,
                   }}
                 />
                 {dead && (
