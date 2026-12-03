@@ -185,7 +185,13 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
           </article>
         </main>
 
-        <aside className={`sidebar ${panelOpen ? 'open' : ''}`}>
+        {panelOpen && <div className="sheet-backdrop" onClick={() => setPanelOpen(false)} aria-hidden="true" />}
+        <aside className={`sidebar tab-${tab} ${panelOpen ? 'open' : ''}`}>
+          {panelOpen && (
+            <button type="button" className="sheet-handle" onClick={() => setPanelOpen(false)} aria-label="Lower panel">
+              <span className="grip" aria-hidden="true" />
+            </button>
+          )}
           <nav className="tabs">
             {([['chart', '📜', 'Chart', 'Action Chart'], ['combat', '⚔️', 'Combat', 'Combat'], ['random', '🎲', 'Random', 'Random Number Table'],
               ['saves', '🔖', 'Saves', 'Bookmarks'], ['map', '🗺️', 'Map', 'Map']] as const).map(([id, icon, label, full]) => (

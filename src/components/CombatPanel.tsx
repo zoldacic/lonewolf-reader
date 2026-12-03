@@ -117,7 +117,7 @@ export function CombatPanel({ character, enemy: initial, onCharacterChange, onCl
           </tbody>
         </table>
       )}
-      <button type="button" className="link" onClick={() => setShowCrt(!showCrt)}>{showCrt ? 'Hide' : 'Show'} Combat Results Table</button>
+      <button type="button" className="link crt-toggle" onClick={() => setShowCrt(!showCrt)}>{showCrt ? 'Hide' : 'Show'} Combat Results Table</button>
       {showCrt && <CrtTable highlightRatio={ratio} highlightRandom={rounds.at(-1)?.random} />}
     </div>
   );

@@ -108,7 +108,9 @@ input.small, .stepper input { width: 3.6rem; }
 .stepper { display: grid; grid-template-columns: 1fr auto auto auto; gap: 0.3rem; align-items: center; }
 .stepper input { text-align: center; }
 .ep-bar { height: 6px; background: #15110d; border-radius: 3px; margin: 0.6rem 0 1rem; overflow: hidden; }
-.ep-bar div { height: 100%; background: linear-gradient(90deg, var(--danger), var(--accent), var(--ok)); }
+.ep-bar div { height: 100%; background: var(--accent); }
+.crt-toggle { display: block; margin-top: 1.2rem; }
+.sheet-backdrop, .sheet-handle { display: none; }
 .list-editor { margin: 0.8rem 0; }
 .list-head { display: flex; justify-content: space-between; font-weight: 600; font-size: 0.9rem; margin-bottom: 0.3rem; }
 .list-editor ul { list-style: none; padding: 0; margin: 0 0 0.3rem; }
@@ -277,12 +279,22 @@ input.small, .stepper input { width: 3.6rem; }
   .book-text { padding: 1.2rem 1rem 2rem; border-radius: 0; font-size: 1.05rem; }
   /* Side panel becomes a bottom sheet. */
   .sidebar {
-    position: fixed; left: 0; right: 0; bottom: 0; width: auto; max-height: 75vh;
+    position: fixed; left: 0; right: 0; bottom: 0; width: auto; max-height: 75vh; max-height: 75dvh;
     border-left: none; border-top: 1px solid var(--border); border-radius: 12px 12px 0 0;
     box-shadow: 0 -6px 24px rgba(0, 0, 0, 0.5); z-index: 5;
     padding-bottom: env(safe-area-inset-bottom);
   }
   .sidebar:not(.open) > :not(.tabs) { display: none; }
+  /* Tap outside the sheet, or its handle, to lower it. */
+  .sheet-backdrop { display: block; position: fixed; inset: 0; z-index: 4; background: rgba(0, 0, 0, 0.25); }
+  .sheet-handle {
+    display: flex; justify-content: center; width: 100%; padding: 0.45rem 0 0.15rem; background: none; border: none; border-radius: 12px 12px 0 0;
+  }
+  .sheet-handle .grip { width: 3rem; height: 5px; border-radius: 3px; background: var(--muted); }
+  /* The map fills a taller sheet instead of scrolling inside it. */
+  .sidebar.open.tab-map { height: 85vh; max-height: 85vh; height: 85dvh; max-height: 85dvh; display: flex; flex-direction: column; overflow: hidden; }
+  .sidebar.tab-map .map-panel { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .sidebar.tab-map .map-box { flex: 1; min-height: 0; height: auto; }
   .sidebar .tabs { border-radius: 12px 12px 0 0; }
   .library { padding: 1rem 0.7rem; }
 }
