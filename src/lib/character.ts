@@ -93,6 +93,11 @@ export interface CombatModifiers {
 }
 
 /** Default modifiers for a fight, from the character's disciplines and weapons. */
+/** Has something to fight with: a weapon, or a Special Item weapon such as the Sommerswerd. */
+export function isArmed(c: Character): boolean {
+  return c.weapons.length > 0 || c.specialItems.some((i) => /\bSommerswerd\b/i.test(i));
+}
+
 export function defaultModifiers(c: Character): CombatModifiers {
   const r = RULES[c.series];
   return {
@@ -101,7 +106,7 @@ export function defaultModifiers(c: Character): CombatModifiers {
       !!r.weaponskill &&
       hasDiscipline(c, r.weaponskill.name) &&
       c.weapons.some((w) => c.skilledWeapons.includes(w)),
-    unarmed: r.unarmedPenalty > 0 && c.weapons.length === 0,
+    unarmed: r.unarmedPenalty > 0 && !isArmed(c),
     extra: 0,
   };
 }

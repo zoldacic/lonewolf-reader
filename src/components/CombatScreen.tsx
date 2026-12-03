@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import type { Character, CombatModifiers } from '../lib/character';
-import { defaultModifiers, effectiveCombatSkill, hasDiscipline } from '../lib/character';
+import { defaultModifiers, effectiveCombatSkill, hasDiscipline, isArmed } from '../lib/character';
 import { CRT_COLUMNS, fightRound, ratioColumn, type Loss, type RoundResult } from '../lib/combat';
 import type { EnemyArt } from '../lib/enemyart';
-import type { CombatSkillHint, Enemy } from '../lib/gamebook';
+import { hasItem } from '../lib/choices';
+import type { CombatSkillHint, DoubleLoss, Enemy } from '../lib/gamebook';
 import { randomNumber } from '../lib/random';
 import { RULES } from '../lib/rules';
 import { CrtTable } from './CrtTable';
@@ -15,6 +16,8 @@ interface Props {
   hints?: CombatSkillHint[];
   /** The text says the enemy is immune to your psychic attack (Mindblast, Psi-surge, Kai-surge). */
   immune?: boolean;
+  /** The text says the enemy loses double ENDURANCE (e.g. undead against the Sommerswerd). */
+  doubleLoss?: DoubleLoss;
   art?: EnemyArt;
   /** The next enemy in this section, fought after this one. */
   next?: Enemy;
@@ -33,7 +36,7 @@ const fmt = (l: Loss) => (l === 'K' ? 'K' : l === 0 ? '0' : `−${l}`);
 const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0');
 
 /** Full-screen combat: the enemy's picture, both fighters' Endurance, and one button per round. */
-export function CombatScreen({ character, enemy, hints = [], immune = false, art, next, onNext, onCharacterChange, onClose }: Props) {
+export function CombatScreen({ character, enemy, hints = [], immune = false, doubleLoss, art, next, onNext, onCharacterChange, onClose }: Props) {
   const r = RULES[character.series];
   const [enemyEp, setEnemyEp] = useState(enemy.endurance);
   const [applied, setApplied] = useState<boolean[]>(() => hints.map((h) => h.auto));
@@ -45,7 +48,9 @@ export function CombatScreen({ character, enemy, hints = [], immune = false, art
   });
   const [rounds, setRounds] = useState<RoundResult[]>([]);
   const [manual, setManual] = useState('');
-  const [double, setDouble] = useState(false);
+  // Only offered when the text says so, and for the Sommerswerd only if you have it.
+  const canDouble = !!doubleLoss && (!doubleLoss.sommerswerd || hasItem([...character.specialItems, ...character.weapons], 'Sommerswerd'));
+  const [double, setDouble] = useState(canDouble && !!doubleLoss?.auto);
   const [noLoss, setNoLoss] = useState(false);
   const [showCrt, setShowCrt] = useState(false);
   const [artFailed, setArtFailed] = useState(false);
@@ -88,6 +93,7 @@ export function CombatScreen({ character, enemy, hints = [], immune = false, art
     mods.unarmed && r.unarmedPenalty > 0 && `No weapon −${r.unarmedPenalty}`,
     textSum !== 0 && `From the text ${signed(textSum)}`,
     mods.extra - textSum !== 0 && `Other ${signed(mods.extra - textSum)}`,
+    double && 'Enemy loses double',
   ].filter(Boolean).join(' · ') || 'None';
   // How your COMBAT SKILL is reached: the base, then each change.
   const terms: [string, number][] = ([
@@ -185,7 +191,7 @@ export function CombatScreen({ character, enemy, hints = [], immune = false, art
               {r.weaponskill.name} +{r.weaponskill.bonus}</label>
           )}
           {/* Only when you have no weapon, or the text says you fight without one. */}
-          {r.unarmedPenalty > 0 && (character.weapons.length === 0 || mods.unarmed) && (
+          {r.unarmedPenalty > 0 && (!isArmed(character) || mods.unarmed) && (
             <label><input type="checkbox" checked={mods.unarmed} onChange={() => toggle('unarmed')} /> No weapon −{r.unarmedPenalty}</label>
           )}
           {hints.length > 0 && (
@@ -203,7 +209,9 @@ export function CombatScreen({ character, enemy, hints = [], immune = false, art
             </div>
           )}
           <label>Other modifier <input type="number" className="small" value={mods.extra} onChange={(e) => setMods({ ...mods, extra: Number(e.target.value) || 0 })} /></label>
-          <label><input type="checkbox" checked={double} onChange={() => setDouble(!double)} /> Enemy loses double</label>
+          {(canDouble || double) && (
+            <label title={doubleLoss?.text}><input type="checkbox" checked={double} onChange={() => setDouble(!double)} /> Enemy loses double{doubleLoss?.sommerswerd ? ' (Sommerswerd)' : ''}</label>
+          )}
           <label><input type="checkbox" checked={noLoss} onChange={() => setNoLoss(!noLoss)} /> Ignore my losses this round</label>
         </div>
       </details>

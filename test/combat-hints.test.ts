@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { combatSkillHints, immuneTo } from '../src/lib/gamebook';
+import { combatSkillHints, doubleEnemyLoss, immuneTo } from '../src/lib/gamebook';
 import { newCharacter, withBook1Equipment, defaultModifiers } from '../src/lib/character';
 
 const section = (...paras: string[]) => {
@@ -88,5 +88,18 @@ describe('immuneTo', () => {
     expect(immuneTo(p('You possess the Grand Master Discipline of Kai-surge to which the Wild Dogs are not immune, so you add 8 points.'), 'Kai-surge')).toBe(false);
     expect(immuneTo(p('Zashnor is immune to Mindblast, and has partial resistance to Kai-surge and Kai-blast.'), 'Kai-surge')).toBe(false);
     expect(immuneTo(p('Two Giaks attack you.'), 'Mindblast')).toBe(false);
+  });
+});
+
+describe('doubleEnemyLoss', () => {
+  const p = (t: string) => section(`<p>${t}</p>`);
+  it('finds the enemy losing double, and its condition', () => {
+    expect(doubleEnemyLoss(p('If you wield the Sommerswerd in this combat, you may double this undead creature’s ENDURANCE point loss.')))
+      .toMatchObject({ sommerswerd: true, auto: true });
+    expect(doubleEnemyLoss(p('Fight the combat as usual, but double all ENDURANCE points lost by the bird.'))).toMatchObject({ sommerswerd: false, auto: true });
+    expect(doubleEnemyLoss(p('If you choose to use Mindblast or Psi-surge during combat, double all ENDURANCE point losses sustained by the enemy.')))
+      .toMatchObject({ sommerswerd: false, auto: false });
+    expect(doubleEnemyLoss(p('Unless you have the Magnakai Discipline of Curing, double all ENDURANCE points you lose during this combat due to the venomous bite of the monster.'))).toBeUndefined();
+    expect(doubleEnemyLoss(p('Two Giaks attack you.'))).toBeUndefined();
   });
 });

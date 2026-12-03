@@ -287,3 +287,29 @@ export function immuneTo(section: Element, discipline: string): boolean {
   }
   return false;
 }
+
+export interface DoubleLoss {
+  /** The sentence from the book. */
+  text: string;
+  /** Only with the Sommerswerd ("If you wield the Sommerswerd in this combat, you may double..."). */
+  sommerswerd: boolean;
+  /** No other condition, so it can be ticked for you (not "If you choose to use Mindblast..."). */
+  auto: boolean;
+}
+
+/** Where the text says the enemy loses double ENDURANCE: undead against the Sommerswerd, a helping ally, ... */
+export function doubleEnemyLoss(section: Element): DoubleLoss | undefined {
+  for (const p of Array.from(section.querySelectorAll('p'))) {
+    if (/\b(combat|choice)\b/.test(p.className)) continue;
+    const text = (p.textContent ?? '').replace(/ /g, ' ').replace(/\s+/g, ' ');
+    for (const s of text.split(/(?<=[.!?])\s+/)) {
+      if (!/\bdouble\b/i.test(s) || !/ENDURANCE/.test(s)) continue;
+      // Your own losses doubled (venom, burns), or a description of what the sword does in general.
+      if (/\b(you lose|you sustain|that you lose|you must double all ENDURANCE point losses sustained during)\b/i.test(s)) continue;
+      if (/\b(always remind|doubles the total|now inflicts|will double)\b/i.test(s)) continue;
+      if (!/\b(enemy|enemies|lost by|it loses|they lose|they sustain|creatures?|inflict|undead|against him|upon him|Agarashi)\b/i.test(s)) continue;
+      return { text: s.trim(), sommerswerd: /Sommerswerd/.test(s), auto: !/\b(if you (choose|decide|use)|unless)\b/i.test(s) };
+    }
+  }
+  return undefined;
+}
