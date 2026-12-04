@@ -56,7 +56,6 @@ export function CombatScreen({ character, enemy, hints: textHints = [], immune =
   // Only offered when the text says so, and for the Sommerswerd only if you have it.
   const canDouble = !!doubleLoss && (!doubleLoss.sommerswerd || hasItem([...character.specialItems, ...character.weapons], 'Sommerswerd'));
   const [double, setDouble] = useState(canDouble && !!doubleLoss?.auto);
-  const [noLoss, setNoLoss] = useState(false);
   const [showCrt, setShowCrt] = useState(false);
   const [artFailed, setArtFailed] = useState(false);
 
@@ -79,14 +78,13 @@ export function CombatScreen({ character, enemy, hints: textHints = [], immune =
       { combatSkill: enemy.combatSkill, endurance: enemyEp },
       pick,
       rounds.length + 1,
-      { enemyLossMultiplier: double ? 2 : 1, ignorePlayerLoss: noLoss },
+      { enemyLossMultiplier: double ? 2 : 1 },
     );
     const surgeCost = mods.mindblast && r.mindblast?.enduranceCost ? r.mindblast.enduranceCost : 0;
     const playerEp = Math.max(0, res.playerEndurance - surgeCost);
     setRounds((rs) => [...rs, { ...res, playerEndurance: playerEp }]);
     setEnemyEp(res.enemyEndurance);
     setManual('');
-    setNoLoss(false);
     onCharacterChange({ ...character, endurance: playerEp });
   };
 
@@ -217,7 +215,6 @@ export function CombatScreen({ character, enemy, hints: textHints = [], immune =
           {(canDouble || double) && (
             <label title={doubleLoss?.text}><input type="checkbox" checked={double} onChange={() => setDouble(!double)} /> Enemy loses double{doubleLoss?.sommerswerd ? ' (Sommerswerd)' : ''}</label>
           )}
-          <label><input type="checkbox" checked={noLoss} onChange={() => setNoLoss(!noLoss)} /> Ignore my losses this round</label>
         </div>
       </details>
 
