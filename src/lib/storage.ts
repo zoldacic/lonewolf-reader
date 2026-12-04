@@ -28,6 +28,8 @@ export interface BookSave {
   healed?: number;
   /** Every section reached in any attempt at this book; kept when the book is restarted (for the map). */
   explored?: string[];
+  /** When the reader last moved on in this book (ISO time), for "last played 3 days ago". */
+  playedAt?: string;
 }
 
 const KEY = (code: string) => `lwr.save.${code}`;
@@ -64,6 +66,7 @@ export function goTo(save: BookSave, section: string, character = save.character
     character,
     visited: save.visited.includes(section) ? save.visited : [...save.visited, section],
     explored: exploredOf(save).includes(section) ? save.explored : [...exploredOf(save), section],
+    playedAt: new Date().toISOString(),
   };
 }
 

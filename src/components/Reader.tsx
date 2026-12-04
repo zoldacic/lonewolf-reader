@@ -26,6 +26,8 @@ import { BookContent } from './BookContent';
 import { MapView } from './MapView';
 import { buildMap } from '../lib/bookmap';
 import { ImportBook } from './ImportBook';
+import { RecapView } from './RecapView';
+import { agoText, recapOf } from '../lib/recap';
 
 export const CONTENTS = '__contents';
 type Tab = 'chart' | 'combat' | 'random' | 'saves' | 'map';
@@ -50,6 +52,20 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
   const [reload, setReload] = useState(0);
   const [scrollTo, setScrollTo] = useState<string>();
   const [jump, setJump] = useState('');
+  // "Previously...": on opening a book part-way through, and on coming back to the app after a while.
+  const [recap, setRecap] = useState<{ open: boolean; ago?: string }>(() => {
+    const s = loadSave(book.code);
+    return { open: !!s && isNumberedId(s.section) && s.history.length > 0, ago: agoText(s?.playedAt) };
+  });
+  useEffect(() => {
+    let hiddenAt = 0;
+    const onVisibility = () => {
+      if (document.hidden) hiddenAt = Date.now();
+      else if (hiddenAt && Date.now() - hiddenAt > 20 * 60000) setRecap({ open: true, ago: agoText(new Date(hiddenAt).toISOString()) });
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
+  }, []);
   // Numbers picked in the text ("Pick a number from the Random Number Table"), by section.
   const [picks, setPicks] = useState<Record<string, { roll: number; on: boolean[] }>>({});
 
@@ -355,6 +371,9 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
               current={save.section}
             />
           )}
+          {tab === 'saves' && recapOf(gb, save) && (
+            <button type="button" className="recap-button" onClick={() => { setPanelOpen(false); setRecap({ open: true }); }}>📖 Recap: the story so far</button>
+          )}
           {tab === 'saves' && (
             <Bookmarks
               save={save}
@@ -389,6 +408,11 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
           ⚔ Back to the fight: {fight.queue[fight.index].name}
         </button>
       )}
+
+      {recap.open && !setupOpen && !fight && (() => {
+        const r = recapOf(gb, save);
+        return r ? <RecapView title={book.title} recap={r} ago={recap.ago} character={save.character} onClose={() => setRecap({ open: false })} /> : null;
+      })()}
 
       {setupOpen && (
         <CharacterSetup
