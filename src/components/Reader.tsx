@@ -4,7 +4,7 @@ import { loadBook } from '../lib/aon';
 import { canHeal, type Character } from '../lib/character';
 import { RULES } from '../lib/rules';
 import { checkChoice, sectionConditions, type ChoiceCheck } from '../lib/choices';
-import { applyEffect, arrivalEffects, chartEffects, offeredItems } from '../lib/chartnotes';
+import { applyEffect, arrivalEffects, chartEffects, OFFER, offeredItems } from '../lib/chartnotes';
 import { ChartNote } from './ChartNote';
 import { bookEquipment } from '../lib/equipment';
 import {
@@ -161,7 +161,12 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
   const openTool = (t: 'chart' | 'random') => { setTab(t); setPanelOpen(true); };
   const afterParagraph = new Map<Element, ReactNode>();
   if (section && save.character && isNumberedId(save.section)) {
-    chartEffects(section).forEach(({ paragraph, effects }, i) => {
+    chartEffects(section).forEach(({ paragraph, effects: found }, i) => {
+      // "...6 Gold Crowns and a Tablet of Perfumed Soap. You may take these items": the items named, too.
+      const offered = OFFER.test(paragraph.textContent ?? '')
+        ? offeredItems(paragraph).filter((o) => o.kind === 'add' && !found.some((e) => e.kind === 'add' && (e.item === o.item || (e.slot === 'meals' && o.slot === 'meals'))))
+        : [];
+      const effects = [...found, ...offered];
       afterParagraph.set(paragraph, (
         <ChartNote key={`${save.section}-${i}`} effects={effects} character={save.character!} onChange={setCharacter} />
       ));
@@ -169,10 +174,12 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
     // Other changes the text asks for ("adjust your Action Chart accordingly"): open the chart to make them.
     for (const p of Array.from(section.querySelectorAll('p'))) {
       if (afterParagraph.has(p) || /\b(choice|combat)\b/.test(p.className)) continue;
-      if (!/Action Chart|Weapons List|Special Items list|Belt Pouch/i.test(p.textContent ?? '')) continue;
+      const chart = /Action Chart|Weapons List|Special Items list|Belt Pouch/i.test(p.textContent ?? '');
+      const effects = chart || OFFER.test(p.textContent ?? '') ? offeredItems(p) : [];
+      if (!chart && !effects.length) continue;
       // Items it names get their own Take button; the chart button covers anything else.
       afterParagraph.set(p, (
-        <ChartNote key={`${save.section}-v${afterParagraph.size}`} effects={offeredItems(p)} character={save.character} onChange={setCharacter} onOpenChart={() => openTool('chart')} />
+        <ChartNote key={`${save.section}-v${afterParagraph.size}`} effects={effects} character={save.character} onChange={setCharacter} onOpenChart={chart ? () => openTool('chart') : undefined} />
       ));
     }
   }

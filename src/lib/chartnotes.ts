@@ -28,7 +28,7 @@ const toNumber = (s: string) => (/^\d+$/.test(s) ? Number(s) : WORDS[s.toLowerCa
 const WORD = `\\p{Lu}[\\p{L}\\p{N}’'-]*`;
 const NAME = `${WORD}(?:\\s+(?:of|the|de|from)\\s+${WORD}|\\s+${WORD})*`;
 /** Capitalised phrases that are parts of the Action Chart or rules, not items. */
-const GENERIC = /^(Action Chart|Special Items?|Backpack Items?|Backpack|Weapons?(?: List)?|Belt Pouch|Meals?|Gold Crowns?|Crowns?|ENDURANCE|COMBAT SKILL|Kai|Lone Wolf|Random Number Table|Item|Items|Quiver|Arrows?|Lune|Ren|Kika|Nobles?)$/;
+const GENERIC = /^(Action Chart|Special Items?|Backpack Items?|Backpacks?|Weapons?(?: List)?|Belt Pouch|Meals?|Gold Crowns?|Crowns?|ENDURANCE|COMBAT SKILL|Kai|Lone Wolf|Random Number Table|Item|Items|Quiver|Arrows?|Lune|Ren|Kika|Nobles?)$/;
 const WEAPONS = /\b(Sword|Broadsword|Short Sword|Axe|Dagger|Spear|Mace|Warhammer|Quarterstaff|Bow|Sabre|Scimitar|Lance|Staff)$/;
 /** Words that make the instruction something the reader may decline or that depends on them. */
 const OPTIONAL = /\b(if|may|can|could|wish|want|choose|choice|decide|either|any of|should you|prefer|accept)\b/i;
@@ -273,13 +273,16 @@ export function arrivalEffects(section: Element): ChartEffect[] {
 
 const COUNT = '(?:[Aa]|[Aa]n|[Ss]ome|[Oo]ne|[Tt]wo|[Tt]hree|[Ff]our|[Ff]ive|[Ss]ix|[Aa]nother|(?:[Aa]|[Oo]ne) pair of|[Aa] set of|[Aa] bag of|[Aa] flask of|[Aa] vial of|[Aa] jar of)';
 /** Capitalised words that name people, peoples or places rather than things you can carry. */
-const NOT_THING = /^(Lord|Lady|King|Queen|Prince|Princess|Captain|Sergeant|Master|Brother|Sister|Father|Mother|Sir|Mount|Port|River|Lake|Forest|City|Kai|Magnakai|Giaks?|Drakkarim|Darklords?|Sommlending|Sommerlund)\b/;
+const NOT_THING = /^(Lord|Lady|King|Queen|Prince|Princess|Captain|Sergeant|Master|Brother|Sister|Father|Mother|Sir|Mount|Port|River|Lake|Forest|City|Kai|Magnakai|Giaks?|Kraan|Drakkarim|Darklords?|Sommlending|Sommerlund)\b/;
 
 /**
  * Items a paragraph offers without saying exactly what to record ("Next to the chest are a Short Sword and
  * a Tinderbox. You may take them and a Torch if you wish"): every capitalised thing introduced by "a", "an",
  * "some" or a number.
  */
+/** The text leaves it to you to take what's there: "You may take these items", "Take what you wish". */
+export const OFFER = /\b(you may (also )?(take|keep)|take what(ever)? you (wish|want)|take any\b|if you (wish|want|decide) to (take|keep)|you can take)/i;
+
 export function offeredItems(paragraph: Element): ChartEffect[] {
   const text = clean(paragraph.textContent ?? '');
   const out: ChartEffect[] = [];
