@@ -30,7 +30,11 @@ export interface BookSave {
   explored?: string[];
   /** When the reader last moved on in this book (ISO time), for "last played 3 days ago". */
   playedAt?: string;
+  /** Numbers picked in the text, by section: the pick, which adjustments are on, and the ENDURANCE it cost. */
+  picks?: Record<string, PickState>;
 }
+
+export interface PickState { roll: number; on: boolean[]; applied?: number }
 
 const KEY = (code: string) => `lwr.save.${code}`;
 

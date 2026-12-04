@@ -24,6 +24,7 @@ export function RandomPickBox({ pick, state, applies, onRoll, onToggle }: Props)
     }, 350);
   };
   const total = state ? pickTotal(pick, state.roll, state.on) : undefined;
+  const outcomes = total === undefined ? [] : pick.outcomes.filter((o) => o.range.test(total));
   return (
     <div className="random-pick">
       {!state ? (
@@ -36,6 +37,15 @@ export function RandomPickBox({ pick, state, applies, onRoll, onToggle }: Props)
           {state.roll === 0 && pick.zeroIsTen && <span className="pick-note">0 counts as 10</span>}
           {pick.modifiers.length > 0 && <span className="pick-total">Total <b>{total}</b></span>}
         </div>
+      )}
+      {state && outcomes.map((o, i) => (
+        <p key={i} className="pick-outcome">
+          🎲 {o.text}
+          {o.endurance !== 0 && <small>📜 {o.endurance > 0 ? '+' : '−'}{Math.abs(o.endurance)} ENDURANCE, done for you (Back undoes it)</small>}
+        </p>
+      ))}
+      {state && pick.outcomes.length > 0 && !outcomes.length && pick.ranges.every((r) => !r) && (
+        <p className="pick-outcome">🎲 None of the numbers in the text is {total}: read on.</p>
       )}
       {pick.modifiers.length > 0 && (
         <ul className="pick-mods">

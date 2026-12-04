@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyEffect, arrivalEffects, chartEffects, huntingDiscipline, isApplied, offeredItems } from '../src/lib/chartnotes';
+import { applyEffect, arrivalEffects, chartEffects, choiceEffects, enduranceDeltaIn, huntingDiscipline, isApplied, offeredItems } from '../src/lib/chartnotes';
 import { newCharacter } from '../src/lib/character';
 
 const section = (...paras: string[]) => {
@@ -165,5 +165,29 @@ describe('ENDURANCE changes in the text', () => {
     expect(applyEffect(kai(), { kind: 'meal', count: 1, loss: 3, hunting: true, optional: true }).endurance).toBe(17);
     expect(huntingDiscipline(kai(['Hunting']))).toBe('Hunting');
     expect(huntingDiscipline(kai(['Healing']))).toBeUndefined();
+  });
+});
+
+describe('what choices cost', () => {
+  it('reads payments, ENDURANCE and Meals', () => {
+    expect(choiceEffects('If you want a room for the night, pay the innkeeper 2 Gold Crowns and turn to 56.')).toEqual([{ kind: 'gold', delta: -2, optional: false }]);
+    expect(choiceEffects('If you wish to board the barge, pay the captain 40 Lune (or 10 Gold Crowns) and turn to 266.')).toEqual([{ kind: 'gold', delta: -10, optional: false }]);
+    expect(choiceEffects('Lose 2 ENDURANCE points and turn to 213.')).toEqual([{ kind: 'endurance', delta: -2, optional: false }]);
+    expect(choiceEffects('Restore your ENDURANCE score to its original level and turn to 90.')).toEqual([{ kind: 'endurance', delta: 999, optional: false }]);
+    expect(choiceEffects('If you prefer to eat a Meal from your Backpack, turn to 231.')).toEqual([{ kind: 'add', item: 'Meal', slot: 'meals', optional: false, count: -1 }]);
+    expect(choiceEffects('If you do not want to eat this food, you must eat a Meal or lose 3 ENDURANCE points and turn to 178.')).toEqual([]);
+  });
+  it('costs nothing to decline or to bargain', () => {
+    expect(choiceEffects('If you do not have sufficient Gold Crowns, or if you choose not to pay the bribe, turn instead to 9.')).toEqual([]);
+    expect(choiceEffects('If you give them less than three Gold Crowns, turn to 235.')).toEqual([]);
+    expect(choiceEffects('If you wish to order and eat a meal in the taproom, turn to 142.')).toEqual([]);
+    expect(choiceEffects('If you lose any ENDURANCE points during this combat, turn immediately to 9.')).toEqual([]);
+    expect(choiceEffects('If you wish to pay the man 5 Nobles (1 Noble = 1 Gold Crown), turn to 3.')).toEqual([]);
+  });
+  it('adds up ENDURANCE in a passage', () => {
+    expect(enduranceDeltaIn('If the number is odd, the effort costs you 4 ENDURANCE points.')).toBe(-4);
+    expect(enduranceDeltaIn('If your total is now 4–6, you lose 5 ENDURANCE from damage caused by the lightning bolt.')).toBe(-5);
+    expect(enduranceDeltaIn('If the number you have picked is 0–4, reduce your current ENDURANCE points total by 4.')).toBe(-4);
+    expect(enduranceDeltaIn('You lose 2 ENDURANCE points for every round of combat.')).toBe(0);
   });
 });

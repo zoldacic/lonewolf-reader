@@ -353,7 +353,7 @@ export function applyEffect(c: Character, e: ChartEffect): Character {
   if (e.kind === 'meal') return c.meals >= e.count ? { ...c, meals: c.meals - e.count } : applyEffect(c, { kind: 'endurance', delta: -e.loss, optional: true });
   if (e.kind === 'gold') return { ...c, gold: Math.max(0, Math.min(MAX_GOLD, c.gold + e.delta)) };
   if (e.kind === 'add') {
-    if (e.slot === 'meals') return { ...c, meals: c.meals + (e.count ?? 1) };
+    if (e.slot === 'meals') return { ...c, meals: Math.max(0, c.meals + (e.count ?? 1)) };
     if (carries(inventory(c), e.item)) return c;
     return { ...c, [e.slot]: [...c[e.slot], ...Array.from({ length: e.count ?? 1 }, () => e.item)] };
   }
@@ -375,7 +375,7 @@ export function describe(e: ChartEffect): string {
   if (e.kind === 'meal') return `Eat ${e.count > 1 ? `${e.count} Meals` : 'a Meal'} or −${e.loss} ENDURANCE`;
   if (e.kind === 'gold') return `${e.delta > 0 ? '+' : '−'}${Math.abs(e.delta)} Gold Crown${Math.abs(e.delta) === 1 ? '' : 's'}`;
   if (e.kind === 'remove') return `− ${e.item}`;
-  return e.slot === 'meals' ? `+${e.count ?? 1} Meal${(e.count ?? 1) > 1 ? 's' : ''}` : `+ ${e.count && e.count > 1 ? `${e.count} × ` : ''}${e.item} (${SLOT_LABEL[e.slot]})`;
+  return e.slot === 'meals' ? `${(e.count ?? 1) < 0 ? '−' : '+'}${Math.abs(e.count ?? 1)} Meal${Math.abs(e.count ?? 1) > 1 ? 's' : ''}` : `+ ${e.count && e.count > 1 ? `${e.count} × ` : ''}${e.item} (${SLOT_LABEL[e.slot]})`;
 }
 
 /** The changes to make on arriving at a section: the ones the text doesn't leave to the reader. */
@@ -452,4 +452,46 @@ export function offeredItems(paragraph: Element): ChartEffect[] {
 function singular(name: string): string {
   return name.replace(/^(\p{L}+)/u, (w) =>
     /(ch|sh|x|ss)es$/.test(w) ? w.slice(0, -2) : /[^aeiou]ies$/.test(w) ? `${w.slice(0, -3)}y` : /[^s]s$/.test(w) ? w.slice(0, -1) : w);
+}
+
+/** ENDURANCE gained or lost in a passage ("lose a further 4 ENDURANCE points"), leaving out per-round and enemy losses. */
+export function enduranceDeltaIn(text: string): number {
+  let sum = 0;
+  for (const clause of sentencesOf(text).flatMap((x) => x.split(/;\s*/))) {
+    if (/\b(each|every|per|rounds?|enemy|enemies|opponents?|if you lose|would|could|might|will|than)\b/i.test(clause)) continue;
+    const loss = LOSS.exec(clause);
+    const gain = GAIN.exec(clause);
+    // "reduce your current ENDURANCE points total by 4", "you are drained of 7 ENDURANCE points".
+    const reduce = new RegExp(`\\breduce your (?:current )?ENDURANCE[^.;]*?\\bby (${NUM})\\b|\\bdrained of (${NUM}) ${EP}|\\b(?:costs? you|lose) (${NUM}) ENDURANCE\\b(?!\\s+points?)|\\bcosts? you (${NUM}) ${EP}`, 'i').exec(clause);
+    if (reduce) sum -= toNumber(reduce[1] ?? reduce[2] ?? reduce[3] ?? reduce[4]) ?? 0;
+    else if (loss) sum -= toNumber(loss[2]) ?? 0;
+    else if (FULL.test(clause)) sum += FULL_ENDURANCE;
+    else if (gain && !/\bto (restore|regain|recover|gain)\b/i.test(clause)) sum += toNumber(gain[1]) ?? 0;
+  }
+  return sum;
+}
+
+/**
+ * What taking a choice costs or gives: "pay the driver 3 Gold Crowns and turn to 56", "Lose 2 ENDURANCE
+ * points and turn to 140", "If you choose to eat a Meal from your Backpack instead, turn to 217".
+ */
+export function choiceEffects(text: string): ChartEffect[] {
+  const t = clean(text);
+  const out: ChartEffect[] = [];
+  // Declining ("if you choose not to pay") costs nothing.
+  if (/\b(not|unable|cannot|can['’]t|refuse|decline|without)\b/i.test(t.split(/\bturn(?:ing)? to\b/i)[0])) return out;
+  const pay = new RegExp(`\\b(?:pay|give|hand over|hand|spend|erase|offer)\\b[^.;]*?\\b(${NUM})\\s+Gold Crowns?\\b`, 'i').exec(t);
+  // "If you give them less than three Gold Crowns", "deduct the appropriate amount": not a set price.
+  if (pay && !/=|\b(less than|more than|or more|or less|appropriate|any)\b/i.test(t)) out.push({ kind: 'gold', delta: -(toNumber(pay[1]) ?? 0), optional: false });
+  else if (/\b(?:pay|give|hand over|hand)\b[^.;]*\ball (?:of )?your Gold Crowns\b/i.test(t)) out.push({ kind: 'gold', delta: -MAX_GOLD, optional: false });
+  // A Meal from the Backpack, capitalised: "order and eat a meal in the taproom" is bought there.
+  const meal = new RegExp(`\\b[Ee]at (${NUM}) Meals?\\b(?![^.;]*\\bor\\s+(?:you (?:must|will) )?lose)`).exec(t);
+  if (meal) out.push({ kind: 'add', item: 'Meal', slot: 'meals', optional: false, count: -(toNumber(meal[1]) ?? 1) });
+  const mealOrLose = MEAL.exec(t);
+  if (mealOrLose) out.push({ kind: 'meal', count: toNumber(mealOrLose[1]) ?? 1, loss: toNumber(mealOrLose[2]) ?? 0, hunting: true, optional: true });
+  else {
+    const ep = enduranceDeltaIn(t.replace(/\bturn(?:ing)? to\b.*$/i, ''));
+    if (ep) out.push({ kind: 'endurance', delta: ep, optional: false });
+  }
+  return out.filter((e) => e.kind !== 'gold' || e.delta !== 0);
 }

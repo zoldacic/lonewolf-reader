@@ -477,3 +477,6 @@ input.small, .stepper input { width: 3.6rem; }
 .recap-changes, .recap-status { font-size: 0.92rem; margin: 0.4rem 0; }
 .recap-here { font-family: Georgia, serif; line-height: 1.45; margin-top: 0; }
 .recap-button { margin: 0.6rem 0.8rem 0; }
+.choice-cost { display: block; margin-top: 0.3rem; font-family: system-ui, sans-serif; font-size: 0.78rem; color: #6b4a14; }
+.pick-outcome { margin: 0.5rem 0 0; padding: 0.4rem 0.6rem; border-left: 3px solid var(--accent); background: #f3e2b4; font-family: Georgia, serif; line-height: 1.4; }
+.pick-outcome small { display: block; font-family: system-ui, sans-serif; margin-top: 0.2rem; }

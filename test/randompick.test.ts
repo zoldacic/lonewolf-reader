@@ -45,4 +45,22 @@ describe('Random Number Table choices', () => {
     const bow = { ...newCharacter('magnakai', 15, 25), disciplines: ['Weaponmastery'], skilledWeapons: ['Sword'] };
     expect(modifierApplies('If you have the Magnakai Discipline of Weaponmastery with Bow, add 2 to the number you have picked.', bow)).toBe(false);
   });
+
+  it('reads outcomes told in the text', () => {
+    const pick = randomPick(section(
+      ['The bolt flies towards you. Pick a number from the Random Number Table.', 'If the number is 0–5, the bolt misses you and shatters part of the wall. If the number is 6–9, then you have been hit in the back and lose a further 4 ENDURANCE points.'],
+      ['Turn to 4.'],
+    ))!;
+    expect(pick.outcomes.map((o) => [o.range.label, o.endurance])).toEqual([['0–5', 0], ['6–9', -4]]);
+    const one = randomPick(section(
+      ['Pick a number from the Random Number Table.', 'If the number picked is 7–9, your Backpack is intact but you have been wounded in both arms. Lose 3 ENDURANCE points and run to the trees.'],
+      ['Turn to 4.'],
+    ))!;
+    expect(one.outcomes.map((o) => o.endurance)).toEqual([-3]);
+    const adjust = randomPick(section(
+      ['Pick a number from the Random Number Table. Check your ENDURANCE. If it is 10 or lower, deduct 1.', 'If the number is 0–4, you slip.'],
+      ['Turn to 4.'],
+    ))!;
+    expect(adjust.outcomes.map((o) => o.range.label)).toEqual(['0–4']);
+  });
 });

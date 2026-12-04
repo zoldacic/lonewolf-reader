@@ -4,7 +4,7 @@ import { loadBook } from '../lib/aon';
 import { canHeal, type Character } from '../lib/character';
 import { RULES } from '../lib/rules';
 import { checkChoice, sectionConditions, type ChoiceCheck } from '../lib/choices';
-import { applyEffect, arrivalEffects, chartEffects, OFFER, offeredItems } from '../lib/chartnotes';
+import { applyEffect, arrivalEffects, chartEffects, choiceEffects, describe, huntingDiscipline, OFFER, offeredItems, type ChartEffect } from '../lib/chartnotes';
 import { ChartNote } from './ChartNote';
 import { bookEquipment } from '../lib/equipment';
 import {
@@ -12,7 +12,7 @@ import {
   type Enemy, type Gamebook,
 } from '../lib/gamebook';
 import {
-  addBookmark, emptySave, exploredOf, goBack, goTo, loadSave, restartSave, removeBookmark, restoreBookmark, writeSave, type BookSave,
+  addBookmark, emptySave, type PickState, exploredOf, goBack, goTo, loadSave, restartSave, removeBookmark, restoreBookmark, writeSave, type BookSave,
 } from '../lib/storage';
 import { ActionChart } from './ActionChart';
 import { CharacterSetup } from './CharacterSetup';
@@ -21,7 +21,7 @@ import { CombatScreen } from './CombatScreen';
 import { enemyArt } from '../lib/enemyart';
 import { RandomNumber } from './RandomNumber';
 import { RandomPickBox } from './RandomPickBox';
-import { modifierApplies, pickTotal, randomPick } from '../lib/randompick';
+import { modifierApplies, pickTotal, randomPick, type RandomPick } from '../lib/randompick';
 import { BookContent } from './BookContent';
 import { MapView } from './MapView';
 import { buildMap } from '../lib/bookmap';
@@ -57,6 +57,11 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
     const s = loadSave(book.code);
     return { open: !!s && isNumberedId(s.section) && s.history.length > 0, ago: agoText(s?.playedAt) };
   });
+  // Nothing to recap when the book opens (just begun): don't show one later, part-way through reading.
+  useEffect(() => {
+    if (gb && recap.open && !recapOf(gb, save)) setRecap({ open: false });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [gb, recap.open]);
   useEffect(() => {
     let hiddenAt = 0;
     const onVisibility = () => {
@@ -67,7 +72,6 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
     return () => document.removeEventListener('visibilitychange', onVisibility);
   }, []);
   // Numbers picked in the text ("Pick a number from the Random Number Table"), by section.
-  const [picks, setPicks] = useState<Record<string, { roll: number; on: boolean[] }>>({});
 
   useEffect(() => {
     let live = true;
@@ -126,7 +130,8 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
     [gb, save.character?.series, book.series],
   );
 
-  const navigate = useCallback((idref: string) => {
+  /** `costs`: what the choice taken costs or gives ("pay the driver 3 Gold Crowns and turn to 37"). */
+  const navigate = useCallback((idref: string, costs: ChartEffect[] = []) => {
     if (!gb) return;
     const target = idref === CONTENTS ? CONTENTS : gb.sections.has(idref) ? idref : gb.anchors.get(idref);
     if (!target) return;
@@ -137,11 +142,16 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
     }
     setFight(undefined);
     setScrollTo(target === idref ? undefined : idref);
-    // Arriving again means picking again.
-    setPicks((p) => { if (!(target in p)) return p; const n = { ...p }; delete n[target]; return n; });
-    setSave((s) => {
+    setSave((s0) => {
+      // Arriving again means picking a number again.
+      const s = s0.picks?.[target] ? { ...s0, picks: Object.fromEntries(Object.entries(s0.picks).filter(([k]) => k !== target)) } : s0;
       let character = s.character;
       const section = gb.sections.get(target);
+      if (character && costs.length) {
+        // "You must eat a Meal or lose 3 ENDURANCE points and turn to 178": Hunting finds food instead.
+        const hunter = huntingDiscipline(character);
+        character = costs.filter((e) => !(e.kind === 'meal' && hunter)).reduce(applyEffect, character);
+      }
       // Items and gold the text adds or takes away ("Record this Platinum Amulet as a Special Item").
       // Back restores the chart from before, and coming here again adds them again; a loop back to a
       // section already on the path doesn't.
@@ -162,6 +172,18 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
   }, [gb]);
 
   const setCharacter = (c: Character) => setSave((s) => ({ ...s, character: c }));
+  // A number picked in the text, and the ENDURANCE the outcome it lands on costs (changing the
+  // adjustments moves it to another outcome, so the difference is made up).
+  const setPick = (pick: RandomPick, id: string, state: PickState) => setSave((s) => {
+    const total = pickTotal(pick, state.roll, state.on);
+    const applied = pick.outcomes.filter((o) => o.range.test(total)).reduce((sum, o) => sum + o.endurance, 0);
+    const before = s.picks?.[id]?.applied ?? 0;
+    const c = s.character;
+    const character = c && applied !== before
+      ? { ...c, endurance: Math.max(0, Math.min(c.maxEndurance, c.endurance + applied - before)) }
+      : c;
+    return { ...s, character, picks: { ...s.picks, [id]: { ...state, applied } } };
+  });
 
   if (error) {
     return <ImportBook book={book} onImported={() => setReload((n) => n + 1)} onExit={onExit} />;
@@ -172,8 +194,13 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
   const choiceParas = section ? Array.from(section.querySelectorAll('p.choice')) : [];
   const openTool = (t: 'chart' | 'random') => { setTab(t); setPanelOpen(true); };
   const afterParagraph = new Map<Element, ReactNode>();
+  const pick = section && isNumberedId(save.section) ? randomPick(section) : undefined;
+  // ENDURANCE that depends on the number picked is left to the pick, not offered as a button too.
+  const pickedParas = new Set(pick?.outcomes.filter((o) => o.endurance).map((o) => o.paragraph));
   if (section && save.character && isNumberedId(save.section)) {
-    chartEffects(section).forEach(({ paragraph, effects: found }, i) => {
+    chartEffects(section).forEach(({ paragraph, effects: all }, i) => {
+      const found = pickedParas.has(paragraph) ? all.filter((e) => !(e.kind === 'endurance' && e.optional)) : all;
+      if (!found.length) return;
       // "...6 Gold Crowns and a Tablet of Perfumed Soap. You may take these items": the items named, too.
       const offered = OFFER.test(paragraph.textContent ?? '')
         ? offeredItems(paragraph).filter((o) => o.kind === 'add' && !found.some((e) => e.kind === 'add' && (e.item === o.item || (e.slot === 'meals' && o.slot === 'meals'))))
@@ -196,15 +223,22 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
     }
   }
   const choiceChecks = new Map<Element, ChoiceCheck>();
+  // What taking a choice costs or gives, applied when it's taken.
+  const choiceCosts = new Map<Element, { effects: ChartEffect[]; label: string }>();
+  if (save.character) {
+    for (const p of choiceParas) {
+      const effects = choiceEffects(p.textContent ?? '');
+      if (effects.length) choiceCosts.set(p, { effects, label: effects.map(describe).join(' · ') });
+    }
+  }
   sectionConditions(choiceParas.map((p) => p.textContent ?? '')).forEach((c, i) => {
     const check = checkChoice(c, save.character);
     if (check) choiceChecks.set(choiceParas[i], check);
   });
   // "If the number you have picked is 0–4, turn to 23": once picked, the choice it leads to.
-  const pick = section && isNumberedId(save.section) ? randomPick(section) : undefined;
   if (pick) {
     const applies = pick.modifiers.map((m) => modifierApplies(m.text, save.character));
-    const state = picks[save.section];
+    const state = save.picks?.[save.section];
     const id = save.section;
     const box = (
       <RandomPickBox
@@ -212,8 +246,8 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
         pick={pick}
         state={state}
         applies={applies}
-        onRoll={(roll) => setPicks((p) => ({ ...p, [id]: { roll, on: applies.map((a) => a === true) } }))}
-        onToggle={(i) => setPicks((p) => (p[id] ? { ...p, [id]: { ...p[id], on: p[id].on.map((v, j) => (j === i ? !v : v)) } } : p))}
+        onRoll={(roll) => setPick(pick, id, { roll, on: applies.map((a) => a === true) })}
+        onToggle={(i) => state && setPick(pick, id, { ...state, on: state.on.map((v, j) => (j === i ? !v : v)) })}
       />
     );
     const note = afterParagraph.get(pick.paragraph);
@@ -314,6 +348,7 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
                     onNavigate: navigate,
                     visited,
                     choiceChecks,
+                    choiceCosts,
                     afterParagraph,
                     onOpenTool: openTool,
                     onFight: save.character ? fightFromText : undefined,

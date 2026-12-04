@@ -3,6 +3,7 @@
 // adjustments the text makes ("If you have the Kai Discipline of Tracking, add 2 to the number").
 import type { Character } from './character';
 import { checkChoice, choiceCondition } from './choices';
+import { enduranceDeltaIn } from './chartnotes';
 
 /** Which totals a choice is for. */
 export interface NumberRange {
@@ -27,6 +28,43 @@ export interface RandomPick {
   modifiers: Omit<Modifier, 'applies'>[];
   /** Per choice paragraph, in order: its range, if it chooses by the number. */
   ranges: (NumberRange | undefined)[];
+  /** What happens for which number, told in the text rather than by choices. */
+  outcomes: Outcome[];
+}
+
+/** "If the number is 6–9, then you have been hit in the back and lose a further 4 ENDURANCE points." */
+export interface Outcome {
+  paragraph: Element;
+  text: string;
+  range: NumberRange;
+  /** ENDURANCE gained or lost when it happens. */
+  endurance: number;
+}
+
+const OUTCOME = /^\s*if (?:the number|your total|the total|your score|it is|you have (?:picked|chosen)|the result)\b/i;
+/** The condition of an outcome sentence: up to the first comma outside brackets. */
+const conditionPart = (s: string) => s.replace(/\([^)]*\)/g, (m) => m.replace(/,/g, '\u0000')).split(',')[0].replace(/\u0000/g, ',');
+
+function outcomesIn(paragraphs: Element[]): Outcome[] {
+  const out: Outcome[] = [];
+  for (const p of paragraphs) {
+    const sentences = sentencesOf(p.textContent ?? '');
+    // Not "If it is 10 or lower, deduct 1": that adjusts the number.
+    const adjusts = (x: string) => ADJUST.test(x) || ADJUST_SHORT.test(x.replace(/[.,)]+$/, '')) || /\b(reduce|increase) your (?:current )?(score|total)\b/i.test(x);
+    const marks = sentences.map((x) => (OUTCOME.test(x) && !adjusts(x) ? numberRange(conditionPart(x)) : undefined));
+    const count = marks.filter(Boolean).length;
+    // "If the number picked is 7–9, your Backpack is intact... Lose 3 ENDURANCE points and run": one outcome, the whole paragraph.
+    if (count === 1 && marks[0]) {
+      const text = sentences.join(' ');
+      out.push({ paragraph: p, text, range: marks[0], endurance: enduranceDeltaIn(text) });
+      continue;
+    }
+    sentences.forEach((x, i) => {
+      const range = marks[i];
+      if (range) out.push({ paragraph: p, text: x, range, endurance: enduranceDeltaIn(x) });
+    });
+  }
+  return out;
 }
 
 const DASH = '\\s*(?:[–—]|-(?=\\s*[−-]?\\d))\\s*\\+?';
@@ -75,21 +113,22 @@ const ADJUST = /\b(add|deduct|subtract|take away)\s+(\d+)\s+(?:to|from)\s+(?:the
 const ADJUST_SHORT = /\b(add|deduct|subtract)\s+(\d+)\s*$/i;
 
 function sentencesOf(text: string): string[] {
-  return text.replace(/\s+/g, ' ').replace(/\b(i\.e|e\.g)\./g, (m) => m.replace(/\./g, '․')).split(/(?<=[.!?])\s+/).map((s) => s.trim()).filter(Boolean);
+  return text.replace(/\s+/g, ' ').replace(/\b(i\.e|e\.g)\./g, (m) => m.replace(/\./g, '․')).split(/(?<=[.!?])\s+(?![^(]*\))/).map((s) => s.replace(/․/g, '.').trim()).filter(Boolean);
 }
 
-/** The section's number-picking, if it then chooses by the number. */
+/** The section's number-picking, if it then chooses by the number or says what each number does. */
 export function randomPick(section: Element): RandomPick | undefined {
   const paragraphs = Array.from(section.querySelectorAll('p'));
   const choices = paragraphs.filter((p) => p.classList.contains('choice'));
   const ranges = choices.map((p) => numberRange(p.textContent ?? ''));
-  if (ranges.filter(Boolean).length < 2) return undefined;
-  const text = paragraphs.filter((p) => !p.classList.contains('choice'));
+  const text = paragraphs.filter((p) => !p.classList.contains('choice') && !/\bcombat\b/.test(p.className));
   // The last paragraph before the choices that mentions the table.
   const asks = text.filter((p) => /Random Number Table|pick a number/i.test(p.textContent ?? ''));
   const paragraph = asks[asks.length - 1];
   if (!paragraph) return undefined;
   const after = text.slice(text.indexOf(paragraph));
+  const outcomes = outcomesIn(after);
+  if (ranges.filter(Boolean).length < 2 && !outcomes.length) return undefined;
   const modifiers: Omit<Modifier, 'applies'>[] = [];
   let zeroIsTen = false;
   for (const p of after) {
@@ -104,7 +143,7 @@ export function randomPick(section: Element): RandomPick | undefined {
       }
     }
   }
-  return { paragraph, zeroIsTen, modifiers, ranges };
+  return { paragraph, zeroIsTen, modifiers, ranges, outcomes };
 }
 
 /** Whether an adjustment applies to the character: by discipline, item or ENDURANCE; undefined if unclear. */
