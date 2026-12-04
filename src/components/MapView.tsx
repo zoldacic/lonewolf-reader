@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { revealMap, type BookMap, type NodeState } from '../lib/bookmap';
 import type { Gamebook } from '../lib/gamebook';
 import { isDeathSection } from '../lib/gamebook';
@@ -17,12 +17,20 @@ interface Props {
 const R = 12;
 const DIRECTION_NAMES = { N: 'north', NE: 'north-east', E: 'east', SE: 'south-east', S: 'south', SW: 'south-west', W: 'west', NW: 'north-west' } as const;
 const PAD = 28;
-const ZOOMS = [0.6, 0.8, 1, 1.3, 1.7];
+const MIN_SCALE = 0.4;
+const MAX_SCALE = 2.5;
+const STEP = 1.3;
+const clampScale = (x: number) => Math.min(MAX_SCALE, Math.max(MIN_SCALE, x));
 
 export function MapView({ gb, map, explored, path, current }: Props) {
   const view = useMemo(() => revealMap(map, explored, path, current), [map, explored, path, current]);
-  const [zoom, setZoom] = useState(2);
+  const [scale, setScale] = useState(1);
   const box = useRef<HTMLDivElement>(null);
+  const svg = useRef<SVGSVGElement>(null);
+  // A point of the map (in map units) to keep under a point on screen once the new zoom is drawn.
+  const anchor = useRef<{ mx: number; my: number; x: number; y: number } | undefined>(undefined);
+  const scaleRef = useRef(scale);
+  scaleRef.current = scale;
   const finalId = `sect${gb.numberedCount}`;
 
   const nodes = [...view.shown].map(([id, state]) => ({ ...map.nodes.get(id)!, state }));
@@ -32,9 +40,71 @@ export function MapView({ gb, map, explored, path, current }: Props) {
   const minY = Math.min(...ys) - PAD;
   const w = Math.max(...xs) - minX + PAD;
   const h = Math.max(...ys) - minY + PAD;
-  const scale = ZOOMS[zoom];
 
-  // Keep the current section in view when the map opens, moves or zooms.
+  /** Zoom to `next`, keeping the map point under (x, y) on screen where it is. */
+  const zoomAt = (next: number, x: number, y: number) => {
+    const rect = svg.current?.getBoundingClientRect();
+    if (!rect) return;
+    const cur = scaleRef.current;
+    anchor.current = { mx: (x - rect.left) / cur, my: (y - rect.top) / cur, x, y };
+    setScale(clampScale(next));
+  };
+  const zoomButton = (factor: number) => {
+    const r = box.current?.getBoundingClientRect();
+    if (r) zoomAt(scaleRef.current * factor, r.left + r.width / 2, r.top + r.height / 2);
+  };
+  useLayoutEffect(() => {
+    const a = anchor.current;
+    const el = box.current;
+    const rect = svg.current?.getBoundingClientRect();
+    if (!a || !el || !rect) return;
+    anchor.current = undefined;
+    el.scrollLeft += rect.left + a.mx * scale - a.x;
+    el.scrollTop += rect.top + a.my * scale - a.y;
+  }, [scale]);
+
+  // Pinching with two fingers, and pinching on a trackpad (which the browser sends as ctrl + wheel).
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    let pinch: { dist: number; scale: number } | undefined;
+    const two = (e: TouchEvent) => {
+      const [a, b] = [e.touches[0], e.touches[1]];
+      return { dist: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2 };
+    };
+    const start = (e: TouchEvent) => {
+      if (e.touches.length === 2) pinch = { dist: two(e).dist || 1, scale: scaleRef.current };
+    };
+    const move = (e: TouchEvent) => {
+      if (!pinch || e.touches.length !== 2) return;
+      if (e.cancelable) e.preventDefault();
+      const t = two(e);
+      zoomAt(pinch.scale * (t.dist / pinch.dist), t.x, t.y);
+    };
+    const end = (e: TouchEvent) => {
+      if (e.touches.length < 2) pinch = undefined;
+    };
+    const wheel = (e: WheelEvent) => {
+      if (!e.ctrlKey) return;
+      e.preventDefault();
+      zoomAt(scaleRef.current * Math.exp(-e.deltaY / 100), e.clientX, e.clientY);
+    };
+    el.addEventListener('touchstart', start, { passive: true });
+    el.addEventListener('touchmove', move, { passive: false });
+    el.addEventListener('touchend', end);
+    el.addEventListener('touchcancel', end);
+    el.addEventListener('wheel', wheel, { passive: false });
+    return () => {
+      el.removeEventListener('touchstart', start);
+      el.removeEventListener('touchmove', move);
+      el.removeEventListener('touchend', end);
+      el.removeEventListener('touchcancel', end);
+      el.removeEventListener('wheel', wheel);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [nodes.length > 0]);
+
+  // Keep the current section in view when the map opens or you move on.
   useEffect(() => {
     const el = box.current;
     const cur = map.nodes.get(current);
@@ -45,7 +115,7 @@ export function MapView({ gb, map, explored, path, current }: Props) {
       behavior: 'smooth',
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [current, scale, nodes.length]);
+  }, [current, nodes.length > 0]);
 
   if (!nodes.length) {
     return (
@@ -73,12 +143,12 @@ export function MapView({ gb, map, explored, path, current }: Props) {
         <h2>Map</h2>
         <span className="hint">{seen} of {explorable} sections explored</span>
         <span className="map-zoom">
-          <button type="button" aria-label="Zoom out" disabled={zoom === 0} onClick={() => setZoom(zoom - 1)}>−</button>
-          <button type="button" aria-label="Zoom in" disabled={zoom === ZOOMS.length - 1} onClick={() => setZoom(zoom + 1)}>+</button>
+          <button type="button" aria-label="Zoom out" disabled={scale <= MIN_SCALE} onClick={() => zoomButton(1 / STEP)}>−</button>
+          <button type="button" aria-label="Zoom in" disabled={scale >= MAX_SCALE} onClick={() => zoomButton(STEP)}>+</button>
         </span>
       </div>
       <div className="map-box" ref={box}>
-        <svg width={w * scale} height={h * scale} viewBox={`${minX} ${minY} ${w} ${h}`} role="img" aria-label="Map of explored sections">
+        <svg ref={svg} width={w * scale} height={h * scale} viewBox={`${minX} ${minY} ${w} ${h}`} role="img" aria-label="Map of explored sections">
           <defs>
             <marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
               <path d="M0,0 L8,4 L0,8 z" className="map-arrowhead" />
