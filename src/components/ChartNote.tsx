@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { Character } from '../lib/character';
-import { applyEffect, describe, isApplied, type ChartEffect } from '../lib/chartnotes';
+import { applyEffect, describe, enduranceCheck, huntingDiscipline, isApplied, type ChartEffect } from '../lib/chartnotes';
 import { RULES } from '../lib/rules';
 import { backpackCount } from '../lib/character';
 
@@ -16,6 +16,7 @@ interface Props {
 
 /** The inverse of an optional change, for taking it back. */
 function undo(c: Character, e: ChartEffect): Character {
+  if (e.kind === 'endurance') return applyEffect(c, { ...e, delta: -e.delta });
   if (e.kind === 'gold') return applyEffect(c, { ...e, delta: -e.delta });
   if (e.kind === 'add') {
     if (e.slot === 'meals') return { ...c, meals: Math.max(0, c.meals - (e.count ?? 1)) };
@@ -29,11 +30,17 @@ function undo(c: Character, e: ChartEffect): Character {
 /** Under a paragraph that changes the Action Chart: what was done, and buttons for what the reader may choose. */
 export function ChartNote({ effects, character, onChange, onOpenChart, onFixChart }: Props) {
   const [taken, setTaken] = useState<Set<number>>(new Set());
+  const [takenAs, setTakenAs] = useState<Map<number, 'eat' | 'lose'>>(new Map());
   // A change made on arrival that isn't on the chart (e.g. the page was opened from a bookmark) is offered instead.
   const missing = (e: ChartEffect) => (e.kind === 'remove' || (e.kind === 'add' && e.slot !== 'meals')) && !isApplied(character, e);
-  const [offered] = useState(() => new Set(effects.flatMap((e, i) => (!e.optional && missing(e) ? [i] : []))));
-  const auto = effects.filter((e, i) => !e.optional && !offered.has(i));
-  const optional = effects.map((e, i) => [e, i] as const).filter(([e, i]) => e.optional || offered.has(i));
+  // A conditional ENDURANCE change ("Unless you possess Healing, lose 2") was applied on arrival if the
+  // condition held, and skipped if not; one that can't be judged (an item, with nothing on the chart) is offered.
+  const [checks] = useState(() => effects.map((e) => enduranceCheck(e, character)));
+  const [offered] = useState(() => new Set(effects.flatMap((e, i) => (!e.optional && (missing(e) || (e.kind === 'endurance' && e.cond && !checks[i])) ? [i] : []))));
+  const auto = effects.flatMap((e, i) => (!e.optional && !offered.has(i) ? [{ e, check: checks[i] }] : []));
+  const meals = effects.flatMap((e, i) => (e.kind === 'meal' ? [[e, i] as const] : []));
+  const optional = effects.map((e, i) => [e, i] as const).filter(([e, i]) => e.kind !== 'meal' && (e.optional || offered.has(i)));
+  const hunter = huntingDiscipline(character);
   const maxWeapons = RULES[character.series].maxWeapons;
   const tooMany = character.weapons.length > maxWeapons && effects.some((e) => e.kind === 'add' && e.slot === 'weapons' && isApplied(character, e));
   // Backpack Items and Meals share the Backpack's space.
@@ -45,15 +52,51 @@ export function ChartNote({ effects, character, onChange, onOpenChart, onFixChar
     <div className="chart-note">
       {auto.length > 0 && (
         <p className="chart-done" title="Done for you when you arrived. Back undoes it.">
-          📜 Action Chart: {auto.map(describe).join(' · ')}
+          📜 Action Chart: {auto.map(({ e, check }) => (check
+            ? check.met ? `${describe(e)} (${check.label})` : `no ${describe(e).slice(1)} (${check.label.replace(/^\w/, (x) => x.toLowerCase())})`
+            : describe(e))).join(' · ')}
         </p>
       )}
+      {meals.map(([e, i]) => {
+        if (e.hunting && hunter) {
+          return <p key={i} className="chart-done">🏹 {hunter}: you find food, so you needn’t eat a Meal.</p>;
+        }
+        const eaten = taken.has(i) && takenAs.get(i) === 'eat';
+        const lost = taken.has(i) && takenAs.get(i) === 'lose';
+        const choose = (how: 'eat' | 'lose') => {
+          const change: ChartEffect = { kind: 'endurance', delta: -e.loss, optional: true };
+          if (taken.has(i)) {
+            if (takenAs.get(i) !== how) return;
+            onChange(how === 'eat' ? { ...character, meals: character.meals + e.count } : undo(character, change));
+            setTaken((t) => { const n = new Set(t); n.delete(i); return n; });
+            return;
+          }
+          onChange(how === 'eat' ? { ...character, meals: character.meals - e.count } : applyEffect(character, change));
+          setTakenAs((m) => new Map(m).set(i, how));
+          setTaken((t) => new Set(t).add(i));
+        };
+        const canEat = character.meals >= e.count;
+        return (
+          <div key={i} className="chart-offers meal-offer">
+            {(canEat || eaten) && (
+              <button type="button" className={eaten ? 'done' : ''} disabled={lost} onClick={() => choose('eat')} title={eaten ? 'Tap to take it back' : undefined}>
+                {eaten ? '✓ Ate' : '🍞 Eat'} {e.count > 1 ? `${e.count} Meals` : 'a Meal'} <small>({character.meals} left)</small>
+              </button>
+            )}
+            <button type="button" className={lost ? 'done' : ''} disabled={eaten} onClick={() => choose('lose')} title={lost ? 'Tap to take it back' : undefined}>
+              {lost ? '✓ Lost' : '− Lose'} {e.loss} ENDURANCE{!canEat && !eaten && <small> (no {e.count > 1 ? `${e.count} Meals` : 'Meal'} to eat)</small>}
+            </button>
+          </div>
+        );
+      })}
       {(optional.length > 0 || onOpenChart) && (
         <div className="chart-offers">
           {optional.map(([e, i]) => {
             const done = taken.has(i) || (e.kind === 'remove' || (e.kind === 'add' && e.slot !== 'meals')) && isApplied(character, e);
             const label = e.kind === 'add' ? (e.slot === 'meals' ? `${done ? 'Took' : 'Take'} ${(e.count ?? 1) > 1 ? `${e.count} Meals` : 'a Meal'}` : `${done ? 'Took' : 'Take'} ${e.count && e.count > 1 ? `${e.count} × ` : ''}${e.item}`)
               : e.kind === 'remove' ? `${done ? 'Erased' : 'Erase'} ${e.item}`
+              : e.kind === 'endurance' ? `${e.delta > 0 ? (done ? 'Restored' : 'Restore') : (done ? 'Lost' : 'Lose')} ${describe(e).slice(1).replace(/^ENDURANCE restored to full$/, 'all ENDURANCE')}`
+              : e.kind === 'meal' ? ''
               : `${e.delta > 0 ? (done ? 'Took' : 'Take') : (done ? 'Paid' : 'Pay')} ${describe(e).slice(1)}`;
             return (
               <button
@@ -67,7 +110,7 @@ export function ChartNote({ effects, character, onChange, onOpenChart, onFixChar
                 }}
                 title={done ? (taken.has(i) ? 'Tap to take it back' : 'Already on your Action Chart') : describe(e)}
               >
-                {done ? '✓ ' : e.kind === 'remove' || (e.kind === 'gold' && e.delta < 0) ? '− ' : '+ '}{label}
+                {done ? '✓ ' : e.kind === 'remove' || ((e.kind === 'gold' || e.kind === 'endurance') && e.delta < 0) ? '− ' : '+ '}{label}
                 {e.kind === 'add' && e.slot !== 'meals' && <small> {describe(e).replace(/^.*\(/, '(')}</small>}
               </button>
             );

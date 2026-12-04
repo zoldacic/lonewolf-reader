@@ -124,7 +124,7 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
       // Back restores the chart from before, and coming here again adds them again; a loop back to a
       // section already on the path doesn't.
       if (character && section && isNumberedId(target) && target !== s.section && !s.history.some((h) => h.section === target)) {
-        character = arrivalEffects(section).reduce(applyEffect, character);
+        character = arrivalEffects(section, character).reduce(applyEffect, character);
       }
       // Healing-type disciplines restore 1 EP for each new section without combat.
       if (character && section && isNumberedId(target) && !s.visited.includes(target) && canHeal(character)
@@ -271,7 +271,7 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
                 />
                 {dead && (
                   <div className="banner death">
-                    <b>Your adventure ends here.</b>
+                    <b>{section && isDeathSection(section) ? 'Your adventure ends here.' : 'Your ENDURANCE has fallen to zero: your adventure ends here.'}</b>
                     <button type="button" disabled={!save.history.length} onClick={() => setSave(goBack)}>Go back</button>
                     <button type="button" onClick={() => { setTab('saves'); setPanelOpen(true); }}>Load a bookmark</button>
                     <button type="button" onClick={restart}>Restart book</button>

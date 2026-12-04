@@ -3,7 +3,8 @@
 // to erase the Sabito Root". Plain instructions are applied on arriving at a section; ones the reader
 // may decline ("If you wish to take this Silver Rod, mark it...") are offered as a button.
 import type { Character } from './character';
-import { hasItem, itemWords } from './choices';
+import { checkChoice, choiceCondition, hasItem, itemWords, type ChoiceCheck, type ChoiceCondition } from './choices';
+import { RULES } from './rules';
 
 export type Slot = 'weapons' | 'backpack' | 'specialItems' | 'meals';
 
@@ -11,7 +12,14 @@ export type ChartEffect =
   /** `count`: several of it, e.g. Laumspur "enough for two such Meals" is two entries. */
   | { kind: 'add'; item: string; slot: Slot; optional: boolean; count?: number }
   | { kind: 'remove'; item: string; optional: boolean }
-  | { kind: 'gold'; delta: number; optional: boolean };
+  | { kind: 'gold'; delta: number; optional: boolean }
+  /**
+   * "Lose 2 ENDURANCE points", "restore 3 ENDURANCE points". `cond`: only when the character meets it
+   * ("Unless you possess Healing, ..."); `optional` when the text's condition can't be judged.
+   */
+  | { kind: 'endurance'; delta: number; optional: boolean; cond?: ChoiceCondition }
+  /** "You must now eat a Meal or lose 3 ENDURANCE points": the reader picks. `hunting`: Hunting may stand in. */
+  | { kind: 'meal'; count: number; loss: number; hunting: boolean; optional: true };
 
 export interface ParagraphEffects {
   paragraph: Element;
@@ -220,6 +228,7 @@ export function chartEffects(section: Element): ParagraphEffects[] {
       if (PACK.test(s) && !CHART.test(s)) packed.push(...items);
       else effects.push(...items);
       effects.push(...(repeat ? [] : gold));
+      effects.push(...enduranceEffects(s, [...out.flatMap((o) => o.effects), ...effects], sentences, sentences[i - 1]));
     });
     if (!effects.some((e) => e.kind === 'add')) {
       // "...and you have gathered enough for two such Meals": one entry per Meal of it.
@@ -227,10 +236,93 @@ export function chartEffects(section: Element): ParagraphEffects[] {
       const n = servings ? toNumber(servings[1]) ?? 1 : 1;
       effects.push(...packed.map((e) => (e.kind === 'add' && e.slot !== 'meals' && n > 1 ? { ...e, count: n } : e)));
     }
+    // "If the number picked is 7–9, ... Lose 3 ENDURANCE points": the whole paragraph is one outcome of several.
+    if (/^(if|unless)\b/i.test(sentences[0] ?? '') && conditionOf(sentences[0]) === null) {
+      effects.forEach((e) => { if (e.kind === 'endurance' && !e.cond) e.optional = true; });
+    }
     if (effects.length) out.push({ paragraph: p, effects });
     previous = sentences;
   }
   return out;
+}
+
+const EP = 'ENDURANCE\\s+points?';
+const LOSS = new RegExp(`\\b(?:lose|deduct)\\s+(only\\s+)?(?:a further\\s+|an?\\s+(?:extra|additional)\\s+|another\\s+)?(${NUM})\\s+(?:more\\s+)?${EP}`, 'i');
+const GAIN = new RegExp(`\\b(?:restore|regain|recover|gain|add)\\s+(?:a further\\s+|another\\s+)?(${NUM})\\s+(?:lost\\s+|extra\\s+|bonus\\s+)?(?:${EP}|points? to your (?:current )?ENDURANCE)`, 'i');
+const FULL = /\brestore\b[^.;]*\bENDURANCE\b[^.;]*\b(original|initial|full|maximum)\b|\brestore all (?:of )?(?:your |the )?lost ENDURANCE\b/i;
+/** Not a change to make now: per round, to an enemy, hypothetical, or the outcome of a choice. */
+const NOT_NOW = /\b(each|every|per|rounds?|enemy|enemies|opponents?|foes?|adversary|its ENDURANCE|their ENDURANCE|would|could|might|will|turn to|if you lose|instead of|when (?:eaten|consumed|used)|Meals?)\b|\b(?:he|she|it|they|creature)\s+(?:loses|lose)\b/i;
+/** Plus as much as it takes to fill up again. */
+export const FULL_ENDURANCE = 999;
+
+/** A condition turned around: "lose only 3 if you have a Psychic Ring" makes the full loss apply without one. */
+function negate(c: ChoiceCondition): ChoiceCondition {
+  return c.kind === 'gold' ? c : { ...c, negated: !c.negated, all: false };
+}
+
+/** Whether a sentence's condition can be judged: disciplines and items, not e.g. "If you survive". */
+function conditionOf(clause: string): ChoiceCondition | null | undefined {
+  const m = /\b(?:if|unless)\b[^;:()]*?(?=,\s*(?:you|lose|deduct|restore|add|then)\b|[;:()]|$)/i.exec(clause);
+  if (!m) return undefined;
+  const c = choiceCondition(m[0]);
+  // "Unless you possess a Platinum Amulet, a Talisman of Ishir, or the Discipline of Grand Nexus": too mixed to judge.
+  if (c && !c.kind && /\b(a|an)\s+\p{Lu}/u.test(m[0])) return null;
+  return c && c.kind !== 'gold' ? c : null;
+}
+
+const MEAL = new RegExp(`\\beat\\s+(${NUM})\\s+Meals?\\b[^.;]*?\\bor\\s+(?:you (?:must|will)\\s+)?(?:lose|deduct)\\s+(?:an?\\s+(?:additional|further)\\s+)?(${NUM})\\s+${EP}`, 'i');
+/** "you cannot use Grand Huntmastery in this instance", "unable to use it within the Maaken Mines to hunt for food". */
+const NO_HUNTING = /(?=[^.]*\bHunt)(?=[^.]*\b(cannot|unable|not be used|may not|can['’]t|not able)\b)(?=[^.]*\b(food|Meals?|forage|eat|eating|instance|occasion)\b)/i;
+
+function enduranceEffects(sentence: string, effects: ChartEffect[], sentences: string[], prev = ''): ChartEffect[] {
+  const meal = MEAL.exec(sentence);
+  if (meal) {
+    const hunting = !sentences.some((x) => NO_HUNTING.test(x));
+    return [{ kind: 'meal', count: toNumber(meal[1]) ?? 1, loss: toNumber(meal[2]) ?? 0, hunting, optional: true }];
+  }
+  const out: ChartEffect[] = [];
+  sentence.split(/;\s*/).forEach((clause, ci) => {
+    // "If the number is even (0, 2, 4, 6, 8), deduct 10...": the condition was cut off before the bracket.
+    const context = ci === 0 && /^[^(]*\)/.test(clause) ? `${prev} ${clause}` : clause;
+    const loss = LOSS.exec(clause);
+    const gain = GAIN.exec(clause);
+    const full = FULL.test(clause);
+    if ((!loss && !gain && !full) || NOT_NOW.test(clause)) return;
+    // "There is enough Kourshah in the bottle to restore a further 4": what an item does, not a change now.
+    if (!loss && /\bto (restore|regain|recover|gain)\b/i.test(clause)) return;
+    const delta = loss ? -(toNumber(loss[2]) ?? 0) : full ? FULL_ENDURANCE : toNumber(gain![1]) ?? 0;
+    if (!delta) return;
+    const cond = conditionOf(context);
+    // "(you may restore 3 ENDURANCE points)" after a night's sleep is yours to take; "if you wish to drink
+    // this potion you can restore..." is up to the reader. "You may lose" is hypothetical.
+    if (/\b(may|can)\b/i.test(clause) && !(delta > 0 && cond === undefined && /^you may (restore|regain|recover)\b/i.test(clause))) {
+      if (delta > 0) out.push({ kind: 'endurance', delta, optional: true });
+      return;
+    }
+    const effect: ChartEffect = cond === null ? { kind: 'endurance', delta, optional: true }
+      : cond ? { kind: 'endurance', delta, optional: false, cond } : { kind: 'endurance', delta, optional: false };
+    // "Lose 5 ENDURANCE points. If you possess a Shield, lose only 2": the first is for those without.
+    if (loss?.[1] || /\binstead\b/i.test(clause)) {
+      const all = [...effects, ...out];
+      const before = all.reverse().find((e) => e.kind === 'endurance' && !e.cond && !e.optional);
+      if (before && before.kind === 'endurance') {
+        if (effect.kind === 'endurance' && effect.cond) before.cond = negate(effect.cond);
+        else if (cond !== undefined) { before.optional = true; effect.optional = true; }
+      }
+    }
+    out.push(effect);
+  });
+  return out;
+}
+
+/** Whether a conditional ENDURANCE change applies to this character, and why; undefined if it can't be told. */
+export function enduranceCheck(e: ChartEffect, c: Character): ChoiceCheck | undefined {
+  return e.kind === 'endurance' && e.cond ? checkChoice(e.cond, c) : undefined;
+}
+
+/** The character's discipline that finds food instead of eating a Meal: Hunting, Huntmastery, Grand Huntmastery. */
+export function huntingDiscipline(c: Character): string | undefined {
+  return c.disciplines.find((d) => /Hunt/.test(d) && RULES[c.series].disciplines.includes(d));
 }
 
 /**
@@ -257,6 +349,8 @@ export function isApplied(c: Character, e: ChartEffect): boolean {
 }
 
 export function applyEffect(c: Character, e: ChartEffect): Character {
+  if (e.kind === 'endurance') return { ...c, endurance: Math.max(0, Math.min(c.maxEndurance, c.endurance + e.delta)) };
+  if (e.kind === 'meal') return c.meals >= e.count ? { ...c, meals: c.meals - e.count } : applyEffect(c, { kind: 'endurance', delta: -e.loss, optional: true });
   if (e.kind === 'gold') return { ...c, gold: Math.max(0, Math.min(MAX_GOLD, c.gold + e.delta)) };
   if (e.kind === 'add') {
     if (e.slot === 'meals') return { ...c, meals: c.meals + (e.count ?? 1) };
@@ -277,14 +371,16 @@ export function applyEffect(c: Character, e: ChartEffect): Character {
 const SLOT_LABEL: Record<Slot, string> = { weapons: 'Weapon', backpack: 'Backpack Item', specialItems: 'Special Item', meals: 'Meal' };
 
 export function describe(e: ChartEffect): string {
+  if (e.kind === 'endurance') return e.delta >= FULL_ENDURANCE ? 'ENDURANCE restored to full' : `${e.delta > 0 ? '+' : '−'}${Math.abs(e.delta)} ENDURANCE`;
+  if (e.kind === 'meal') return `Eat ${e.count > 1 ? `${e.count} Meals` : 'a Meal'} or −${e.loss} ENDURANCE`;
   if (e.kind === 'gold') return `${e.delta > 0 ? '+' : '−'}${Math.abs(e.delta)} Gold Crown${Math.abs(e.delta) === 1 ? '' : 's'}`;
   if (e.kind === 'remove') return `− ${e.item}`;
   return e.slot === 'meals' ? `+${e.count ?? 1} Meal${(e.count ?? 1) > 1 ? 's' : ''}` : `+ ${e.count && e.count > 1 ? `${e.count} × ` : ''}${e.item} (${SLOT_LABEL[e.slot]})`;
 }
 
 /** The changes to make on arriving at a section: the ones the text doesn't leave to the reader. */
-export function arrivalEffects(section: Element): ChartEffect[] {
-  return chartEffects(section).flatMap((p) => p.effects).filter((e) => !e.optional);
+export function arrivalEffects(section: Element, c?: Character): ChartEffect[] {
+  return chartEffects(section).flatMap((p) => p.effects).filter((e) => !e.optional && (e.kind !== 'endurance' || !e.cond || (!!c && enduranceCheck(e, c)?.met === true)));
 }
 
 const COUNT = '(?:[Aa]|[Aa]n|[Ss]ome|[Oo]ne|[Tt]wo|[Tt]hree|[Ff]our|[Ff]ive|[Ss]ix|[Ss]even|[Ee]ight|[Nn]ine|[Tt]en|\\d+|[Aa]nother|(?:[Aa]|[Oo]ne) pair of|[Aa] set of|[Aa] bag of|[Aa] flask of|[Aa] vial of|[Aa] jar of)';

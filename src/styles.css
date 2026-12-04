@@ -457,3 +457,4 @@ input.small, .stepper input { width: 3.6rem; }
 .equip-options label.full { opacity: 0.5; }
 .equip-options small { color: var(--muted); }
 .equip-options input { accent-color: var(--accent); width: 1.1rem; height: 1.1rem; }
+.chart-offers button:disabled { opacity: 0.45; cursor: default; }

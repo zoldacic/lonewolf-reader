@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyEffect, arrivalEffects, chartEffects, isApplied, offeredItems } from '../src/lib/chartnotes';
+import { applyEffect, arrivalEffects, chartEffects, huntingDiscipline, isApplied, offeredItems } from '../src/lib/chartnotes';
 import { newCharacter } from '../src/lib/character';
 
 const section = (...paras: string[]) => {
@@ -119,5 +119,51 @@ describe('telling items apart', () => {
     expect(isApplied(c, { kind: 'add', item: 'Tome', slot: 'backpack', optional: false })).toBe(true);
     const both = { ...c, backpack: ['Potion of Laumspur', 'Laumspur'] };
     expect(applyEffect(both, { kind: 'remove', item: 'Laumspur', optional: false }).backpack).toEqual(['Potion of Laumspur']);
+  });
+});
+
+describe('ENDURANCE changes in the text', () => {
+  const kai = (disciplines: string[] = [], endurance = 20) => ({ ...newCharacter('kai', 15, 25), endurance, disciplines });
+  it('applies plain losses and gains on arrival', () => {
+    expect(effects('An arrow grazes your shoulder: lose 2 ENDURANCE points.')).toEqual([{ kind: 'endurance', delta: -2, optional: false }]);
+    expect(effects('Restore 3 ENDURANCE points.')).toEqual([{ kind: 'endurance', delta: 3, optional: false }]);
+    expect(effects('You sleep soundly (you may restore 3 ENDURANCE points).')).toEqual([{ kind: 'endurance', delta: 3, optional: false }]);
+    const c = arrivalEffects(section('Lose 4 ENDURANCE points.'), kai()).reduce(applyEffect, kai([], 3));
+    expect(c.endurance).toBe(0);
+    expect(arrivalEffects(section('Restore all lost ENDURANCE points to your original score.')).reduce(applyEffect, kai([], 3)).endurance).toBe(25);
+  });
+  it('ignores combat, enemies, item descriptions and choices', () => {
+    expect(effects('You lose 2 ENDURANCE points for every round of combat.')).toEqual([]);
+    expect(effects('Each Meal of Laumspur will restore 3 ENDURANCE points.')).toEqual([]);
+    expect(effects('There is enough Kourshah in the bottle to restore a further 4 ENDURANCE points.')).toEqual([]);
+    expect(effects('If you lose any ENDURANCE points, turn to 12.')).toEqual([]);
+    expect(effects('Lose 2 ENDURANCE points and turn to 140.')).toEqual([]);
+  });
+  it('judges discipline and item conditions', () => {
+    const s = section('Unless you possess the Magnakai Discipline of Nexus, you lose 5 ENDURANCE points.');
+    expect(arrivalEffects(s, kai())).toHaveLength(1);
+    expect(arrivalEffects(s, { ...kai(), series: 'magnakai', disciplines: ['Nexus'] })).toHaveLength(0);
+    const alt = effects('Lose 5 ENDURANCE points.', 'If you possess either a Psychic Ring or a Grey Crystal Ring, lose only 3 ENDURANCE points.');
+    const ring = { ...kai(), specialItems: ['Psychic Ring'] };
+    const apply = (c: ReturnType<typeof kai>) => arrivalEffects(section('Lose 5 ENDURANCE points.', 'If you possess either a Psychic Ring or a Grey Crystal Ring, lose only 3 ENDURANCE points.'), c).reduce(applyEffect, c).endurance;
+    expect(alt).toHaveLength(2);
+    expect(apply(ring)).toBe(17);
+    expect(apply({ ...kai(), backpack: ['Rope'] })).toBe(15);
+  });
+  it('leaves outcomes it cannot judge to the reader', () => {
+    expect(effects('If the number you have chosen is even (0, 2, 4, 6, 8), deduct 10 ENDURANCE points. If it is odd (1, 3, 5, 7, 9), deduct 6 ENDURANCE points.')
+      .every((e) => e.optional)).toBe(true);
+    expect(effects('If the number picked is 7–9, you are wounded. Lose 3 ENDURANCE points and run.')).toEqual([{ kind: 'endurance', delta: -3, optional: true }]);
+    expect(effects('Unless you have rubbed Baknar oil into your skin, you lose 2 ENDURANCE points.')).toEqual([{ kind: 'endurance', delta: -2, optional: true }]);
+  });
+  it('asks for a Meal, which Hunting may stand in for', () => {
+    expect(effects('You must now eat a Meal or lose 3 ENDURANCE points.')).toEqual([{ kind: 'meal', count: 1, loss: 3, hunting: true, optional: true }]);
+    expect(effects('You must now eat a Meal or lose 3 ENDURANCE points (you cannot use Grand Huntmastery in this instance, for there is no food here).'))
+      .toEqual([{ kind: 'meal', count: 1, loss: 3, hunting: false, optional: true }]);
+    expect(arrivalEffects(section('You must now eat a Meal or lose 3 ENDURANCE points.'))).toEqual([]);
+    expect(applyEffect({ ...kai(), meals: 2 }, { kind: 'meal', count: 1, loss: 3, hunting: true, optional: true }).meals).toBe(1);
+    expect(applyEffect(kai(), { kind: 'meal', count: 1, loss: 3, hunting: true, optional: true }).endurance).toBe(17);
+    expect(huntingDiscipline(kai(['Hunting']))).toBe('Hunting');
+    expect(huntingDiscipline(kai(['Healing']))).toBeUndefined();
   });
 });
