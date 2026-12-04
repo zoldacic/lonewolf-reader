@@ -135,3 +135,60 @@ export function revealMap(map: BookMap, explored: Iterable<string>, path: string
   }
   return { shown, arrows };
 }
+
+export interface TerrainRegion {
+  terrain: Terrain;
+  /** Explored sections in it. */
+  sections: string[];
+  /** Choices joining two of them, drawn as part of the region. */
+  links: [string, string][];
+  /** The section nearest the middle of the region, which carries its icon. */
+  middle: string;
+}
+
+/** Longest link drawn into a region: further apart, and the band would cross the map. */
+const MAX_LINK = 2.6 * DY;
+
+/**
+ * Explored sections in the same kind of place that a choice joins, grouped so a forest you walk
+ * through several sections of is drawn as one forest. Unexplored sections show no terrain.
+ */
+export function terrainRegions(map: BookMap, view: MapView): TerrainRegion[] {
+  const terrainOf = (id: string) => (view.shown.get(id) && view.shown.get(id) !== 'unknown' ? map.nodes.get(id)?.terrain : undefined);
+  const parent = new Map<string, string>();
+  const find = (id: string): string => {
+    const p = parent.get(id)!;
+    if (p === id) return id;
+    const root = find(p);
+    parent.set(id, root);
+    return root;
+  };
+  for (const id of view.shown.keys()) if (terrainOf(id)) parent.set(id, id);
+  const links: [string, string][] = [];
+  const seen = new Set<string>();
+  for (const { from, to } of view.arrows) {
+    const t = terrainOf(from);
+    if (!t || terrainOf(to) !== t) continue;
+    const key = [from, to].sort().join('|');
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const [a, b] = [map.nodes.get(from)!, map.nodes.get(to)!];
+    if (Math.hypot(a.x - b.x, a.y - b.y) > MAX_LINK) continue;
+    links.push([from, to]);
+    parent.set(find(from), find(to));
+  }
+  const groups = new Map<string, TerrainRegion>();
+  for (const id of parent.keys()) {
+    const root = find(id);
+    const g = groups.get(root) ?? { terrain: terrainOf(id)!, sections: [], links: [], middle: id };
+    g.sections.push(id);
+    groups.set(root, g);
+  }
+  for (const l of links) groups.get(find(l[0]))!.links.push(l);
+  for (const g of groups.values()) {
+    const pts = g.sections.map((id) => map.nodes.get(id)!);
+    const [cx, cy] = [pts.reduce((s, n) => s + n.x, 0) / pts.length, pts.reduce((s, n) => s + n.y, 0) / pts.length];
+    g.middle = pts.reduce((best, n) => (Math.hypot(n.x - cx, n.y - cy) < Math.hypot(best.x - cx, best.y - cy) ? n : best)).id;
+  }
+  return [...groups.values()];
+}

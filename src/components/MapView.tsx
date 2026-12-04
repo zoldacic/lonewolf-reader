@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { revealMap, type BookMap, type NodeState } from '../lib/bookmap';
+import { revealMap, terrainRegions, type BookMap, type NodeState } from '../lib/bookmap';
 import type { Gamebook } from '../lib/gamebook';
 import { isDeathSection } from '../lib/gamebook';
 import { TERRAINS, type Terrain } from '../lib/terrain';
@@ -129,6 +129,8 @@ export function MapView({ gb, map, explored, path, current }: Props) {
   // What is known of a section's surroundings: nothing for one not reached yet.
   const terrainOf = (n: (typeof nodes)[number]) => (n.state === 'unknown' ? undefined : n.terrain);
   const terrains = [...new Set(nodes.map(terrainOf).filter((t): t is Terrain => !!t))];
+  const regions = terrainRegions(map, view);
+  const iconAt = new Set(regions.map((r) => r.middle));
   const explorable = map.nodes.size;
   const seen = [...view.shown.values()].filter((s) => s !== 'unknown').length;
   const cls = (id: string, state: NodeState) => {
@@ -157,10 +159,20 @@ export function MapView({ gb, map, explored, path, current }: Props) {
               <path d="M0,0 L8,4 L0,8 z" className="map-arrowhead taken" />
             </marker>
           </defs>
-          {nodes.map((n) => {
-            const t = terrainOf(n);
-            return t && <circle key={`t-${n.id}`} className={`map-terrain ${t}`} cx={n.x} cy={n.y} r={R + 9} />;
-          })}
+          {/* Each region is one shape: its patches and the bands between them are drawn opaque and
+              faded together, so where they overlap they merge instead of getting darker. */}
+          {regions.map((r) => (
+            <g key={`t-${r.middle}`} className={`map-region ${r.terrain}`}>
+              {r.links.map(([a, b]) => {
+                const [p, q] = [map.nodes.get(a)!, map.nodes.get(b)!];
+                return <line key={`${a}|${b}`} x1={p.x} y1={p.y} x2={q.x} y2={q.y} strokeWidth={2 * (R + 6)} />;
+              })}
+              {r.sections.map((id) => {
+                const n = map.nodes.get(id)!;
+                return <circle key={id} cx={n.x} cy={n.y} r={R + 9} />;
+              })}
+            </g>
+          ))}
           {view.arrows.map(({ from, to, taken }) => {
             const a = map.nodes.get(from)!;
             const b = map.nodes.get(to)!;
@@ -199,7 +211,7 @@ export function MapView({ gb, map, explored, path, current }: Props) {
               <title>{n.state === 'unknown' ? `§${n.number} — not explored yet` : `§${n.number}${n.terrain ? ` — ${TERRAINS[n.terrain].label.toLowerCase()}` : ''}`}</title>
               <circle r={R} />
               <text dy="0.35em">{n.number}</text>
-              {terrainOf(n) && <text className="map-terrain-icon" x={R - 1} y={-R + 2}>{TERRAINS[terrainOf(n)!].icon}</text>}
+              {terrainOf(n) && iconAt.has(n.id) && <text className="map-terrain-icon" x={R - 1} y={-R + 2}>{TERRAINS[terrainOf(n)!].icon}</text>}
             </g>
           ))}
         </svg>

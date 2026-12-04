@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { buildMap, revealMap } from '../src/lib/bookmap';
+import { buildMap, revealMap, terrainRegions } from '../src/lib/bookmap';
 import { parseGamebook } from '../src/lib/gamebook';
 import { BOOKS } from '../src/lib/books';
 
@@ -60,4 +60,27 @@ describe.runIf(!!dir)('maps of real books', () => {
       console.log(`${b.code}: ${m.nodes.size} sections, ${rows} rows, widest row ${widest}`);
     });
   }
+});
+
+describe('terrainRegions', () => {
+  // 1 -> 2 -> 3 in a forest, 2 -> 4 in a cave, 3 -> 5 in the forest again but far away.
+  const node = (id: string, x: number, y: number, terrain?: 'forest' | 'cave') => [id, { id, number: Number(id.slice(4)), depth: y / 56, x, y, terrain }] as const;
+  const map = {
+    nodes: new Map([node('sect1', 0, 0, 'forest'), node('sect2', 0, 56, 'forest'), node('sect3', 0, 112, 'forest'), node('sect4', 34, 112, 'cave'), node('sect5', 300, 600, 'forest')]),
+    edges: new Map([['sect1', ['sect2']], ['sect2', ['sect3', 'sect4']], ['sect3', ['sect5']]]),
+    directions: new Map(),
+  };
+  it('joins connected sections of the same kind into one region', () => {
+    const v = revealMap(map, ['sect1', 'sect2', 'sect3', 'sect4', 'sect5'], ['sect1', 'sect2', 'sect3', 'sect5'], 'sect5');
+    const r = terrainRegions(map, v);
+    const forest = r.filter((x) => x.terrain === 'forest');
+    expect(forest.map((x) => x.sections.sort())).toEqual([['sect1', 'sect2', 'sect3'], ['sect5']]);
+    expect(forest[0].links).toEqual([['sect1', 'sect2'], ['sect2', 'sect3']]);
+    expect(forest[0].middle).toBe('sect2');
+    expect(r.find((x) => x.terrain === 'cave')!.sections).toEqual(['sect4']);
+  });
+  it('leaves out sections not explored yet', () => {
+    const v = revealMap(map, ['sect1'], ['sect1'], 'sect1');
+    expect(terrainRegions(map, v)).toEqual([{ terrain: 'forest', sections: ['sect1'], links: [], middle: 'sect1' }]);
+  });
 });
