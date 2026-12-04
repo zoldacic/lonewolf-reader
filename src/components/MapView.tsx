@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { revealMap, type BookMap, type NodeState } from '../lib/bookmap';
 import type { Gamebook } from '../lib/gamebook';
 import { isDeathSection } from '../lib/gamebook';
+import { TERRAINS, type Terrain } from '../lib/terrain';
 
 interface Props {
   gb: Gamebook;
@@ -14,6 +15,7 @@ interface Props {
 }
 
 const R = 12;
+const DIRECTION_NAMES = { N: 'north', NE: 'north-east', E: 'east', SE: 'south-east', S: 'south', SW: 'south-west', W: 'west', NW: 'north-west' } as const;
 const PAD = 28;
 const ZOOMS = [0.6, 0.8, 1, 1.3, 1.7];
 
@@ -54,6 +56,9 @@ export function MapView({ gb, map, explored, path, current }: Props) {
     );
   }
 
+  // What is known of a section's surroundings: nothing for one not reached yet.
+  const terrainOf = (n: (typeof nodes)[number]) => (n.state === 'unknown' ? undefined : n.terrain);
+  const terrains = [...new Set(nodes.map(terrainOf).filter((t): t is Terrain => !!t))];
   const explorable = map.nodes.size;
   const seen = [...view.shown.values()].filter((s) => s !== 'unknown').length;
   const cls = (id: string, state: NodeState) => {
@@ -82,6 +87,10 @@ export function MapView({ gb, map, explored, path, current }: Props) {
               <path d="M0,0 L8,4 L0,8 z" className="map-arrowhead taken" />
             </marker>
           </defs>
+          {nodes.map((n) => {
+            const t = terrainOf(n);
+            return t && <circle key={`t-${n.id}`} className={`map-terrain ${t}`} cx={n.x} cy={n.y} r={R + 9} />;
+          })}
           {view.arrows.map(({ from, to, taken }) => {
             const a = map.nodes.get(from)!;
             const b = map.nodes.get(to)!;
@@ -95,20 +104,32 @@ export function MapView({ gb, map, explored, path, current }: Props) {
             const mx = (x1 + x2) / 2 + (bend ? (-dy / len) * bend : 0);
             const my = (y1 + y2) / 2 + (bend ? (dx / len) * bend : 0);
             const unknown = view.shown.get(to) === 'unknown';
+            const dir = map.directions.get(`${from}>${to}`);
+            // The compass point the text gives, halfway along the arrow (a curve's midpoint is between it and its control point).
+            const [lx, ly] = bend ? [(x1 + x2) / 4 + mx / 2, (y1 + y2) / 4 + my / 2] : [(x1 + x2) / 2, (y1 + y2) / 2];
             return (
+              <g key={`${from}>${to}`}>
               <path
-                key={`${from}>${to}`}
                 d={bend ? `M${x1},${y1} Q${mx},${my} ${x2},${y2}` : `M${x1},${y1} L${x2},${y2}`}
                 className={`map-edge${taken ? ' taken' : ''}${unknown ? ' unknown' : ''}`}
                 markerEnd={`url(#${taken ? 'arrow-taken' : 'arrow'})`}
               />
+              {dir && (
+                <g className={`map-dir${taken ? ' taken' : ''}`} transform={`translate(${lx},${ly})`}>
+                  <title>{`Heading ${DIRECTION_NAMES[dir]}`}</title>
+                  <rect x={-dir.length * 3.2 - 2} y={-5.5} width={dir.length * 6.4 + 4} height={11} rx={3} />
+                  <text dy="0.35em">{dir}</text>
+                </g>
+              )}
+              </g>
             );
           })}
           {nodes.map((n) => (
             <g key={n.id} className={cls(n.id, n.state)} transform={`translate(${n.x},${n.y})`}>
-              <title>{n.state === 'unknown' ? `§${n.number} — not explored yet` : `§${n.number}`}</title>
+              <title>{n.state === 'unknown' ? `§${n.number} — not explored yet` : `§${n.number}${n.terrain ? ` — ${TERRAINS[n.terrain].label.toLowerCase()}` : ''}`}</title>
               <circle r={R} />
               <text dy="0.35em">{n.number}</text>
+              {terrainOf(n) && <text className="map-terrain-icon" x={R - 1} y={-R + 2}>{TERRAINS[terrainOf(n)!].icon}</text>}
             </g>
           ))}
         </svg>
@@ -120,6 +141,12 @@ export function MapView({ gb, map, explored, path, current }: Props) {
         <li><span className="dot unknown" />Not explored</li>
         <li><span className="dot death" />Death</li>
       </ul>
+      {terrains.length > 0 && (
+        <ul className="map-legend terrain-legend">
+          {terrains.map((t) => <li key={t}><span className={`dot terrain ${t}`} />{TERRAINS[t].icon} {TERRAINS[t].label}</li>)}
+          {map.directions.size > 0 && <li><span className="dir-key">N</span>Way the text says a choice goes</li>}
+        </ul>
+      )}
     </div>
   );
 }

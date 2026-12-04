@@ -2,6 +2,7 @@
 // The layout is computed from the book alone (no randomness), so the same book always
 // gives the same map; what is shown of it depends on how far the reader has explored.
 import { choicesIn, isNumberedId, sectionNumber, type Gamebook } from './gamebook';
+import { choiceDirection, DIRECTION_X, sectionTerrain, type Direction, type Terrain } from './terrain';
 
 export const DX = 34; // horizontal distance between neighbours in a row
 export const DY = 56; // vertical distance between rows
@@ -13,22 +14,39 @@ export interface MapNode {
   depth: number;
   x: number;
   y: number;
+  /** Where it takes place, from its words or else from the section leading to it. */
+  terrain?: Terrain;
 }
 
 export interface BookMap {
   nodes: Map<string, MapNode>;
   /** Numbered sections each section's choices lead to. */
   edges: Map<string, string[]>;
+  /** Compass direction of a choice, when the text gives one, by "from>to". */
+  directions: Map<string, Direction>;
 }
 
 export function buildMap(gb: Gamebook): BookMap {
   const ids = [...gb.sections.keys()].filter(isNumberedId).sort((a, b) => sectionNumber(a)! - sectionNumber(b)!);
   const edges = new Map<string, string[]>();
+  const directions = new Map<string, Direction>();
+  // Sideways pull of a choice on the layout: west and left to the left, east and right to the right.
+  const pull = new Map<string, number>();
+  const target = (t: string | undefined) => (t && (isNumberedId(t) ? t : gb.anchors.get(t))) || undefined;
   for (const id of ids) {
-    const targets = choicesIn(gb.sections.get(id)!)
-      .map((t) => (isNumberedId(t) ? t : gb.anchors.get(t)))
+    const section = gb.sections.get(id)!;
+    const targets = choicesIn(section)
+      .map(target)
       .filter((t): t is string => !!t && isNumberedId(t) && gb.sections.has(t) && t !== id);
     edges.set(id, [...new Set(targets)]);
+    for (const p of Array.from(section.querySelectorAll('p.choice'))) {
+      const to = target(p.querySelector('a[href^="#"]')?.getAttribute('href')?.slice(1));
+      if (!to || !targets.includes(to) || pull.has(`${id}>${to}`)) continue;
+      const { dir, side } = choiceDirection(p.textContent ?? '');
+      if (dir) directions.set(`${id}>${to}`, dir);
+      const x = dir ? DIRECTION_X[dir] : side ?? 0;
+      if (x) pull.set(`${id}>${to}`, x);
+    }
   }
 
   // Rows by breadth-first search from section 1. Sections it can't reach (e.g. the start
@@ -65,14 +83,23 @@ export function buildMap(gb: Gamebook): BookMap {
   rows.forEach((row, d) => {
     const key = (id: string) => {
       const xs = parents.get(id)!.map((p) => nodes.get(p)?.x).filter((x): x is number => x !== undefined);
-      return xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0;
+      if (!xs.length) return 0;
+      // A choice that goes west sits left of its parent, one going east to the right.
+      const sideways = parents.get(id)!.reduce((sum, p) => sum + (pull.get(`${p}>${id}`) ?? 0), 0);
+      return xs.reduce((a, b) => a + b, 0) / xs.length + sideways * DX * 0.75;
     };
     const ordered = [...row].sort((a, b) => key(a) - key(b) || sectionNumber(a)! - sectionNumber(b)!);
     ordered.forEach((id, i) => {
       nodes.set(id, { id, number: sectionNumber(id)!, depth: d, x: (i - (ordered.length - 1) / 2) * DX, y: d * DY });
     });
   });
-  return { nodes, edges };
+  // Terrain: from the section's own words, or carried on from the nearest section leading to it.
+  const own = new Map(ids.map((id) => [id, sectionTerrain(gb.sections.get(id)!)]));
+  for (const id of [...ids].sort((a, b) => nodes.get(a)!.depth - nodes.get(b)!.depth)) {
+    const n = nodes.get(id)!;
+    n.terrain = own.get(id) ?? parents.get(id)!.map((p) => nodes.get(p)!).filter((p) => p.depth < n.depth).find((p) => p.terrain)?.terrain;
+  }
+  return { nodes, edges, directions };
 }
 
 export type NodeState = 'current' | 'path' | 'explored' | 'unknown';
