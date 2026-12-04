@@ -1,5 +1,5 @@
 import { Fragment, type ReactNode } from 'react';
-import { parseCombatText } from '../lib/gamebook';
+import { parseCombatText, type Enemy } from '../lib/gamebook';
 import { illustrationUrl } from '../lib/aon';
 import type { ChoiceCheck } from '../lib/choices';
 
@@ -15,6 +15,8 @@ export interface RenderContext {
   onOpenTool?: (tool: 'chart' | 'random') => void;
   /** Extra content shown after a paragraph (Action Chart notes). */
   afterParagraph?: Map<Element, ReactNode>;
+  /** Opens the fight with an enemy named in the text. */
+  onFight?: (enemy: Enemy) => void;
 }
 
 // Book HTML is turned into React elements through this allow-list (never innerHTML),
@@ -102,6 +104,7 @@ export function renderNode(node: Node, ctx: RenderContext, key: number | string)
           <span className="enemy-name">{enemy.name}</span>
           <span>COMBAT SKILL <b>{enemy.combatSkill}</b></span>
           <span>ENDURANCE <b>{enemy.endurance}</b></span>
+          {ctx.onFight && <button type="button" className="fight-link" onClick={() => ctx.onFight!(enemy)}>⚔ Fight</button>}
         </p>
       );
     }

@@ -24,6 +24,9 @@ interface Props {
   onNext?: () => void;
   onCharacterChange: (c: Character) => void;
   onClose: () => void;
+  /** Kept but out of sight while you read the text ("Read the text"). */
+  hidden?: boolean;
+  onHide?: () => void;
 }
 
 /** Apply or remove a COMBAT SKILL change from the text. Fighting unarmed uses the No weapon option. */
@@ -36,7 +39,7 @@ const fmt = (l: Loss) => (l === 'K' ? 'K' : l === 0 ? '0' : `−${l}`);
 const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0');
 
 /** Full-screen combat: the enemy's picture, both fighters' Endurance, and one button per round. */
-export function CombatScreen({ character, enemy, hints: textHints = [], immune = false, doubleLoss, art, next, onNext, onCharacterChange, onClose }: Props) {
+export function CombatScreen({ character, enemy, hints: textHints = [], immune = false, doubleLoss, art, next, onNext, onCharacterChange, onClose, hidden = false, onHide }: Props) {
   const r = RULES[character.series];
   // Leave out the text's bonuses that need a discipline or item you don't have ("If you have Mindblast, add 2...").
   const [hints] = useState(() => textHints.filter((h) => {
@@ -109,10 +112,10 @@ export function CombatScreen({ character, enemy, hints: textHints = [], immune =
   const column = CRT_COLUMNS[ratioColumn(ratio)];
 
   return (
-    <div className={`combat-screen ${over ?? ''}`} role="dialog" aria-label={`Combat with ${enemy.name}`}>
+    <div className={`combat-screen ${over ?? ''}`} hidden={hidden} role="dialog" aria-label={`Combat with ${enemy.name}`}>
       <header className="combat-top">
         <span className="combat-round">⚔ {over ? 'Combat over' : `Round ${rounds.length + 1}`}</span>
-        <button type="button" className="combat-x" onClick={onClose}>
+        <button type="button" className="combat-x" onClick={!over && !rounds.length && onHide ? onHide : onClose}>
           {over ? 'Close' : rounds.length ? 'Evade ✕' : '📖 Read the text'}
         </button>
       </header>

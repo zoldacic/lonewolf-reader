@@ -41,6 +41,9 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
   };
   // The current fight: one enemy after another for sections with several.
   const [fight, setFight] = useState<{ queue: Enemy[]; index: number; key: number; fromText: boolean }>();
+  // "Read the text" hides the fight without ending it, so you can come back to it.
+  const [fightHidden, setFightHidden] = useState(false);
+  useEffect(() => setFightHidden(false), [fight?.key, fight?.index]);
   // Set when moving to a section, so its fight opens once we get there.
   const fightOnArrival = useRef<string | undefined>(undefined);
   const [reload, setReload] = useState(0);
@@ -211,6 +214,16 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
     setFight({ queue: [enemy], index: 0, key: Date.now(), fromText });
   };
 
+  /** The fight with an enemy named in the text: back to the hidden one, or start it. */
+  const fightFromText = (enemy: Enemy) => {
+    const same = (e: Enemy) => e.name === enemy.name && e.combatSkill === enemy.combatSkill;
+    if (fight && fightHidden && same(fight.queue[fight.index])) { setFightHidden(false); return; }
+    const queue = section ? combatsIn(section) : [enemy];
+    const index = Math.max(0, queue.findIndex(same));
+    setPanelOpen(false);
+    setFight({ queue: queue.length ? queue : [enemy], index, key: Date.now(), fromText: true });
+  };
+
   const restart = () => {
     if (!confirm('Restart this book? Your progress and character for this book will be reset (bookmarks and the map are kept).')) return;
     setSave((s) => restartSave(s, CONTENTS));
@@ -266,6 +279,7 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
                     choiceChecks,
                     afterParagraph,
                     onOpenTool: openTool,
+                    onFight: save.character ? fightFromText : undefined,
                   }}
                 />
                 {dead && (
@@ -345,7 +359,14 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
           onNext={() => setFight({ ...fight, index: fight.index + 1 })}
           onCharacterChange={setCharacter}
           onClose={() => setFight(undefined)}
+          hidden={fightHidden}
+          onHide={() => setFightHidden(true)}
         />
+      )}
+      {fight && fightHidden && (
+        <button type="button" className="back-to-fight primary" onClick={() => setFightHidden(false)}>
+          ⚔ Back to the fight: {fight.queue[fight.index].name}
+        </button>
       )}
 
       {setupOpen && (
