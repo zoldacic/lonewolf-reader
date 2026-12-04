@@ -290,7 +290,8 @@ function conditionOf(clause: string): ChoiceCondition | null | undefined {
 
 const MEAL = new RegExp(`\\beat\\s+(${NUM})\\s+Meals?\\b[^.;]*?\\bor\\s+(?:you (?:must|will)\\s+)?(?:lose|deduct)\\s+(?:an?\\s+(?:additional|further)\\s+)?(${NUM})\\s+${EP}`, 'i');
 /** "Unless you eat a Meal now you must lose 3 ENDURANCE points." */
-const UNLESS_MEAL = new RegExp(`\\bunless you eat\\s+(${NUM})\\s+Meals?\\b[^.;]*?\\b(?:lose|deduct)\\s+(${NUM})\\s+${EP}`, 'i');
+// "Unless you have food in your Backpack, the poor meal leaves you hungry and you lose 2 ENDURANCE points."
+const UNLESS_MEAL = new RegExp(`\\bunless you (?:eat\\s+(${NUM})\\s+Meals?|have (?:a Meal|food) in your Backpack)\\b[^.;]*?\\b(?:lose|deduct)\\s+(${NUM})\\s+${EP}`, 'i');
 const MUST_EAT = new RegExp(`\\bmust\\s+(?:now\\s+|soon\\s+|also\\s+)?eat\\s+(${NUM})\\s+Meals?\\b`, 'i');
 /** What going without a Meal costs when you are told to eat one. */
 const MEAL_LOSS = 3;
@@ -299,8 +300,9 @@ const NO_HUNTING = /(?=[^.]*\bHunt)(?=[^.]*\b(cannot|unable|not be used|may not|
 
 function enduranceEffects(sentence: string, effects: ChartEffect[], sentences: string[], prev = ''): ChartEffect[] {
   const meal = MEAL.exec(sentence) ?? UNLESS_MEAL.exec(sentence);
-  const hunting = !sentences.some((x) => NO_HUNTING.test(x));
-  if (meal) return [{ kind: 'meal', count: toNumber(meal[1]) ?? 1, loss: toNumber(meal[2]) ?? 0, hunting, optional: true }];
+  // Food from the Backpack only: Hunting doesn't stand in.
+  const hunting = !sentences.some((x) => NO_HUNTING.test(x)) && !(meal && /\bin your Backpack\b/i.test(meal[0]));
+  if (meal) return [{ kind: 'meal', count: (meal[1] && toNumber(meal[1])) || 1, loss: toNumber(meal[2]) ?? 0, hunting, optional: true }];
   // "You are hungry and must eat a Meal during your ride": without food, the rules take 3 ENDURANCE points.
   // (Not a meal you pay for: "You must eat a Meal here which will cost you 1 Gold Crown".)
   const must = MUST_EAT.exec(sentence);

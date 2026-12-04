@@ -180,6 +180,8 @@ describe('ENDURANCE changes in the text', () => {
     expect(effects('You are hungry and must eat a Meal during your ride.')).toEqual([meal]);
     expect(effects('You are hungry and must now eat a Meal here.')).toEqual([meal]);
     expect(effects('Unless you eat a Meal now you must lose 3 ENDURANCE points.')).toEqual([meal]);
+    expect(effects('Unless you have food in your Backpack, the poor meal leaves you hungry and you lose 2 ENDURANCE points.'))
+      .toEqual([{ kind: 'meal', count: 1, loss: 2, hunting: false, optional: true }]);
     expect(effects('You must eat a Meal here which will cost you 1 Gold Crown unless you have a Meal in your Backpack.')).not.toContainEqual(meal);
     expect(effects('If you decide to eat a Meal from your Backpack, turn to 38.')).toEqual([]);
   });
