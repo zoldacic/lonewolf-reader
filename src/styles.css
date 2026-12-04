@@ -488,3 +488,11 @@ input.small, .stepper input { width: 3.6rem; }
 .choice-memory.death { color: #7a2b22; font-weight: 600; }
 .choice button.deadly { border-color: #a5584d; }
 .setting { display: flex; gap: 0.5rem; align-items: baseline; margin: 1rem 0 0.8rem; font-size: 0.9rem; }
+.chronicle { margin: 0.6rem 0; text-align: left; }
+.chronicle dl { display: grid; grid-template-columns: max-content 1fr; gap: 0.25rem 0.8rem; margin: 0 0 0.6rem; }
+.chronicle dt { font-weight: 600; }
+.chronicle dd { margin: 0; }
+.chronicle small { opacity: 0.75; }
+.chronicles { margin: 1rem 0; }
+.chronicles summary { cursor: pointer; padding: 0.3rem 0; }
+.chronicle-title { margin: 0.8rem 0 0.2rem; font-family: Georgia, serif; }

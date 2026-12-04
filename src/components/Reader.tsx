@@ -27,6 +27,8 @@ import { MapView } from './MapView';
 import { buildMap } from '../lib/bookmap';
 import { ImportBook } from './ImportBook';
 import { RecapView } from './RecapView';
+import { ChronicleView } from './ChronicleView';
+import { chronicleOf, emptyStats, trackChange } from '../lib/chronicle';
 import { agoText, recapOf } from '../lib/recap';
 
 export const CONTENTS = '__contents';
@@ -86,6 +88,26 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
   }, [book.code, reload]);
 
   useEffect(() => writeSave(save), [save]);
+  // The run's numbers for the chronicle: what changes on the Action Chart as you play, steps back and deaths.
+  const track = useRef({ character: save.character, depth: save.history.length, dead: false });
+  useEffect(() => {
+    const prev = track.current;
+    const el = gb && isNumberedId(save.section) ? gb.sections.get(save.section) : undefined;
+    const deadNow = !!el && (isDeathSection(el) || (!!save.character && save.character.endurance <= 0));
+    track.current = { character: save.character, depth: save.history.length, dead: deadNow };
+    if (!save.setupDone || !save.character) return;
+    const old = save.run ?? emptyStats();
+    let run = old;
+    if (save.history.length < prev.depth) run = { ...run, backs: run.backs + 1 };
+    else if (prev.character) run = trackChange(run, prev.character, save.character);
+    if (deadNow && !prev.dead) run = { ...run, deaths: run.deaths + 1 };
+    if (run !== old || !save.run) setSave((s) => ({ ...s, run }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [gb, save.character, save.history.length, save.section]);
+  const fightWon = (enemy: Enemy, rounds: number) => setSave((s) => {
+    const run = s.run ?? emptyStats();
+    return { ...s, run: { ...run, fights: [...run.fights, { name: enemy.name, combatSkill: enemy.combatSkill, endurance: enemy.endurance, rounds }] } };
+  });
   // Remember where adventures end (a death section, or ENDURANCE at zero), across attempts.
   useEffect(() => {
     if (!gb || !isNumberedId(save.section) || save.deaths?.includes(save.section)) return;
@@ -290,8 +312,10 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
   const finished = !!section && num !== undefined && !dead && choicesIn(section).length === 0 && num === gb.numberedCount;
   const next = nextBook(book.code);
 
+  // Finishing keeps this run's chronicle with the book (once).
+  const complete = (s: BookSave): BookSave => (s.completed ? s : { ...s, completed: true, chronicles: [...(s.chronicles ?? []), chronicleOf(s)] });
   const finishBook = () => {
-    setSave((s) => ({ ...s, completed: true }));
+    setSave(complete);
     if (next) onOpenBook(next.code);
   };
 
@@ -388,9 +412,11 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
                 {finished && (
                   <div className="banner done">
                     <b>You have completed {book.title}!</b>
+                    <h3 className="chronicle-title">📜 Your chronicle</h3>
+                    <ChronicleView chronicle={chronicleOf(save)} onShowMap={() => openTab('map')} />
                     {next
                       ? <button type="button" className="primary" onClick={finishBook}>Continue to {next.number}. {next.title}</button>
-                      : <button type="button" onClick={() => setSave((s) => ({ ...s, completed: true }))}>Mark as completed</button>}
+                      : <button type="button" onClick={() => setSave(complete)}>Mark as completed</button>}
                   </div>
                 )}
               </>
@@ -461,6 +487,7 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
           onClose={() => setFight(undefined)}
           hidden={fightHidden}
           onHide={() => setFightHidden(true)}
+          onWin={(rounds) => fightWon(fight.queue[fight.index], rounds)}
         />
       )}
       {fight && fightHidden && (
@@ -602,6 +629,17 @@ function Bookmarks({ save, onAdd, onRestore, onRemove, onRestart, settings, onSe
           </li>
         ))}
       </ul>
+      {(save.chronicles?.length ?? 0) > 0 && (
+        <div className="chronicles">
+          <h2>Chronicles</h2>
+          {[...save.chronicles!].reverse().map((c) => (
+            <details key={c.finishedAt}>
+              <summary>📜 Finished {new Date(c.finishedAt).toLocaleDateString()} · {c.path.length} sections · {c.stats.fights.length} fights won</summary>
+              <ChronicleView chronicle={c} />
+            </details>
+          ))}
+        </div>
+      )}
       <label className="setting">
         <input type="checkbox" checked={settings.pastHints} onChange={(e) => onSettings({ ...settings, pastHints: e.target.checked })} />
         Mark choices from earlier attempts (☠ where you died, where you’ve been)

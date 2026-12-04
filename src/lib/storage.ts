@@ -1,4 +1,5 @@
 import type { Character } from './character';
+import type { Chronicle, RunStats } from './chronicle';
 
 export interface Snapshot {
   section: string;
@@ -34,6 +35,10 @@ export interface BookSave {
   picks?: Record<string, PickState>;
   /** Sections where an adventure ended, in any attempt (kept when the book is restarted). */
   deaths?: string[];
+  /** This attempt's numbers so far, for the chronicle. */
+  run?: RunStats;
+  /** Chronicles of finished runs through this book. */
+  chronicles?: Chronicle[];
 }
 
 export interface PickState { roll: number; on: boolean[]; applied?: number }
@@ -83,7 +88,7 @@ export function exploredOf(save: BookSave): string[] {
 
 /** Start the book again: new attempt, same bookmarks, and the map keeps what was explored. */
 export function restartSave(save: BookSave, startSection: string): BookSave {
-  return { ...emptySave(save.code, startSection), bookmarks: save.bookmarks, explored: exploredOf(save), deaths: save.deaths };
+  return { ...emptySave(save.code, startSection), bookmarks: save.bookmarks, explored: exploredOf(save), deaths: save.deaths, chronicles: save.chronicles };
 }
 
 export function goBack(save: BookSave): BookSave {
