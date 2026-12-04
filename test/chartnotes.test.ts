@@ -21,7 +21,7 @@ describe('Action Chart changes in the text', () => {
       .toEqual([{ kind: 'add', item: 'Meal', slot: 'meals', optional: true }]);
     expect(effects('You find enough food for two Meals. Mark them on your Action Chart.'))
       .toEqual([{ kind: 'add', item: 'Meal', slot: 'meals', optional: false }, { kind: 'add', item: 'Meal', slot: 'meals', optional: false }]);
-    expect(effects('You must now eat one Meal. Mark this on your Action Chart.')).toEqual([]);
+    expect(effects('You must now eat one Meal. Mark this on your Action Chart.')).toEqual([{ kind: 'meal', count: 1, loss: 3, hunting: true, optional: true }]);
   });
   it('offers items the reader may take', () => {
     expect(effects('If you wish to take this Silver Rod, mark it on your Action Chart as a Special Item which you carry tucked through your belt.'))
@@ -174,6 +174,14 @@ describe('ENDURANCE changes in the text', () => {
     expect(applyEffect(kai(), { kind: 'meal', count: 1, loss: 3, hunting: true, optional: true }).endurance).toBe(17);
     expect(huntingDiscipline(kai(['Hunting']))).toBe('Hunting');
     expect(huntingDiscipline(kai(['Healing']))).toBeUndefined();
+  });
+  it('asks for a Meal the text says you must eat, losing 3 ENDURANCE without one', () => {
+    const meal = { kind: 'meal', count: 1, loss: 3, hunting: true, optional: true };
+    expect(effects('You are hungry and must eat a Meal during your ride.')).toEqual([meal]);
+    expect(effects('You are hungry and must now eat a Meal here.')).toEqual([meal]);
+    expect(effects('Unless you eat a Meal now you must lose 3 ENDURANCE points.')).toEqual([meal]);
+    expect(effects('You must eat a Meal here which will cost you 1 Gold Crown unless you have a Meal in your Backpack.')).not.toContainEqual(meal);
+    expect(effects('If you decide to eat a Meal from your Backpack, turn to 38.')).toEqual([]);
   });
 });
 

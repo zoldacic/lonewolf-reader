@@ -289,14 +289,23 @@ function conditionOf(clause: string): ChoiceCondition | null | undefined {
 }
 
 const MEAL = new RegExp(`\\beat\\s+(${NUM})\\s+Meals?\\b[^.;]*?\\bor\\s+(?:you (?:must|will)\\s+)?(?:lose|deduct)\\s+(?:an?\\s+(?:additional|further)\\s+)?(${NUM})\\s+${EP}`, 'i');
+/** "Unless you eat a Meal now you must lose 3 ENDURANCE points." */
+const UNLESS_MEAL = new RegExp(`\\bunless you eat\\s+(${NUM})\\s+Meals?\\b[^.;]*?\\b(?:lose|deduct)\\s+(${NUM})\\s+${EP}`, 'i');
+const MUST_EAT = new RegExp(`\\bmust\\s+(?:now\\s+|soon\\s+|also\\s+)?eat\\s+(${NUM})\\s+Meals?\\b`, 'i');
+/** What going without a Meal costs when you are told to eat one. */
+const MEAL_LOSS = 3;
 /** "you cannot use Grand Huntmastery in this instance", "unable to use it within the Maaken Mines to hunt for food". */
 const NO_HUNTING = /(?=[^.]*\bHunt)(?=[^.]*\b(cannot|unable|not be used|may not|can['’]t|not able)\b)(?=[^.]*\b(food|Meals?|forage|eat|eating|instance|occasion)\b)/i;
 
 function enduranceEffects(sentence: string, effects: ChartEffect[], sentences: string[], prev = ''): ChartEffect[] {
-  const meal = MEAL.exec(sentence);
-  if (meal) {
-    const hunting = !sentences.some((x) => NO_HUNTING.test(x));
-    return [{ kind: 'meal', count: toNumber(meal[1]) ?? 1, loss: toNumber(meal[2]) ?? 0, hunting, optional: true }];
+  const meal = MEAL.exec(sentence) ?? UNLESS_MEAL.exec(sentence);
+  const hunting = !sentences.some((x) => NO_HUNTING.test(x));
+  if (meal) return [{ kind: 'meal', count: toNumber(meal[1]) ?? 1, loss: toNumber(meal[2]) ?? 0, hunting, optional: true }];
+  // "You are hungry and must eat a Meal during your ride": without food, the rules take 3 ENDURANCE points.
+  // (Not a meal you pay for: "You must eat a Meal here which will cost you 1 Gold Crown".)
+  const must = MUST_EAT.exec(sentence);
+  if (must && !/\b(cost|pay|Gold|Crowns?|if you (decide|choose|prefer))\b/i.test(sentence)) {
+    return [{ kind: 'meal', count: toNumber(must[1]) ?? 1, loss: MEAL_LOSS, hunting, optional: true }];
   }
   const out: ChartEffect[] = [];
   sentence.split(/;\s*/).forEach((clause, ci) => {
