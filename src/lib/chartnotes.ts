@@ -91,6 +91,9 @@ function itemEffects(sentence: string, before: string[], optionalContext: boolea
     }
     return names.map((item) => ({ kind: 'remove', item, optional }));
   }
+  // "Kneeling down, you pick a handful of Laumspur and place it in your Backpack."
+  const pack = PACK.exec(s);
+  if (pack && !CHART.test(s)) return packEffects(s, pack.index, before, optional);
   // Additions: "Record this Tracker-Gem as a Special Item on your Action Chart."
   if (!/\b(mark|record|note|add|enter)\b/i.test(s) || !CHART.test(s)) return [];
   if (/\b(ENDURANCE|COMBAT SKILL|number|margin|code|word|x)\b|‘/.test(s)) return [];
@@ -104,6 +107,34 @@ function itemEffects(sentence: string, before: string[], optionalContext: boolea
   if (full && !GENERIC.test(full)) item = full;
   const slot = slotOf(s, item, before.slice(-2).join(' '));
   return [{ kind: 'add', item: slot === 'meals' ? 'Meal' : item, slot, optional }];
+}
+
+/** Putting something away yourself: "place it in your Backpack", "slip this Vordak Gem into your Backpack". */
+const PACK = /\b(place|places|placed|put|puts|slip|slips|slipped|stow|stows|stowed|store|stores|stored|tuck|tucks|tucked|pack|packs|packed|drop|drops|dropped)\b[^.;]*?\b(?:in|into|inside)\s+your\s+Backpack\b/i;
+const MEAL_FOOD = /\b(fruit|food|berries|bread|rations?|meat|fish|nuts|roots)\b/i;
+
+function packEffects(s: string, at: number, before: string[], optional: boolean): ChartEffect[] {
+  // Rules and lists ("These must be stored in your Backpack", "any of the following items"), not something you do.
+  if (!/\byou\b/i.test(s.slice(0, at + 1)) && !/^(place|put|slip|stow|store|tuck)\b/i.test(s)) return [];
+  if (/\b(must be|following|another|maximum|counts? as|instead of)\b/i.test(s)) return [];
+  const head = s.slice(0, at + 40);
+  // "a handful of Laumspur", "a sprig of Laumspur", or a named thing: "this Vordak Gem", "the Taunor Water".
+  let item: string | undefined = namesIn(head).find((n) => !/^Backpack$/.test(n))
+    ?? new RegExp(`\\b(?:handful|sprig|bunch|pinch|flask|vial|jar|bottle|phial|piece|pouch|bag|sack)\\s+of\\s+(${NAME})`, 'u').exec(head)?.[1];
+  if (!item && /\b(it|them|this|these)\b/i.test(head)) item = lastNamed(before);
+  // The full name used earlier: "Water" -> "Taunor Water", "Tome" -> "Tome of Darkness".
+  const short = item;
+  const full = short && [...before, s].flatMap((b) => [...b.matchAll(new RegExp(NAME, 'gu'))].map((m) => m[0]))
+    .find((n) => n !== short && !/^The /.test(n) && (n.startsWith(`${short} `) || n.endsWith(` ${short}`)) && !GENERIC.test(n));
+  if (full) item = full;
+  if (item) return [{ kind: 'add', item, slot: WEAPONS.test(item) ? 'weapons' : 'backpack', optional }];
+  // "You pick enough fruit for 2 Meals and store it in your Backpack."
+  if (MEAL_FOOD.test(s)) {
+    const n = new RegExp(`\\b(${NUM})\\s+Meals?\\b`, 'i').exec(s);
+    const count = n ? toNumber(n[1]) ?? 1 : 1;
+    return Array.from({ length: count }, () => ({ kind: 'add', item: 'Meal', slot: 'meals', optional }) as ChartEffect);
+  }
+  return [];
 }
 
 /** "6 Gold Crowns", "five gold coins", "3 Crowns". */
@@ -170,6 +201,7 @@ export function chartEffects(section: Element): ParagraphEffects[] {
     const sentences = sentencesOf(p.textContent ?? '');
     const effects: ChartEffect[] = [];
     let goldBefore = false;
+    const packed: ChartEffect[] = [];
     sentences.forEach((s, i) => {
       const before = [...previous, ...sentences.slice(0, i)];
       // "You may take it if you wish. Mark it on your Action Chart..." is still optional.
@@ -182,8 +214,13 @@ export function chartEffects(section: Element): ParagraphEffects[] {
       if (gold.length) counted.add(s);
       const repeat = goldBefore && !GOLD_SUM.test(s);
       goldBefore = gold.length > 0;
-      effects.push(...itemEffects(s, before, optionalContext), ...(repeat ? [] : gold));
+      const items = itemEffects(s, before, optionalContext);
+      // Stowing it is only a fallback for when the text doesn't also say to mark it on the chart.
+      if (PACK.test(s) && !CHART.test(s)) packed.push(...items);
+      else effects.push(...items);
+      effects.push(...(repeat ? [] : gold));
     });
+    if (!effects.some((e) => e.kind === 'add')) effects.push(...packed);
     if (effects.length) out.push({ paragraph: p, effects });
     previous = sentences;
   }
@@ -194,7 +231,8 @@ const inventory = (c: Character) => [...c.weapons, ...c.backpack, ...c.specialIt
 
 /** Whether the effect is already reflected on the chart (an item is there or gone). */
 export function isApplied(c: Character, e: ChartEffect): boolean {
-  if (e.kind === 'add') return e.slot === 'meals' ? false : hasItem(c[e.slot], e.item);
+  // Anywhere on the chart: "stow the Tome in your Backpack" when it's already a Special Item.
+  if (e.kind === 'add') return e.slot === 'meals' ? false : hasItem(inventory(c), e.item);
   if (e.kind === 'remove') return !hasItem(inventory(c), e.item);
   return false;
 }
@@ -203,7 +241,7 @@ export function applyEffect(c: Character, e: ChartEffect): Character {
   if (e.kind === 'gold') return { ...c, gold: Math.max(0, Math.min(MAX_GOLD, c.gold + e.delta)) };
   if (e.kind === 'add') {
     if (e.slot === 'meals') return { ...c, meals: c.meals + 1 };
-    if (hasItem(c[e.slot], e.item)) return c;
+    if (hasItem(inventory(c), e.item)) return c;
     return { ...c, [e.slot]: [...c[e.slot], e.item] };
   }
   // Remove the first entry that is this item, from wherever it is.

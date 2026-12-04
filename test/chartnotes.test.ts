@@ -64,3 +64,18 @@ describe('items a paragraph offers', () => {
     expect(offered('You lose one of your weapons. If this is a Bow, erase it from your Action Chart.')).toEqual([]);
   });
 });
+
+describe('things you put in your Backpack', () => {
+  it('adds them', () => {
+    expect(effects('Kneeling down, you pick a handful of Laumspur and place it in your Backpack. You may eat this herb to regain lost ENDURANCE points.'))
+      .toEqual([{ kind: 'add', item: 'Laumspur', slot: 'backpack', optional: false }]);
+    expect(effects('You quickly grab it with the edge of your cloak and slip this Vordak Gem into your Backpack.'))
+      .toEqual([{ kind: 'add', item: 'Vordak Gem', slot: 'backpack', optional: false }]);
+    expect(effects('You pick enough fruit for 2 Meals and store it in your Backpack.')).toHaveLength(2);
+    expect(effects('You may either swallow the Laumspur now or place it in your Backpack for future use.'))
+      .toEqual([{ kind: 'add', item: 'Laumspur', slot: 'backpack', optional: true }]);
+    expect(effects('You may drink the Water now or place the glass jar in your Backpack for future use. (Remember to mark the Taunor Water on your Action Chart as a Backpack Item.)'))
+      .toHaveLength(1);
+    expect(effects('These must be stored in your Backpack.')).toEqual([]);
+  });
+});
