@@ -17,14 +17,11 @@ export function RecapView({ title, recap, ago, character, onClose }: Props) {
       <div className="modal recap" role="dialog" aria-labelledby="recap-title" onClick={(e) => e.stopPropagation()}>
         <h2 id="recap-title">Previously in {title}</h2>
         {ago && <p className="hint">You last played {ago}.</p>}
-        <ol className="recap-steps">
+        <p className="recap-story">
           {recap.steps.map((s) => (
-            <li key={s.section}>
-              <b>§{s.number}</b> {s.excerpt}
-              {s.choice && <span className="recap-choice">→ {s.choice}</span>}
-            </li>
+            <span key={s.section}><sup>§{s.number}</sup> {s.summary} </span>
           ))}
-        </ol>
+        </p>
         {recap.changes.length > 0 && <p className="recap-changes">📜 Along the way: {recap.changes.join(' · ')}</p>}
         {character && (
           <p className="recap-status">

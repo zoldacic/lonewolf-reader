@@ -480,3 +480,5 @@ input.small, .stepper input { width: 3.6rem; }
 .choice-cost { display: block; margin-top: 0.3rem; font-family: system-ui, sans-serif; font-size: 0.78rem; color: #6b4a14; }
 .pick-outcome { margin: 0.5rem 0 0; padding: 0.4rem 0.6rem; border-left: 3px solid var(--accent); background: #f3e2b4; font-family: Georgia, serif; line-height: 1.4; }
 .pick-outcome small { display: block; font-family: system-ui, sans-serif; margin-top: 0.2rem; }
+.recap-story { font-family: Georgia, serif; line-height: 1.5; margin: 0.6rem 0; padding-left: 0.7rem; border-left: 3px solid var(--border); }
+.recap-story sup { font-family: system-ui, sans-serif; font-size: 0.68rem; opacity: 0.6; margin-right: 0.1rem; }

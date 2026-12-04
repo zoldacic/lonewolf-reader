@@ -1,6 +1,6 @@
 // "Previously...": where you are and how you got there, for coming back to a book after a break.
 import type { Character } from './character';
-import { isNumberedId, sectionNumber, type Gamebook } from './gamebook';
+import { combatsIn, isNumberedId, sectionNumber, type Gamebook } from './gamebook';
 import type { BookSave } from './storage';
 
 export interface RecapStep {
@@ -10,6 +10,8 @@ export interface RecapStep {
   excerpt: string;
   /** The choice you took from it, e.g. "If you wish to follow it, turn to 42." */
   choice?: string;
+  /** The section in brief: its key sentences, the fight, and the choice taken ("You chose to head south."). */
+  summary: string;
 }
 
 export interface Recap {
@@ -45,7 +47,57 @@ function step(gb: Gamebook, id: string, next?: string): RecapStep | undefined {
   const choice = next
     ? Array.from(el.querySelectorAll('p.choice')).find((p) => p.querySelector(`a[href="#${next}"]`))
     : undefined;
-  return { section: id, number, excerpt: excerptOf(el), choice: choice ? clean(choice.textContent) : undefined };
+  const choiceText = choice ? clean(choice.textContent) : undefined;
+  return { section: id, number, excerpt: excerptOf(el), choice: choiceText, summary: summaryOf(el, choiceText) };
+}
+
+/** Rules and instructions rather than story: "Pick a number...", "Mark it on your Action Chart", dialogue. */
+const NOT_STORY = /Action Chart|\bturn to\b|Random Number Table|\bENDURANCE\b|COMBAT SKILL|\bCombat Results\b|^[“‘"(]|[”’"]$/;
+const EVENT = /\b(find|found|discover|attack|attacks|attacked|hear|see|saw|reach|reached|arrive|kill|killed|escape|escaped|flee|fled|appear|appears|leap|leaps|offer|offers|gives?|gave|take|took|steal|stolen|wound|wounded|dies|dead|collapse|ambush|enter|enters|emerge|lands?|falls?|captured?|lost)\b/i;
+
+/** A sentence's claim to a place in the summary: things happening, and named people, places and things. */
+function weight(sentence: string): number {
+  const names = (sentence.slice(1).match(/\b\p{Lu}\p{Ll}+/gu) ?? []).length;
+  return names * 2 + (EVENT.test(sentence) ? 3 : 0) - (sentence.length > 220 ? 3 : 0);
+}
+
+/** Cut a long sentence at a clause boundary. */
+function shorten(sentence: string, max = 190): string {
+  if (sentence.length <= max) return sentence;
+  const cut = sentence.slice(0, max);
+  const at = Math.max(cut.lastIndexOf(', '), cut.lastIndexOf('; '), cut.lastIndexOf(' and '));
+  return `${(at > 60 ? cut.slice(0, at) : cut.replace(/\s+\S*$/, '')).replace(/[,;]$/, '')}…`;
+}
+
+/** "If you wish to head south, turn to 56." -> "You chose to head south." Nothing for "Turn to 222". */
+export function choiceClause(choice: string | undefined): string | undefined {
+  if (!choice) return undefined;
+  const cond = choice.replace(/\s+/g, ' ').split(/,?\s*\b(?:turn(?:ing)? to|by turning)\b/i)[0].trim();
+  const m = /^if you (?:wish|want|would like|decide|choose|prefer|would prefer|elect)(?: instead)? to (.+)$/i.exec(cond);
+  if (m) return `You chose to ${m[1].replace(/[,.]$/, '')}.`;
+  const has = /^if you (?:have|possess) (?:the )?(?:(?:Kai|Magnakai|Grand Master|New Order) )?Discipline of ([\p{L} -]+?)(?:,|$| and)/iu.exec(cond);
+  if (has) return `Your ${has[1].trim()} came into play.`;
+  return undefined;
+}
+
+/** A section in brief: its opening, one more telling sentence, the fight, and the choice taken. */
+export function summaryOf(section: Element, choice?: string): string {
+  const text = Array.from(section.querySelectorAll('p'))
+    .filter((p) => !/\b(choice|combat)\b/.test(p.className))
+    .map((p) => clean(p.textContent))
+    .join(' ');
+  const sentences = text.split(/(?<=[.!?])\s+(?=[\p{Lu}“‘"])/u).filter((x) => x && !NOT_STORY.test(x));
+  const picked = new Set<number>();
+  if (sentences.length) picked.add(0);
+  const best = sentences.map((x, i) => [i, weight(x)] as const).slice(1).sort((a, b) => b[1] - a[1])[0];
+  if (best && best[1] >= 3) picked.add(best[0]);
+  const parts = [...picked].sort((a, b) => a - b).map((i) => shorten(sentences[i]));
+  // "the Gourgaz", but not "the Vonotar the Traitor".
+  const enemies = combatsIn(section).map((e) => (/\bthe\b/i.test(e.name) ? e.name : `the ${e.name}`));
+  if (enemies.length) parts.push(`You fought ${enemies.length > 1 ? `${enemies.slice(0, -1).join(', ')} and ${enemies[enemies.length - 1]}` : enemies[0]}.`);
+  const chose = choiceClause(choice);
+  if (chose) parts.push(chose);
+  return parts.join(' ');
 }
 
 const count = (list: string[]) => list.reduce((m, x) => m.set(x, (m.get(x) ?? 0) + 1), new Map<string, number>());

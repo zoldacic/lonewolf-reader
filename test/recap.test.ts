@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { agoText, chartChanges, recapOf } from '../src/lib/recap';
+import { agoText, chartChanges, choiceClause, recapOf, summaryOf } from '../src/lib/recap';
 import { newCharacter } from '../src/lib/character';
 import { emptySave, goTo } from '../src/lib/storage';
 import type { Gamebook } from '../src/lib/gamebook';
@@ -37,5 +37,14 @@ describe('recap', () => {
     expect(agoText('2026-12-03T10:00:00Z', now)).toBe('yesterday');
     expect(agoText('2026-12-04T09:00:00Z', now)).toBe('3 hours ago');
     expect(agoText(undefined, now)).toBeUndefined();
+  });
+
+  it('sums a section up in brief', () => {
+    expect(choiceClause('If you wish to head south, turn to 56.')).toBe('You chose to head south.');
+    expect(choiceClause('If you have the Kai Discipline of Tracking, turn to 67.')).toBe('Your Tracking came into play.');
+    expect(choiceClause('Now turn to 222.')).toBeUndefined();
+    const el = sect('<p>A Giak leaps at you! "Die, Kai dog," it screams. Pick a number from the Random Number Table. You notice a Silver Key glinting on the ground behind it.</p><p class="combat">Giak: COMBAT SKILL 9   ENDURANCE 9</p>');
+    expect(summaryOf(el, 'If you wish to pick up the key, turn to 3.'))
+      .toBe('A Giak leaps at you! You notice a Silver Key glinting on the ground behind it. You fought the Giak. You chose to pick up the key.');
   });
 });
