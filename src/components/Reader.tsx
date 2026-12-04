@@ -677,11 +677,7 @@ function Bookmarks({ save, onAdd, onRestore, onRemove, onRestart, settings, onSe
       </label>
       <details className="ai-settings" open={!!apiKey || undefined}>
         <summary>✨ Recaps written by Claude</summary>
-        <p className="hint">
-          With your own Anthropic API key, the recap when you come back is written by Claude instead of pieced together from the text.
-          The key is kept only in this browser on this device and is sent only to Anthropic, together with the text of the last few sections.
-          Each recap is charged to your Anthropic account. Get a key at console.anthropic.com.
-        </p>
+        <p className="hint">Your Anthropic API key, kept only on this device.</p>
         {apiKey ? (
           <p className="ai-key-set">
             Key saved (…{apiKey.slice(-4)})
