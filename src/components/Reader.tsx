@@ -158,7 +158,7 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
         : [];
       const effects = [...found, ...offered];
       afterParagraph.set(paragraph, (
-        <ChartNote key={`${save.section}-${i}`} effects={effects} character={save.character!} onChange={setCharacter} />
+        <ChartNote key={`${save.section}-${i}`} effects={effects} character={save.character!} onChange={setCharacter} onFixChart={() => openTool('chart')} />
       ));
     });
     // Other changes the text asks for ("adjust your Action Chart accordingly"): open the chart to make them.
@@ -169,7 +169,7 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
       if (!chart && !effects.length) continue;
       // Items it names get their own Take button; the chart button covers anything else.
       afterParagraph.set(p, (
-        <ChartNote key={`${save.section}-v${afterParagraph.size}`} effects={effects} character={save.character} onChange={setCharacter} onOpenChart={chart ? () => openTool('chart') : undefined} />
+        <ChartNote key={`${save.section}-v${afterParagraph.size}`} effects={effects} character={save.character} onChange={setCharacter} onOpenChart={chart ? () => openTool('chart') : undefined} onFixChart={() => openTool('chart')} />
       ));
     }
   }
