@@ -108,3 +108,16 @@ describe('things you put in your Backpack', () => {
     expect(effects('These must be stored in your Backpack.')).toEqual([]);
   });
 });
+
+describe('telling items apart', () => {
+  it('treats Laumspur and a Potion of Laumspur as different items', () => {
+    const c = { ...newCharacter('kai', 15, 25), backpack: ['Potion of Laumspur'], specialItems: ['Tome of Darkness'] };
+    const laumspur = { kind: 'add', item: 'Laumspur', slot: 'backpack', optional: false } as const;
+    expect(isApplied(c, laumspur)).toBe(false);
+    expect(applyEffect(c, laumspur).backpack).toEqual(['Potion of Laumspur', 'Laumspur']);
+    // A short form of an item already carried is that item.
+    expect(isApplied(c, { kind: 'add', item: 'Tome', slot: 'backpack', optional: false })).toBe(true);
+    const both = { ...c, backpack: ['Potion of Laumspur', 'Laumspur'] };
+    expect(applyEffect(both, { kind: 'remove', item: 'Laumspur', optional: false }).backpack).toEqual(['Potion of Laumspur']);
+  });
+});

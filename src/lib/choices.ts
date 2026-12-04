@@ -154,7 +154,7 @@ function checkGold(c: GoldCondition, gold: number): ChoiceCheck {
 }
 
 /** Item names compared loosely: case, apostrophes, a plural "s" and a leading article don't matter. */
-const itemWords = (s: string) =>
+export const itemWords = (s: string) =>
   s.toLowerCase().replace(/[’']/g, '').replace(/\(.*?\)/g, ' ').replace(/^\s*(\d+\s*x?|a|an|the|some)\s+/, '').split(/[^a-z0-9-]+/).filter(Boolean).map((w) => w.replace(/(?<=[a-z]{3})e?s$/, ''));
 
 /** Whether an Action Chart entry is this item: "Rope" matches "Rope", "Arrows" matches "Quiver (6 Arrows)". */

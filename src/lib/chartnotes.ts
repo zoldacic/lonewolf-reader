@@ -3,7 +3,7 @@
 // to erase the Sabito Root". Plain instructions are applied on arriving at a section; ones the reader
 // may decline ("If you wish to take this Silver Rod, mark it...") are offered as a button.
 import type { Character } from './character';
-import { hasItem } from './choices';
+import { hasItem, itemWords } from './choices';
 
 export type Slot = 'weapons' | 'backpack' | 'specialItems' | 'meals';
 
@@ -233,12 +233,25 @@ export function chartEffects(section: Element): ParagraphEffects[] {
   return out;
 }
 
+/**
+ * Whether this item is already on the chart, for adding it: the same name, or the full name of which
+ * the text uses the start ("the Tome" for the Tome of Darkness). "Laumspur" is not a "Potion of Laumspur".
+ */
+function carries(list: string[], name: string): boolean {
+  const want = itemWords(name);
+  if (!want.length) return false;
+  return list.some((entry) => {
+    const have = itemWords(entry);
+    return have.length >= want.length && want.every((w, i) => have[i] === w);
+  });
+}
+
 const inventory = (c: Character) => [...c.weapons, ...c.backpack, ...c.specialItems];
 
 /** Whether the effect is already reflected on the chart (an item is there or gone). */
 export function isApplied(c: Character, e: ChartEffect): boolean {
   // Anywhere on the chart: "stow the Tome in your Backpack" when it's already a Special Item.
-  if (e.kind === 'add') return e.slot === 'meals' ? false : hasItem(inventory(c), e.item);
+  if (e.kind === 'add') return e.slot === 'meals' ? false : carries(inventory(c), e.item);
   if (e.kind === 'remove') return !hasItem(inventory(c), e.item);
   return false;
 }
@@ -247,13 +260,16 @@ export function applyEffect(c: Character, e: ChartEffect): Character {
   if (e.kind === 'gold') return { ...c, gold: Math.max(0, Math.min(MAX_GOLD, c.gold + e.delta)) };
   if (e.kind === 'add') {
     if (e.slot === 'meals') return { ...c, meals: c.meals + (e.count ?? 1) };
-    if (hasItem(inventory(c), e.item)) return c;
+    if (carries(inventory(c), e.item)) return c;
     return { ...c, [e.slot]: [...c[e.slot], ...Array.from({ length: e.count ?? 1 }, () => e.item)] };
   }
-  // Remove the first entry that is this item, from wherever it is.
-  for (const slot of ['specialItems', 'backpack', 'weapons'] as const) {
-    const i = c[slot].findIndex((x) => hasItem([x], e.item));
-    if (i >= 0) return { ...c, [slot]: c[slot].filter((_, j) => j !== i) };
+  // Remove the first entry that is this item, from wherever it is: the same name first, then a looser match.
+  const same = (x: string) => itemWords(x).join(' ') === itemWords(e.item).join(' ');
+  for (const match of [same, (x: string) => hasItem([x], e.item)]) {
+    for (const slot of ['specialItems', 'backpack', 'weapons'] as const) {
+      const i = c[slot].findIndex(match);
+      if (i >= 0) return { ...c, [slot]: c[slot].filter((_, j) => j !== i) };
+    }
   }
   return c;
 }
