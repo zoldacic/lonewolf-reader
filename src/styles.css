@@ -115,7 +115,7 @@ input.small, .stepper input { width: 3.6rem; }
 .choice-req.unmet { color: #7a2b22; }
 .combat-line { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.3rem 1.2rem; margin: 1rem 0; font-family: system-ui, sans-serif; font-size: 0.9rem; letter-spacing: 0.03em; }
 .combat-line .enemy-name { font-weight: 700; text-transform: uppercase; }
-.combat-line .fight-link { padding: 0.15rem 0.7rem; font-size: 0.85rem; }
+.combat-line .fight-link { padding: 0.45rem 1.2rem; font-size: 0.95rem; flex-basis: 100%; max-width: 16rem; }
 .combat-screen[hidden] { display: none; }
 .back-to-fight {
   position: fixed; left: 50%; transform: translateX(-50%); z-index: 15;

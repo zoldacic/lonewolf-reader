@@ -45,7 +45,6 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
   const [fightHidden, setFightHidden] = useState(false);
   useEffect(() => setFightHidden(false), [fight?.key, fight?.index]);
   // Set when moving to a section, so its fight opens once we get there.
-  const fightOnArrival = useRef<string | undefined>(undefined);
   const [reload, setReload] = useState(0);
   const [scrollTo, setScrollTo] = useState<string>();
   const [jump, setJump] = useState('');
@@ -62,17 +61,6 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
 
   useEffect(() => writeSave(save), [save]);
 
-  // Arriving at a section with combat switches to the combat screen.
-  useEffect(() => {
-    if (!gb || fightOnArrival.current !== save.section) return;
-    fightOnArrival.current = undefined;
-    const here = gb.sections.get(save.section);
-    const enemies = here && isNumberedId(save.section) ? combatsIn(here) : [];
-    if (enemies.length && save.character) {
-      setPanelOpen(false);
-      setFight({ queue: enemies, index: 0, key: Date.now(), fromText: true });
-    }
-  }, [gb, save.section, save.character]);
 
   // Before painting, so the new page never shows at the old scroll position.
   useLayoutEffect(() => {
@@ -128,7 +116,6 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
       return;
     }
     setFight(undefined);
-    fightOnArrival.current = target;
     setScrollTo(target === idref ? undefined : idref);
     setSave((s) => {
       let character = s.character;

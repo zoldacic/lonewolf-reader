@@ -104,7 +104,7 @@ export function renderNode(node: Node, ctx: RenderContext, key: number | string)
           <span className="enemy-name">{enemy.name}</span>
           <span>COMBAT SKILL <b>{enemy.combatSkill}</b></span>
           <span>ENDURANCE <b>{enemy.endurance}</b></span>
-          {ctx.onFight && <button type="button" className="fight-link" onClick={() => ctx.onFight!(enemy)}>⚔ Fight</button>}
+          {ctx.onFight && <button type="button" className="primary fight-link" onClick={() => ctx.onFight!(enemy)}>⚔ Fight {enemy.name}</button>}
         </p>
       );
     }
