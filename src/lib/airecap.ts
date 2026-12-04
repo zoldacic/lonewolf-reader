@@ -5,13 +5,9 @@ import { isNumberedId, sectionNumber, type Gamebook } from './gamebook';
 import { recapOf } from './recap';
 import type { BookSave } from './storage';
 
-export const AI_MODELS = [
-  { id: 'claude-haiku-5-5', label: 'Claude Haiku 5.5', cost: 'about 0.02¢ a recap' },
-  { id: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5', cost: 'about ½¢ a recap' },
-  { id: 'claude-opus-5-5', label: 'Claude Opus 5.5', cost: 'about 1¢ a recap' },
-] as const;
-export type AiModel = (typeof AI_MODELS)[number]['id'];
-export const DEFAULT_AI_MODEL: AiModel = 'claude-haiku-5-5';
+/** Haiku is plenty for a short recap, at about 0.02¢ each. */
+export const AI_MODEL = 'claude-haiku-5-5';
+export const AI_MODEL_LABEL = 'Claude Haiku 5.5';
 
 const KEY = 'lwr.anthropicKey';
 /** The key lives in its own entry, apart from settings and saves, so backups never carry it. */
@@ -63,7 +59,7 @@ export function recapInput(gb: Gamebook, title: string, save: BookSave, steps = 
 }
 
 /** Claude's recap of `input`; throws an Error with a message fit to show the reader. The SDK loads only when needed. */
-export async function writeAiRecap(apiKey: string, model: AiModel, input: string): Promise<string> {
+export async function writeAiRecap(apiKey: string, input: string): Promise<string> {
   const { requestRecap } = await import('./airecap-client');
-  return requestRecap(apiKey, model, input, SYSTEM);
+  return requestRecap(apiKey, AI_MODEL, input, SYSTEM);
 }

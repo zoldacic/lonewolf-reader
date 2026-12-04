@@ -127,8 +127,6 @@ export function removeBookmark(save: BookSave, id: string): BookSave {
 export interface Settings {
   /** Mark choices that led to a death, or were explored, in earlier attempts. */
   pastHints: boolean;
-  /** The Claude model for AI recaps (they run only once an API key is entered). */
-  aiModel?: string;
 }
 
 const SETTINGS = 'lwr.settings';

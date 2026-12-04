@@ -530,5 +530,4 @@ input.small, .stepper input { width: 3.6rem; }
 @keyframes recap-pulse { 50% { opacity: 0.45; } }
 .ai-settings { margin: 1rem 0; }
 .ai-settings summary { cursor: pointer; font-weight: 600; }
-.ai-settings select { flex: 1; min-width: 0; }
 .ai-key-set { display: flex; gap: 0.6rem; align-items: center; font-size: 0.9rem; }

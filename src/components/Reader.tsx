@@ -31,7 +31,7 @@ import { RecapView } from './RecapView';
 import { ChronicleView } from './ChronicleView';
 import { chronicleOf, emptyStats, trackChange } from '../lib/chronicle';
 import { agoText, recapOf } from '../lib/recap';
-import { AI_MODELS, DEFAULT_AI_MODEL, loadApiKey, recapInput, recapKey, writeAiRecap, writeApiKey, type AiModel } from '../lib/airecap';
+import { AI_MODEL, AI_MODEL_LABEL, loadApiKey, recapInput, recapKey, writeAiRecap, writeApiKey } from '../lib/airecap';
 
 export const CONTENTS = '__contents';
 type Tab = 'chart' | 'combat' | 'random' | 'saves' | 'map';
@@ -71,24 +71,23 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
   // A recap written by Claude, when the reader has entered an API key.
   const [apiKey, setApiKey] = useState(() => loadApiKey());
   const [aiPending, setAiPending] = useState<{ key: string; error?: string }>();
-  const aiModel = (AI_MODELS.some((m) => m.id === settings.aiModel) ? settings.aiModel : DEFAULT_AI_MODEL) as AiModel;
   useEffect(() => {
     if (!gb || !recap.open || !apiKey) return;
     const key = recapKey(save);
-    if (save.aiRecap?.key === key && save.aiRecap.model === aiModel) return;
+    if (save.aiRecap?.key === key && save.aiRecap.model === AI_MODEL) return;
     if (aiPending?.key === key) return;
     const input = recapInput(gb, book.title, save);
     if (!input) return;
     setAiPending({ key });
-    writeAiRecap(apiKey, aiModel, input).then(
+    writeAiRecap(apiKey, input).then(
       (text) => {
-        setSave((s) => ({ ...s, aiRecap: { key, text, model: aiModel } }));
+        setSave((s) => ({ ...s, aiRecap: { key, text, model: AI_MODEL } }));
         setAiPending(undefined);
       },
       (e: unknown) => setAiPending({ key, error: e instanceof Error ? e.message : String(e) }),
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [gb, recap.open, apiKey, aiModel]);
+  }, [gb, recap.open, apiKey]);
   useEffect(() => {
     let hiddenAt = 0;
     const onVisibility = () => {
@@ -526,7 +525,7 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
         const r = recapOf(gb, save);
         const key = recapKey(save);
         const ai = !apiKey ? undefined
-          : save.aiRecap?.key === key && save.aiRecap.model === aiModel ? { text: save.aiRecap.text, model: AI_MODELS.find((m) => m.id === aiModel)!.label }
+          : save.aiRecap?.key === key && save.aiRecap.model === AI_MODEL ? { text: save.aiRecap.text, model: AI_MODEL_LABEL }
           : aiPending?.key === key ? { error: aiPending.error } : undefined;
         return r ? <RecapView title={book.title} recap={r} ago={recap.ago} character={save.character} ai={ai} onClose={() => setRecap({ open: false })} /> : null;
       })()}
@@ -689,12 +688,6 @@ function Bookmarks({ save, onAdd, onRestore, onRemove, onRestart, settings, onSe
             <button type="submit" disabled={!keyDraft.trim()}>Save key</button>
           </form>
         )}
-        <label className="setting">
-          Model
-          <select value={settings.aiModel ?? DEFAULT_AI_MODEL} onChange={(e) => onSettings({ ...settings, aiModel: e.target.value })}>
-            {AI_MODELS.map((m) => <option key={m.id} value={m.id}>{m.label} ({m.cost})</option>)}
-          </select>
-        </label>
       </details>
       <button type="button" className="danger" onClick={onRestart}>Restart book</button>
     </div>

@@ -1,17 +1,13 @@
 // The call to Claude, in its own module so the SDK is only downloaded once a key is entered.
 import Anthropic from '@anthropic-ai/sdk';
-import type { AiModel } from './airecap';
 
 /** Claude's recap of `input`; throws an Error with a message fit to show the reader. */
-export async function requestRecap(apiKey: string, model: AiModel, input: string, system: string): Promise<string> {
+export async function requestRecap(apiKey: string, model: string, input: string, system: string): Promise<string> {
   const client = new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
-  // Opus and Sonnet can pass a request they decline on to another model; Haiku has no fallback.
-  const fallback = model === 'claude-haiku-5-5' ? {} : { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' as const };
   try {
-    const res = await client.beta.messages.create({
+    const res = await client.messages.create({
       model,
       max_tokens: 16000,
-      ...fallback,
       output_config: { effort: 'low' },
       system,
       messages: [{ role: 'user', content: input }],
