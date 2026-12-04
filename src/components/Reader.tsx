@@ -5,7 +5,7 @@ import type { Character } from '../lib/character';
 import { healOnArrival } from '../lib/healing';
 import { RULES } from '../lib/rules';
 import { checkChoice, sectionConditions, type ChoiceCheck } from '../lib/choices';
-import { applyEffect, arrivalEffects, chartEffects, choiceEffects, describe, huntingDiscipline, OFFER, offeredItems, type ChartEffect } from '../lib/chartnotes';
+import { acceptsFee, applyEffect, arrivalEffects, chartEffects, choiceEffects, describe, feeIn, huntingDiscipline, OFFER, offeredItems, type ChartEffect } from '../lib/chartnotes';
 import { ChartNote } from './ChartNote';
 import { bookEquipment } from '../lib/equipment';
 import {
@@ -276,8 +276,10 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
   // What taking a choice costs or gives, applied when it's taken.
   const choiceCosts = new Map<Element, { effects: ChartEffect[]; label: string }>();
   if (save.character) {
+    // A price named in the story ("for a fee of 2 Gold Crowns") for choices that just accept it.
+    const fee = section ? feeIn(Array.from(section.querySelectorAll('p')).filter((p) => !/\bchoice\b/.test(p.className)).map((p) => p.textContent ?? '').join(' ')) : undefined;
     for (const p of choiceParas) {
-      const effects = choiceEffects(p.textContent ?? '');
+      const effects = choiceEffects(p.textContent ?? '', fee);
       if (effects.length) choiceCosts.set(p, { effects, label: effects.map(describe).join(' · ') });
     }
   }
@@ -285,6 +287,14 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
     const check = checkChoice(c, save.character);
     if (check) choiceChecks.set(choiceParas[i], check);
   });
+  // "If you accept the offer": can you pay the fee?
+  for (const p of choiceParas) {
+    const cost = choiceCosts.get(p)?.effects.find((e) => e.kind === 'gold' && e.delta < 0);
+    if (cost?.kind === 'gold' && !choiceChecks.has(p) && acceptsFee(p.textContent ?? '')) {
+      const check = checkChoice({ kind: 'gold', min: -cost.delta }, save.character);
+      if (check) choiceChecks.set(p, check);
+    }
+  }
   // "If the number you have picked is 0–4, turn to 23": once picked, the choice it leads to.
   if (pick) {
     const applies = pick.modifiers.map((m) => modifierApplies(m.text, save.character));

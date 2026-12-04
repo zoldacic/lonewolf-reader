@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyEffect, arrivalEffects, chartEffects, choiceEffects, enduranceDeltaIn, huntingDiscipline, isApplied, offeredItems } from '../src/lib/chartnotes';
+import { acceptsFee, feeIn, applyEffect, arrivalEffects, chartEffects, choiceEffects, enduranceDeltaIn, huntingDiscipline, isApplied, offeredItems } from '../src/lib/chartnotes';
 import { newCharacter } from '../src/lib/character';
 
 const section = (...paras: string[]) => {
@@ -186,6 +186,18 @@ describe('ENDURANCE changes in the text', () => {
 });
 
 describe('what choices cost', () => {
+  it('charges the fee named in the story to a choice that accepts it (Book 1, §46)', () => {
+    const fee = feeIn('A cloaked man approaches you and offers to row you and your horse across the lake for a fee of 2 Gold Crowns.');
+    expect(fee).toBe(2);
+    expect(choiceEffects('If you accept the offer, turn to 246.', fee)).toEqual([{ kind: 'gold', delta: -2, optional: false }]);
+    expect(choiceEffects('If you refuse and try to ride around the lake, turn to 90.', fee)).toEqual([]);
+    expect(choiceEffects('If you wish to pay the fee, turn to 140.', feeIn('The charge is 2 Gold Crowns.'))).toEqual([{ kind: 'gold', delta: -2, optional: false }]);
+    expect(choiceEffects('If you cannot afford the charge, or if you choose not to pay it, turn instead to 234.', 2)).toEqual([]);
+    expect(choiceEffects('If you wish to accept the old woman’s offer, turn to 69.', feeIn('She will tell you the secrets of your future in return for 1 Gold Crown.'))).toEqual([{ kind: 'gold', delta: -1, optional: false }]);
+    expect(acceptsFee('If you have the Kai Discipline of Sixth Sense, turn to 296.')).toBe(false);
+    expect(feeIn('You find 2 Gold Crowns in his pocket.')).toBeUndefined();
+  });
+
   it('reads payments, ENDURANCE and Meals', () => {
     expect(choiceEffects('If you want a room for the night, pay the innkeeper 2 Gold Crowns and turn to 56.')).toEqual([{ kind: 'gold', delta: -2, optional: false }]);
     expect(choiceEffects('If you wish to board the barge, pay the captain 40 Lune (or 10 Gold Crowns) and turn to 266.')).toEqual([{ kind: 'gold', delta: -10, optional: false }]);

@@ -552,18 +552,34 @@ export function enduranceDeltaIn(text: string): number {
   return sum;
 }
 
+const FEE = new RegExp(`\\b(?:(?:fee|price|charge|cost|toll|fare|payment)\\s+(?:of|is|will be)|(?:asks?|demands?|charges?)\\s+(?:you\\s+)?|in return for)\\s+(${NUM})\\s+Gold Crowns?\\b|\\boffers?\\b[^.]*?\\bfor (?:a fee of )?(${NUM})\\s+Gold Crowns?\\b`, 'i');
+
+/** A price the story names for a service: "offers to row you across the lake for a fee of 2 Gold Crowns". */
+export function feeIn(text: string): number | undefined {
+  const m = FEE.exec(clean(text));
+  return m ? toNumber(m[1] ?? m[2]) : undefined;
+}
+
+/** A choice that takes up that offer without naming the sum: "If you accept the offer", "pay the toll". */
+export function acceptsFee(choice: string): boolean {
+  return /\baccept (?:[\p{L}’']+ ){0,3}offer\b|\bpay (?:the |this |that |his |her )?(?:fee|toll|price|charge|fare)\b|\bpay (?:him|her|them)\b/iu.test(choice)
+    && !/\bGold Crowns?\b/i.test(choice);
+}
+
 /**
  * What taking a choice costs or gives: "pay the driver 3 Gold Crowns and turn to 56", "Lose 2 ENDURANCE
  * points and turn to 140", "If you choose to eat a Meal from your Backpack instead, turn to 217".
  */
-export function choiceEffects(text: string): ChartEffect[] {
+export function choiceEffects(text: string, fee?: number): ChartEffect[] {
   const t = clean(text);
   const out: ChartEffect[] = [];
   // Declining ("if you choose not to pay") costs nothing.
   if (/\b(not|unable|cannot|can['’]t|refuse|decline|without)\b/i.test(t.split(/\bturn(?:ing)? to\b/i)[0])) return out;
+  // "If you accept the offer": the fee named earlier in the section.
+  if (fee && acceptsFee(t)) out.push({ kind: 'gold', delta: -fee, optional: false });
   const pay = new RegExp(`\\b(?:pay|give|hand over|hand|spend|erase|offer)\\b[^.;]*?\\b(${NUM})\\s+Gold Crowns?\\b`, 'i').exec(t);
   // "If you give them less than three Gold Crowns", "deduct the appropriate amount": not a set price.
-  if (pay && !/=|\b(less than|more than|or more|or less|appropriate|any)\b/i.test(t)) out.push({ kind: 'gold', delta: -(toNumber(pay[1]) ?? 0), optional: false });
+  if (out.length) { /* the fee */ } else if (pay && !/=|\b(less than|more than|or more|or less|appropriate|any)\b/i.test(t)) out.push({ kind: 'gold', delta: -(toNumber(pay[1]) ?? 0), optional: false });
   else if (/\b(?:pay|give|hand over|hand)\b[^.;]*\ball (?:of )?your Gold Crowns\b/i.test(t)) out.push({ kind: 'gold', delta: -MAX_GOLD, optional: false });
   // A Meal from the Backpack, capitalised: "order and eat a meal in the taproom" is bought there.
   // "If you wish to purchase the Ring, pay the merchant...": the thing bought, too.
