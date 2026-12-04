@@ -1,5 +1,5 @@
 import type { Character } from '../lib/character';
-import { backpackCount } from '../lib/character';
+import { backpackCount, skilledWeaponIn } from '../lib/character';
 import { RULES, WEAPONS } from '../lib/rules';
 import { ListEditor } from './ListEditor';
 import { DisciplinePicker } from './DisciplinePicker';
@@ -30,6 +30,8 @@ export function ActionChart({ character: c, onChange, disciplineInfo, bookCode }
   const r = RULES[c.series];
   const set = <K extends keyof Character>(k: K, v: Character[K]) => onChange({ ...c, [k]: v });
   const bp = backpackCount(c);
+  const ws = r.weaponskill && c.disciplines.includes(r.weaponskill.name) ? r.weaponskill : undefined;
+  const skilled = ws ? skilledWeaponIn(c) : undefined;
   return (
     <div className="panel action-chart">
       <h2>Action Chart <small>({r.label})</small></h2>
@@ -45,6 +47,15 @@ export function ActionChart({ character: c, onChange, disciplineInfo, bookCode }
       </div>
 
       <ListEditor label="Weapons" items={c.weapons} max={r.maxWeapons} suggestions={WEAPONS} onChange={(v) => set('weapons', v)} />
+      {ws && (
+        <p className={`weaponskill-note ${skilled ? 'on' : ''}`}>
+          {skilled
+            ? <>⚔ {ws.name}: <b>+{ws.bonus}</b> Combat Skill with your {skilled}</>
+            : c.skilledWeapons.length
+              ? <>{ws.name} in {c.skilledWeapons.join(', ')}: none of your weapons, so no bonus</>
+              : <>{ws.name}: choose your weapon below</>}
+        </p>
+      )}
       <div className="list-head"><span>Backpack (incl. meals)</span><span className={bp > r.maxBackpack ? 'warn' : 'muted'}>{bp}/{r.maxBackpack}</span></div>
       <ListEditor label="Backpack items" items={c.backpack} onChange={(v) => set('backpack', v)} />
       <ListEditor label="Special Items" items={c.specialItems} onChange={(v) => set('specialItems', v)} />

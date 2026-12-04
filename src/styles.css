@@ -34,6 +34,9 @@ input, textarea, select {
 }
 input.small, .stepper input { width: 3.6rem; }
 .hint { color: var(--muted); font-size: 0.85rem; }
+.weaponskill-note { color: var(--muted); font-size: 0.85rem; margin: 0.25rem 0 0.75rem; }
+.weaponskill-note.on { color: #9fd18a; }
+.weaponskill-note b { color: inherit; }
 .muted { color: var(--muted); }
 .warn { color: #f08c6c; font-weight: 600; }
 
