@@ -18,6 +18,10 @@ export type ChartEffect =
    * ("Unless you possess Healing, ..."); `optional` when the text's condition can't be judged.
    */
   | { kind: 'endurance'; delta: number; optional: boolean; cond?: ChoiceCondition }
+  /** "You have lost your Backpack and everything it contained", "erase all your Gold Crowns". */
+  | { kind: 'clear'; slot: 'gold' | 'backpack' | 'weapons'; optional: boolean }
+  /** "Erase the first item on your list of Backpack Items" (`at`), or `count` of the reader's choosing. */
+  | { kind: 'drop'; slot: 'backpack' | 'weapons' | 'specialItems'; count: number; at?: number; optional: boolean }
   /** "You must now eat a Meal or lose 3 ENDURANCE points": the reader picks. `hunting`: Hunting may stand in. */
   | { kind: 'meal'; count: number; loss: number; hunting: boolean; optional: true };
 
@@ -229,6 +233,7 @@ export function chartEffects(section: Element): ParagraphEffects[] {
       else effects.push(...items);
       effects.push(...(repeat ? [] : gold));
       effects.push(...enduranceEffects(s, [...out.flatMap((o) => o.effects), ...effects], sentences, sentences[i - 1]));
+      effects.push(...lossEffects(s, sentences[i - 1]));
     });
     if (!effects.some((e) => e.kind === 'add')) {
       // "...and you have gathered enough for two such Meals": one entry per Meal of it.
@@ -315,6 +320,43 @@ function enduranceEffects(sentence: string, effects: ChartEffect[], sentences: s
   return out;
 }
 
+const ORDINAL: Record<string, number> = { first: 0, second: 1, third: 2, fourth: 3, fifth: 4, last: -1 };
+const LIST_SLOT = (s: string) => (/Special Items?/i.test(s) ? 'specialItems' : /Weapons?/i.test(s) ? 'weapons' : 'backpack') as 'backpack' | 'weapons' | 'specialItems';
+
+/**
+ * Losing things: "you lose all of your Gold Crowns", "you have lost your Backpack and everything it contained",
+ * "you have lost your weapon(s)", "erase the first item on your list of Backpack Items", "lose 1 Backpack Item of
+ * your choice". Conditional ones ("If the number is 0–4, ...") are left to the reader.
+ */
+function lossEffects(sentence: string, prev = ''): ChartEffect[] {
+  const s = sentence;
+  if (/\b(would|could|might|unless|until|except|exception|asterisk|temporarily|if you (?:wish|want|decide|choose)|if you lose)\b/i.test(s)) return [];
+  if (/\bconfiscat/i.test(s)) return [];
+  // "If the number is 5–9, he has stolen..." (and "It the number...", a misprint) depends on the pick.
+  const optional = /^\s*(?:if|should)\b/i.test(s) || /\bthe number\b/i.test(s) || (/^[^(]*\)/.test(s) && /\bif\b/i.test(prev));
+  const out: ChartEffect[] = [];
+  if (/\b(?:lose|lost|erase|delete|stolen|steals?|takes?|took)\b[^.;]*\ball (?:of )?(?:your|the) Gold Crowns\b|\byour Belt Pouch (?:is|has been) (?:stolen|lost|empty)/i.test(s)) {
+    out.push({ kind: 'clear', slot: 'gold', optional });
+  }
+  if (/\b(?:lost|lose) your Backpack\b|\bripped away your Backpack\b|\berase (?:everything|all the items) in your Backpack\b|\berase all (?:of )?your Backpack Items\b|\berase all (?:your )?Weapons and Backpack Items\b|\b(?:lost|lose) your weapons?(?:\(s\))? and (?:your )?Backpack\b|\byour Backpack (?:is|has been) (?:lost|stolen|destroyed)\b/i.test(s)) {
+    out.push({ kind: 'clear', slot: 'backpack', optional });
+  }
+  if (/\b(?:lost|lose) your weapons?(?:\(s\))?\b|\b(?:lost|lose) your Backpack and (?:your )?weapons?\b|\berase all (?:of )?your Weapons\b|\berase all Weapons\b/i.test(s)) {
+    out.push({ kind: 'clear', slot: 'weapons', optional });
+  }
+  const at = new RegExp(`\\b(?:erase|delete|stolen|steals?|lose|lost|remove)\\b[^.;]*?\\bthe (first|second|third|fourth|fifth|last) (?:item|one)\\b[^.;]*?\\b(?:list of|your) (Backpack Items|Special Items|Weapons)`, 'i').exec(s);
+  if (at) out.push({ kind: 'drop', slot: LIST_SLOT(at[2]), count: 1, at: ORDINAL[at[1].toLowerCase()], optional });
+  // "lose 1 Special Item and 1 Backpack Item of your choice", "Erase any two Backpack Items", "any Weapon of your choice".
+  if (/\b(?:lose|erase|delete|remove|discard)\b/i.test(s) && !/\b(need not|needn['’]t|not need|no need|may|can)\b/i.test(s) && /\bof your (?:own )?(?:choice|choosing)\b|\b(?:erase|delete|discard)\b[^.;]*\bany\b/i.test(s)) {
+    for (const m of s.matchAll(new RegExp(`\\b(?:any\\s+)?(${NUM}|any)\\s+(Backpack Items?|Special Items?|Weapons?)\\b`, 'gi'))) {
+      const n = /^any$/i.test(m[1]) ? 1 : toNumber(m[1]) ?? 1;
+      const slot = LIST_SLOT(m[2]);
+      if (!out.some((e) => e.kind === 'drop' && e.slot === slot && e.at === undefined)) out.push({ kind: 'drop', slot, count: n, optional: true });
+    }
+  }
+  return out;
+}
+
 /** Whether a conditional ENDURANCE change applies to this character, and why; undefined if it can't be told. */
 export function enduranceCheck(e: ChartEffect, c: Character): ChoiceCheck | undefined {
   return e.kind === 'endurance' && e.cond ? checkChoice(e.cond, c) : undefined;
@@ -350,6 +392,16 @@ export function isApplied(c: Character, e: ChartEffect): boolean {
 
 export function applyEffect(c: Character, e: ChartEffect): Character {
   if (e.kind === 'endurance') return { ...c, endurance: Math.max(0, Math.min(c.maxEndurance, c.endurance + e.delta)) };
+  if (e.kind === 'clear') {
+    if (e.slot === 'gold') return { ...c, gold: 0 };
+    return e.slot === 'backpack' ? { ...c, backpack: [], meals: 0 } : { ...c, weapons: [] };
+  }
+  if (e.kind === 'drop') {
+    if (e.at === undefined) return c;
+    const list = c[e.slot];
+    const i = e.at < 0 ? list.length - 1 : e.at;
+    return i >= 0 && i < list.length ? { ...c, [e.slot]: list.filter((_, j) => j !== i) } : c;
+  }
   if (e.kind === 'meal') return c.meals >= e.count ? { ...c, meals: c.meals - e.count } : applyEffect(c, { kind: 'endurance', delta: -e.loss, optional: true });
   if (e.kind === 'gold') return { ...c, gold: Math.max(0, Math.min(MAX_GOLD, c.gold + e.delta)) };
   if (e.kind === 'add') {
@@ -370,7 +422,14 @@ export function applyEffect(c: Character, e: ChartEffect): Character {
 
 const SLOT_LABEL: Record<Slot, string> = { weapons: 'Weapon', backpack: 'Backpack Item', specialItems: 'Special Item', meals: 'Meal' };
 
+const LIST_NAME = { backpack: 'Backpack Item', weapons: 'Weapon', specialItems: 'Special Item' } as const;
+
 export function describe(e: ChartEffect): string {
+  if (e.kind === 'clear') return e.slot === 'gold' ? 'all Gold Crowns lost' : e.slot === 'backpack' ? 'Backpack lost, with everything in it' : 'all Weapons lost';
+  if (e.kind === 'drop') {
+    const what = LIST_NAME[e.slot];
+    return e.at !== undefined ? `− the ${['first', 'second', 'third', 'fourth', 'fifth'][e.at] ?? 'last'} ${what}` : `− ${e.count} ${what}${e.count > 1 ? 's' : ''} of your choice`;
+  }
   if (e.kind === 'endurance') return e.delta >= FULL_ENDURANCE ? 'ENDURANCE restored to full' : `${e.delta > 0 ? '+' : '−'}${Math.abs(e.delta)} ENDURANCE`;
   if (e.kind === 'meal') return `Eat ${e.count > 1 ? `${e.count} Meals` : 'a Meal'} or −${e.loss} ENDURANCE`;
   if (e.kind === 'gold') return `${e.delta > 0 ? '+' : '−'}${Math.abs(e.delta)} Gold Crown${Math.abs(e.delta) === 1 ? '' : 's'}`;
@@ -485,6 +544,12 @@ export function choiceEffects(text: string): ChartEffect[] {
   if (pay && !/=|\b(less than|more than|or more|or less|appropriate|any)\b/i.test(t)) out.push({ kind: 'gold', delta: -(toNumber(pay[1]) ?? 0), optional: false });
   else if (/\b(?:pay|give|hand over|hand)\b[^.;]*\ball (?:of )?your Gold Crowns\b/i.test(t)) out.push({ kind: 'gold', delta: -MAX_GOLD, optional: false });
   // A Meal from the Backpack, capitalised: "order and eat a meal in the taproom" is bought there.
+  // "If you wish to purchase the Ring, pay the merchant...": the thing bought, too.
+  const bought = new RegExp(`\\b(?:buy|purchase)\\s+(?:a|an|the|this|one)\\s+(${NAME})`, 'u').exec(t);
+  if (bought && out.some((e) => e.kind === 'gold') && !GENERIC.test(bought[1])) {
+    const item = bought[1].trim();
+    out.push({ kind: 'add', item, slot: slotOf(t, item), optional: false });
+  }
   const meal = new RegExp(`\\b[Ee]at (${NUM}) Meals?\\b(?![^.;]*\\bor\\s+(?:you (?:must|will) )?lose)`).exec(t);
   if (meal) out.push({ kind: 'add', item: 'Meal', slot: 'meals', optional: false, count: -(toNumber(meal[1]) ?? 1) });
   const mealOrLose = MEAL.exec(t);

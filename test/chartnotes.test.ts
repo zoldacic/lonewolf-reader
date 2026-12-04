@@ -191,3 +191,27 @@ describe('what choices cost', () => {
     expect(enduranceDeltaIn('You lose 2 ENDURANCE points for every round of combat.')).toBe(0);
   });
 });
+
+describe('losing things', () => {
+  const c = { ...newCharacter('kai', 15, 25), gold: 12, meals: 2, weapons: ['Axe', 'Bow'], backpack: ['Rope', 'Torch', 'Laumspur'], specialItems: ['Map'] };
+  it('clears what the text takes away, on arrival', () => {
+    const s = section('Staying underwater for as long as you can, you finally surface to see the Giaks far behind you. You have lost your Weapon(s) and Backpack but at least you are still alive.');
+    const after = arrivalEffects(s, c).reduce(applyEffect, c);
+    expect(after).toMatchObject({ weapons: [], backpack: [], meals: 0, gold: 12 });
+    expect(arrivalEffects(section('Erase all your Gold Crowns, and the first item recorded on your Backpack Items list.'), c).reduce(applyEffect, c))
+      .toMatchObject({ gold: 0, backpack: ['Torch', 'Laumspur'] });
+    expect(arrivalEffects(section('Delete from your Action Chart the third item you have recorded on your list of Backpack Items.'), c).reduce(applyEffect, c).backpack).toEqual(['Rope', 'Torch']);
+  });
+  it('leaves choices and pick outcomes to the reader', () => {
+    expect(effects('Erase any two Backpack Items from your Action Chart (excluding your Kai Clothes) of your own choosing.'))
+      .toEqual([{ kind: 'drop', slot: 'backpack', count: 2, optional: true }]);
+    expect(effects('In addition, you also lose 1 Special Item and 1 Backpack Item of your choice.').map((e) => e.kind === 'drop' && e.slot)).toEqual(['specialItems', 'backpack']);
+    expect(effects('If the number you have picked is 0–6, the Kraan has ripped away your Backpack.')).toEqual([{ kind: 'clear', slot: 'backpack', optional: true }]);
+    expect(effects('You may play as many rounds as you wish until either you lose all your Gold Crowns, or you stop.')).toEqual([]);
+    expect(effects('As you are wearing these items, you need not discard any Backpack Items in their favour.')).toEqual([]);
+  });
+  it('adds what a choice buys', () => {
+    expect(choiceEffects('If you wish to purchase the Ring, pay the merchant 120 Lune (or 30 Gold Crowns) and turn to 139.'))
+      .toEqual([{ kind: 'gold', delta: -30, optional: false }, { kind: 'add', item: 'Ring', slot: 'backpack', optional: false }]);
+  });
+});

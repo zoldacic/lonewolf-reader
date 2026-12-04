@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { Character } from '../lib/character';
 import { applyEffect, describe, enduranceCheck, huntingDiscipline, isApplied, type ChartEffect } from '../lib/chartnotes';
 import { RULES } from '../lib/rules';
@@ -31,6 +31,9 @@ function undo(c: Character, e: ChartEffect): Character {
 export function ChartNote({ effects, character, onChange, onOpenChart, onFixChart }: Props) {
   const [taken, setTaken] = useState<Set<number>>(new Set());
   const [takenAs, setTakenAs] = useState<Map<number, 'eat' | 'lose'>>(new Map());
+  // The chart before a loss the reader made, for taking it back; and the items chosen to lose.
+  const before = useRef(new Map<number, Character>());
+  const [dropped, setDropped] = useState<Map<number, string[]>>(new Map());
   // A change made on arrival that isn't on the chart (e.g. the page was opened from a bookmark) is offered instead.
   const missing = (e: ChartEffect) => (e.kind === 'remove' || (e.kind === 'add' && e.slot !== 'meals')) && !isApplied(character, e);
   // A conditional ENDURANCE change ("Unless you possess Healing, lose 2") was applied on arrival if the
@@ -39,7 +42,8 @@ export function ChartNote({ effects, character, onChange, onOpenChart, onFixChar
   const [offered] = useState(() => new Set(effects.flatMap((e, i) => (!e.optional && (missing(e) || (e.kind === 'endurance' && e.cond && !checks[i])) ? [i] : []))));
   const auto = effects.flatMap((e, i) => (!e.optional && !offered.has(i) ? [{ e, check: checks[i] }] : []));
   const meals = effects.flatMap((e, i) => (e.kind === 'meal' ? [[e, i] as const] : []));
-  const optional = effects.map((e, i) => [e, i] as const).filter(([e, i]) => e.kind !== 'meal' && (e.optional || offered.has(i)));
+  const optional = effects.map((e, i) => [e, i] as const).filter(([e, i]) => e.kind !== 'meal' && !(e.kind === 'drop' && e.at === undefined) && (e.optional || offered.has(i)));
+  const choices = effects.flatMap((e, i) => (e.kind === 'drop' && e.at === undefined ? [[e, i] as const] : []));
   const hunter = huntingDiscipline(character);
   const maxWeapons = RULES[character.series].maxWeapons;
   const tooMany = character.weapons.length > maxWeapons && effects.some((e) => e.kind === 'add' && e.slot === 'weapons' && isApplied(character, e));
@@ -89,6 +93,31 @@ export function ChartNote({ effects, character, onChange, onOpenChart, onFixChar
           </div>
         );
       })}
+      {choices.map(([e, i]) => {
+        if (e.kind !== 'drop') return null;
+        const gone = dropped.get(i) ?? [];
+        const what = describe(e).replace(/^− \d+ /, '').replace(/ of your choice$/, '').replace(/s$/, '');
+        const left = character[e.slot];
+        const setGone = (g: string[]) => setDropped((m) => new Map(m).set(i, g));
+        return (
+          <div key={i} className="chart-offers drop-picker">
+            <span className="drop-title">{gone.length < e.count ? `Choose ${e.count - gone.length === 1 ? 'a' : e.count - gone.length} ${what}${e.count - gone.length > 1 ? 's' : ''} to lose:` : `✓ Lost:`}</span>
+            {gone.map((item, k) => (
+              <button key={`g${k}`} type="button" className="done" title="Tap to put it back" onClick={() => {
+                onChange({ ...character, [e.slot]: [...character[e.slot], item] });
+                setGone(gone.filter((_, j) => j !== k));
+              }}>↩ {item}</button>
+            ))}
+            {gone.length < e.count && left.map((item, k) => (
+              <button key={k} type="button" onClick={() => {
+                onChange({ ...character, [e.slot]: left.filter((_, j) => j !== k) });
+                setGone([...gone, item]);
+              }}>− {item}</button>
+            ))}
+            {gone.length < e.count && !left.length && <small>You have none to lose.</small>}
+          </div>
+        );
+      })}
       {(optional.length > 0 || onOpenChart) && (
         <div className="chart-offers">
           {optional.map(([e, i]) => {
@@ -97,6 +126,8 @@ export function ChartNote({ effects, character, onChange, onOpenChart, onFixChar
               : e.kind === 'remove' ? `${done ? 'Erased' : 'Erase'} ${e.item}`
               : e.kind === 'endurance' ? `${e.delta > 0 ? (done ? 'Restored' : 'Restore') : (done ? 'Lost' : 'Lose')} ${describe(e).slice(1).replace(/^ENDURANCE restored to full$/, 'all ENDURANCE')}`
               : e.kind === 'meal' ? ''
+              : e.kind === 'clear' ? `${done ? 'Lost' : 'Lose'} ${e.slot === 'gold' ? 'all your Gold Crowns' : e.slot === 'backpack' ? 'your Backpack and everything in it' : 'all your Weapons'}`
+              : e.kind === 'drop' ? `${done ? 'Lost' : 'Lose'} ${describe(e).replace(/^− /, '')}`
               : `${e.delta > 0 ? (done ? 'Took' : 'Take') : (done ? 'Paid' : 'Pay')} ${describe(e).slice(1)}`;
             return (
               <button
@@ -105,12 +136,19 @@ export function ChartNote({ effects, character, onChange, onOpenChart, onFixChar
                 className={done ? 'done' : ''}
                 onClick={() => {
                   if (done && !taken.has(i)) return;
-                  onChange(done ? undo(character, e) : applyEffect(character, e));
+                  if (e.kind === 'clear' || e.kind === 'drop') {
+                    // Put back what was lost: the slot as it was before.
+                    const was = before.current.get(i);
+                    if (done && was) onChange(e.kind === 'clear' && e.slot === 'gold' ? { ...character, gold: was.gold }
+                      : e.slot === 'backpack' ? { ...character, backpack: was.backpack, meals: was.meals }
+                      : { ...character, [e.slot]: was[e.slot as 'weapons' | 'specialItems'] });
+                    else if (!done) { before.current.set(i, character); onChange(applyEffect(character, e)); }
+                  } else onChange(done ? undo(character, e) : applyEffect(character, e));
                   setTaken((t) => { const n = new Set(t); if (done) n.delete(i); else n.add(i); return n; });
                 }}
                 title={done ? (taken.has(i) ? 'Tap to take it back' : 'Already on your Action Chart') : describe(e)}
               >
-                {done ? '✓ ' : e.kind === 'remove' || ((e.kind === 'gold' || e.kind === 'endurance') && e.delta < 0) ? '− ' : '+ '}{label}
+                {done ? '✓ ' : e.kind === 'remove' || e.kind === 'clear' || e.kind === 'drop' || ((e.kind === 'gold' || e.kind === 'endurance') && e.delta < 0) ? '− ' : '+ '}{label}
                 {e.kind === 'add' && e.slot !== 'meals' && <small> {describe(e).replace(/^.*\(/, '(')}</small>}
               </button>
             );

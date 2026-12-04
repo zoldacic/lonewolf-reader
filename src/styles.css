@@ -482,3 +482,5 @@ input.small, .stepper input { width: 3.6rem; }
 .pick-outcome small { display: block; font-family: system-ui, sans-serif; margin-top: 0.2rem; }
 .recap-story { font-family: Georgia, serif; line-height: 1.5; margin: 0.6rem 0; padding-left: 0.7rem; border-left: 3px solid var(--border); }
 .recap-story sup { font-family: system-ui, sans-serif; font-size: 0.68rem; opacity: 0.6; margin-right: 0.1rem; }
+.drop-picker { align-items: center; }
+.drop-picker .drop-title { font-size: 0.9rem; margin-right: 0.2rem; }
