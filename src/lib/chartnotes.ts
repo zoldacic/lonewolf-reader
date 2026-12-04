@@ -281,7 +281,7 @@ const NOT_THING = /^(Lord|Lady|King|Queen|Prince|Princess|Captain|Sergeant|Maste
  * "some" or a number.
  */
 /** The text leaves it to you to take what's there: "You may take these items", "Take what you wish". */
-export const OFFER = /\b(you may (also )?(take|keep)|take what(ever)? you (wish|want)|take any\b|if you (wish|want|decide) to (take|keep)|you can take)/i;
+export const OFFER = /\b(you may (also )?(take|keep|pick up)|take what(ever)? you (wish|want)|take any\b|if you (wish|want|decide) to (take|keep)|you can take)/i;
 
 export function offeredItems(paragraph: Element): ChartEffect[] {
   const text = clean(paragraph.textContent ?? '');
@@ -307,8 +307,19 @@ export function offeredItems(paragraph: Element): ChartEffect[] {
     out.push({ kind: 'add', item: slot === 'meals' ? 'Meal' : item, slot, optional: true, ...(n > 1 ? { count: n } : {}) });
   }
   // "You may take both the Dagger and the Crowns", "take either the Dagger or a Spear": named with "the".
-  for (const sentence of sentencesOf(text)) {
+  const sentences = sentencesOf(text);
+  for (const [si, sentence] of sentences.entries()) {
     if (!/\b(may|wish|can|if you)\b/i.test(sentence)) continue;
+    // "The Prince’s Sword lies at your feet. You may pick up and use this weapon if you wish."
+    if (/\b(take|keep|pick up)\b[^.]*\b(it|this (weapon|item))\b/i.test(sentence) && !new RegExp(`\\b(?:take|keep)\\s+(?:the|this)\\s+${NAME}`, 'u').test(sentence)) {
+      const earlier = sentences.slice(Math.max(0, si - 2), si).reverse()
+        .map((x) => [...x.matchAll(new RegExp(NAME, 'gu'))].map((m) => m[0].replace(/^(The|A|An|This)\s+/, '')).filter((n) => !GENERIC.test(n) && (!NOT_THING.test(n) || WEAPONS.test(n)) && !/^(You|Your|If|When)$/.test(n)).at(-1))
+        .find(Boolean);
+      // Only weapons: "it" too often points at a place or a person.
+      if (earlier && WEAPONS.test(earlier) && !out.some((e) => e.kind === 'add' && e.item === earlier)) {
+        out.push({ kind: 'add', item: earlier, slot: WEAPONS.test(earlier) ? 'weapons' : special ? 'specialItems' : 'backpack', optional: true });
+      }
+    }
     for (const m of sentence.matchAll(new RegExp(`\\b(?:take|keep)\\s+(?:both\\s+|either\\s+|also\\s+)?((?:the|this)\\s+${NAME}(?:\\s*(?:,\\s*(?:and|or)\\b|,|\\band\\b|\\bor\\b)\\s*(?:the\\s+|a\\s+|an\\s+)?${NAME})*)`, 'gu'))) {
     for (const raw of m[1].split(/\s*(?:,|\band\b|\bor\b)\s*/)) {
       let item = raw.replace(/^(the|this|a|an)\s+/, '').trim();

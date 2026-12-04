@@ -63,6 +63,11 @@ describe('items a paragraph offers', () => {
     p.textContent = 'You may keep the Gold and take either the Dagger or a Spear.';
     expect(offeredItems(p).map((e) => e.kind === 'add' && e.item)).toEqual(['Spear', 'Dagger']);
   });
+  it('offers "this weapon" named just before', () => {
+    const p = document.createElement('p');
+    p.textContent = 'The Prince’s Sword lies at your feet. You may pick up and use this weapon if you wish. The Gourgaz is about to strike at you—you must fight him to the death.';
+    expect(offeredItems(p)).toEqual([{ kind: 'add', item: 'Prince’s Sword', slot: 'weapons', optional: true }]);
+  });
   it('counts plurals as separate entries', () => {
     const p = document.createElement('p');
     p.textContent = 'Just inside the tunnel entrance, you find a broken crate containing five Torches and a Tinderbox. You may take them if you wish.';
