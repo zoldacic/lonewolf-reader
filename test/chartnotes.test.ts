@@ -74,6 +74,8 @@ describe('items a paragraph offers', () => {
     const p = document.createElement('p');
     p.textContent = 'The Prince’s Sword lies at your feet. You may pick up and use this weapon if you wish. The Gourgaz is about to strike at you—you must fight him to the death.';
     expect(offeredItems(p)).toEqual([{ kind: 'add', item: 'Prince’s Sword', slot: 'weapons', optional: true }]);
+    p.textContent = 'In the last hut that you search, you discover a Giak Spear—proof of your suspicions. You may keep this Weapon if you wish.';
+    expect(offeredItems(p)).toEqual([{ kind: 'add', item: 'Giak Spear', slot: 'weapons', optional: true }]);
   });
   it('counts plurals as separate entries', () => {
     const p = document.createElement('p');

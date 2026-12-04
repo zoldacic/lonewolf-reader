@@ -485,7 +485,7 @@ export function offeredItems(paragraph: Element): ChartEffect[] {
     // "a Durenese herbwarden", "a V-shaped joint": a describing word, not a thing.
     const next = /^\s+([a-z][\p{L}-]*)/u.exec(text.slice(m.index! + m[0].length))?.[1];
     if (next && !/^(and|or|of|on|in|at|to|from|with|that|which|who|for|by|under|lying|hanging|tucked|propped|standing|attached|before|but|if|as|bearing|bears|containing|made|carved|wrapped|slung|inside|beside|among|near|nor)$/.test(next)) continue;
-    if (GENERIC.test(item) || NOT_THING.test(item) || out.some((e) => e.kind === 'add' && e.item === item)) continue;
+    if (GENERIC.test(item) || (NOT_THING.test(item) && !WEAPONS.test(item)) || out.some((e) => e.kind === 'add' && e.item === item)) continue;
     if (/^Gold\b|Crowns?$|ENDURANCE|COMBAT/.test(item)) continue;
     const slot: Slot = /^Meals?$/.test(item) ? 'meals' : WEAPONS.test(item.replace(/s$/, '')) ? 'weapons' : special ? 'specialItems' : 'backpack';
     out.push({ kind: 'add', item: slot === 'meals' ? 'Meal' : item, slot, optional: true, ...(n > 1 ? { count: n } : {}) });
