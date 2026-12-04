@@ -526,7 +526,7 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
         const key = recapKey(save);
         const ai = !apiKey ? undefined
           : save.aiRecap?.key === key && save.aiRecap.model === AI_MODEL ? { text: save.aiRecap.text, model: AI_MODEL_LABEL }
-          : aiPending?.key === key ? { error: aiPending.error } : undefined;
+          : { error: aiPending?.key === key ? aiPending.error : undefined };
         return r ? <RecapView title={book.title} recap={r} ago={recap.ago} character={save.character} ai={ai} onClose={() => setRecap({ open: false })} /> : null;
       })()}
 

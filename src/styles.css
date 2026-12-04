@@ -525,7 +525,7 @@ input.small, .stepper input { width: 3.6rem; }
 
 /* Recaps written by Claude. */
 .recap-ai-note { font-size: 0.8rem; color: var(--muted); margin: -0.4rem 0 0.8rem; }
-.recap-ai-note.pending { animation: recap-pulse 1.4s ease-in-out infinite; }
+.recap-ai-note.pending { margin: 0.4rem 0 1rem; font-size: 0.95rem; animation: recap-pulse 1.4s ease-in-out infinite; }
 .recap-ai-note.error { color: #d86a5a; }
 @keyframes recap-pulse { 50% { opacity: 0.45; } }
 .ai-settings { margin: 1rem 0; }

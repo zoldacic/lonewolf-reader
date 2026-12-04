@@ -24,6 +24,9 @@ export function RecapView({ title, recap, ago, character, ai, onClose }: Props) 
             <p className="recap-story ai">{ai.text}</p>
             <p className="recap-ai-note">✨ Written by {ai.model} from the last {recap.steps.length} sections</p>
           </>
+        ) : ai && !ai.error ? (
+          // Only Claude's recap while it is being written, not the built-in one first.
+          <p className="recap-ai-note pending">✨ Claude is writing a recap…</p>
         ) : (
           <>
             <p className="recap-story">
@@ -31,7 +34,7 @@ export function RecapView({ title, recap, ago, character, ai, onClose }: Props) 
                 <span key={s.section}><sup>§{s.number}</sup> {s.summary} </span>
               ))}
             </p>
-            {ai && <p className={`recap-ai-note${ai.error ? ' error' : ' pending'}`}>{ai.error ? `✨ ${ai.error}` : '✨ Claude is writing a recap…'}</p>}
+            {ai?.error && <p className="recap-ai-note error">✨ {ai.error}</p>}
           </>
         )}
         {recap.changes.length > 0 && <p className="recap-changes">📜 Along the way: {recap.changes.join(' · ')}</p>}
