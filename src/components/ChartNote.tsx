@@ -14,7 +14,7 @@ interface Props {
 function undo(c: Character, e: ChartEffect): Character {
   if (e.kind === 'gold') return applyEffect(c, { ...e, delta: -e.delta });
   if (e.kind === 'add') {
-    if (e.slot === 'meals') return { ...c, meals: Math.max(0, c.meals - 1) };
+    if (e.slot === 'meals') return { ...c, meals: Math.max(0, c.meals - (e.count ?? 1)) };
     let out = c;
     for (let i = 0; i < (e.count ?? 1); i++) out = applyEffect(out, { kind: 'remove', item: e.item, optional: true });
     return out;
@@ -41,7 +41,7 @@ export function ChartNote({ effects, character, onChange, onOpenChart }: Props) 
         <div className="chart-offers">
           {optional.map(([e, i]) => {
             const done = taken.has(i) || (e.kind === 'remove' || (e.kind === 'add' && e.slot !== 'meals')) && isApplied(character, e);
-            const label = e.kind === 'add' ? (e.slot === 'meals' ? (done ? 'Took a Meal' : 'Take a Meal') : `${done ? 'Took' : 'Take'} ${e.count && e.count > 1 ? `${e.count} × ` : ''}${e.item}`)
+            const label = e.kind === 'add' ? (e.slot === 'meals' ? `${done ? 'Took' : 'Take'} ${(e.count ?? 1) > 1 ? `${e.count} Meals` : 'a Meal'}` : `${done ? 'Took' : 'Take'} ${e.count && e.count > 1 ? `${e.count} × ` : ''}${e.item}`)
               : e.kind === 'remove' ? `${done ? 'Erased' : 'Erase'} ${e.item}`
               : `${e.delta > 0 ? (done ? 'Took' : 'Take') : (done ? 'Paid' : 'Pay')} ${describe(e).slice(1)}`;
             return (

@@ -56,6 +56,20 @@ describe('Action Chart changes in the text', () => {
 });
 
 describe('items a paragraph offers', () => {
+  it('counts plurals as separate entries', () => {
+    const p = document.createElement('p');
+    p.textContent = 'Just inside the tunnel entrance, you find a broken crate containing five Torches and a Tinderbox. You may take them if you wish.';
+    expect(offeredItems(p)).toEqual([
+      { kind: 'add', item: 'Torch', slot: 'backpack', optional: true, count: 5 },
+      { kind: 'add', item: 'Tinderbox', slot: 'backpack', optional: true },
+    ]);
+    p.textContent = 'You discover 3 Gold Crowns, 3 Daggers, and 2 Potions of Laumspur. Take what you wish.';
+    expect(offeredItems(p).map((e) => e.kind === 'add' && [e.item, e.count])).toEqual([['Dagger', 3], ['Potion of Laumspur', 2]]);
+    const c = applyEffect(newCharacter('kai', 15, 25), offeredItems(p)[0]);
+    expect(c.weapons).toEqual(['Dagger', 'Dagger', 'Dagger']);
+    p.textContent = 'They had been armed with a crossbow and three Swords. The Swords are untouched and you may keep one if you wish.';
+    expect(offeredItems(p)).toEqual([{ kind: 'add', item: 'Sword', slot: 'weapons', optional: true }]);
+  });
   const offered = (t: string) => offeredItems(section(t).querySelector('p')!).map((e) => e.kind === 'add' && `${e.item}:${e.slot}`);
   it('finds the things named, not people or descriptions', () => {
     expect(offered('Next to the chest are a Short Sword and a Tinderbox. You may take them and a Torch if you wish but make sure that you mark them on your Action Chart.'))

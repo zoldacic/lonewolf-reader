@@ -246,7 +246,7 @@ export function isApplied(c: Character, e: ChartEffect): boolean {
 export function applyEffect(c: Character, e: ChartEffect): Character {
   if (e.kind === 'gold') return { ...c, gold: Math.max(0, Math.min(MAX_GOLD, c.gold + e.delta)) };
   if (e.kind === 'add') {
-    if (e.slot === 'meals') return { ...c, meals: c.meals + 1 };
+    if (e.slot === 'meals') return { ...c, meals: c.meals + (e.count ?? 1) };
     if (hasItem(inventory(c), e.item)) return c;
     return { ...c, [e.slot]: [...c[e.slot], ...Array.from({ length: e.count ?? 1 }, () => e.item)] };
   }
@@ -263,7 +263,7 @@ const SLOT_LABEL: Record<Slot, string> = { weapons: 'Weapon', backpack: 'Backpac
 export function describe(e: ChartEffect): string {
   if (e.kind === 'gold') return `${e.delta > 0 ? '+' : '−'}${Math.abs(e.delta)} Gold Crown${Math.abs(e.delta) === 1 ? '' : 's'}`;
   if (e.kind === 'remove') return `− ${e.item}`;
-  return e.slot === 'meals' ? '+1 Meal' : `+ ${e.count && e.count > 1 ? `${e.count} × ` : ''}${e.item} (${SLOT_LABEL[e.slot]})`;
+  return e.slot === 'meals' ? `+${e.count ?? 1} Meal${(e.count ?? 1) > 1 ? 's' : ''}` : `+ ${e.count && e.count > 1 ? `${e.count} × ` : ''}${e.item} (${SLOT_LABEL[e.slot]})`;
 }
 
 /** The changes to make on arriving at a section: the ones the text doesn't leave to the reader. */
@@ -271,7 +271,7 @@ export function arrivalEffects(section: Element): ChartEffect[] {
   return chartEffects(section).flatMap((p) => p.effects).filter((e) => !e.optional);
 }
 
-const COUNT = '(?:[Aa]|[Aa]n|[Ss]ome|[Oo]ne|[Tt]wo|[Tt]hree|[Ff]our|[Ff]ive|[Ss]ix|[Aa]nother|(?:[Aa]|[Oo]ne) pair of|[Aa] set of|[Aa] bag of|[Aa] flask of|[Aa] vial of|[Aa] jar of)';
+const COUNT = '(?:[Aa]|[Aa]n|[Ss]ome|[Oo]ne|[Tt]wo|[Tt]hree|[Ff]our|[Ff]ive|[Ss]ix|[Ss]even|[Ee]ight|[Nn]ine|[Tt]en|\\d+|[Aa]nother|(?:[Aa]|[Oo]ne) pair of|[Aa] set of|[Aa] bag of|[Aa] flask of|[Aa] vial of|[Aa] jar of)';
 /** Capitalised words that name people, peoples or places rather than things you can carry. */
 const NOT_THING = /^(Lord|Lady|King|Queen|Prince|Princess|Captain|Sergeant|Master|Brother|Sister|Father|Mother|Sir|Mount|Port|River|Lake|Forest|City|Kai|Magnakai|Giaks?|Kraan|Drakkarim|Darklords?|Sommlending|Sommerlund)\b/;
 
@@ -289,15 +289,27 @@ export function offeredItems(paragraph: Element): ChartEffect[] {
   // A paragraph about losing or handing over things offers nothing.
   if (/\b(erase|delete|lose|lost|discard|hand (it )?over|confiscat|stake|gamble|neither)\w*/i.test(text)) return [];
   const special = /\bas (a )?Special Items?\b/.test(text);
-  for (const m of text.matchAll(new RegExp(`\\b${COUNT}\\s+(${NAME})`, 'gu'))) {
-    const item = m[1].replace(/\s+\d+$/, '');
+  const onlyOne = /\b(keep|take|choose|select) (only |just )?(one|either)\b/i.test(text);
+  for (const m of text.matchAll(new RegExp(`\\b(${COUNT})\\s+(${NAME})`, 'gu'))) {
+    // "five Torches" -> 5 × Torch, "2 Potions of Laumspur" -> 2 × Potion of Laumspur.
+    // "...three Swords. You may keep one if you wish": only one of them.
+    const said = /^\d+$/.test(m[1]) ? Number(m[1]) : WORDS[m[1].toLowerCase()] ?? 1;
+    const n = onlyOne ? 1 : said;
+    let item = m[2].replace(/\s+\d+$/, '');
+    if (said > 1 && !/^Meals?$/.test(item)) item = singular(item);
     // "a Durenese herbwarden", "a V-shaped joint": a describing word, not a thing.
     const next = /^\s+([a-z][\p{L}-]*)/u.exec(text.slice(m.index! + m[0].length))?.[1];
     if (next && !/^(and|or|of|on|in|at|to|from|with|that|which|who|for|by|under|lying|hanging|tucked|propped|standing|attached|before|but|if|as|bearing|bears|containing|made|carved|wrapped|slung|inside|beside|among|near|nor)$/.test(next)) continue;
     if (GENERIC.test(item) || NOT_THING.test(item) || out.some((e) => e.kind === 'add' && e.item === item)) continue;
     if (/^Gold\b|Crowns?$|ENDURANCE|COMBAT/.test(item)) continue;
     const slot: Slot = /^Meals?$/.test(item) ? 'meals' : WEAPONS.test(item.replace(/s$/, '')) ? 'weapons' : special ? 'specialItems' : 'backpack';
-    out.push({ kind: 'add', item: slot === 'meals' ? 'Meal' : item, slot, optional: true });
+    out.push({ kind: 'add', item: slot === 'meals' ? 'Meal' : item, slot, optional: true, ...(n > 1 ? { count: n } : {}) });
   }
   return out;
+}
+
+/** The first word made singular: "Torches" -> "Torch", "Potions of Laumspur" -> "Potion of Laumspur". */
+function singular(name: string): string {
+  return name.replace(/^(\p{L}+)/u, (w) =>
+    /(ch|sh|x|ss)es$/.test(w) ? w.slice(0, -2) : /[^aeiou]ies$/.test(w) ? `${w.slice(0, -3)}y` : /[^s]s$/.test(w) ? w.slice(0, -1) : w);
 }
