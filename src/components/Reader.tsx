@@ -23,6 +23,8 @@ import { enemyArt } from '../lib/enemyart';
 import { RandomNumber } from './RandomNumber';
 import { RandomPickBox } from './RandomPickBox';
 import { modifierApplies, pickTotal, randomPick, type RandomPick } from '../lib/randompick';
+import { diceGame } from '../lib/portholes';
+import { DiceGameBox } from './DiceGameBox';
 import { BookContent } from './BookContent';
 import { MapView } from './MapView';
 import { buildMap } from '../lib/bookmap';
@@ -321,6 +323,13 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
         choiceChecks.set(choiceParas[i], { met, chosen: met, label: met ? `Your ${what} ${total} is ${r.label}` : `Your ${what} is ${total}, not ${r.label}` });
       });
     }
+  }
+  // "Portholes": a dice game played round by round for Gold Crowns.
+  const game = section && save.character && isNumberedId(save.section) ? diceGame(section) : undefined;
+  if (game && save.character) {
+    const box = <DiceGameBox key={`dice-${save.section}`} game={game} character={save.character} onChange={setCharacter} />;
+    const note = afterParagraph.get(game.paragraph);
+    afterParagraph.set(game.paragraph, note ? <>{note}{box}</> : box);
   }
   const num = sectionNumber(save.section);
   // Enemies here already beaten, as "name|COMBAT SKILL".

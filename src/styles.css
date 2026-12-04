@@ -533,3 +533,15 @@ input.small, .stepper input { width: 3.6rem; }
 /* Died where you are now: the death colour, with the "you are here" ring. */
 .map-node.current.death circle { stroke: #fff6dd; stroke-width: 3; }
 .map-death-icon { font-size: 9px; text-anchor: middle; }
+.dice-round { display: grid; gap: 0.3rem; margin-bottom: 0.6rem; }
+.dice-throw { display: grid; grid-template-columns: 5.5rem auto 1fr; align-items: center; gap: 0.6rem; }
+.dice-who { color: var(--muted); }
+.dice-throw.best .dice-who { color: #3f6b31; font-weight: 600; }
+.dice-pair { display: inline-flex; gap: 0.3rem; }
+.dice-pair b { display: inline-grid; place-items: center; width: 1.9rem; height: 1.9rem; border: 2px solid #a3342a; border-radius: 6px; background: #fbeae6; font: 700 1.1rem Georgia, serif; }
+.dice-total { font-weight: 600; }
+.dice-outcome { margin: 0.3rem 0 0; font-weight: 700; }
+.dice-round.won .dice-outcome { color: #3f6b31; }
+.dice-round.lost .dice-outcome { color: #a3342a; }
+.dice-actions { display: flex; align-items: center; gap: 0.8rem; flex-wrap: wrap; }
+.dice-note { margin: 0.4rem 0 0; color: var(--muted); font-size: 0.9rem; }
