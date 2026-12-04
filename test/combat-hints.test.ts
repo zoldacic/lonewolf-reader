@@ -26,13 +26,27 @@ describe('combatSkillHints', () => {
       .toMatchObject({ delta: -2, auto: true });
   });
 
-  it('only suggests conditional or round-limited changes', () => {
+  it('only suggests conditional changes', () => {
     const h = combatSkillHints(section(
       '<p>Deduct 2 points from your COMBAT SKILL unless you have the Kai Discipline of Mindshield.</p>',
       '<p>If you possess Animal Mastery, add 2 to your COMBAT SKILL for the duration of this fight.</p>',
-      '<p>Deduct 2 from your COMBAT SKILL for the first 3 rounds of combat.</p>',
+      '<p>If you have Hunting, add 3 to your COMBAT SKILL for the first round of combat only.</p>',
     ));
-    expect(h.map((x) => [x.delta, x.auto])).toEqual([[-2, false], [2, false], [-2, false]]);
+    expect(h.map((x) => [x.delta, x.auto])).toEqual([[-2, false], [2, false], [3, false]]);
+  });
+
+  it('applies changes for the first rounds, with how many rounds', () => {
+    const h = combatSkillHints(section(
+      '<p>Due to the surprise of your attack, you may add 2 points to your COMBAT SKILL for the first round of combat only.</p>',
+      '<p>Deduct 2 from your COMBAT SKILL for the first 3 rounds of combat.</p>',
+      '<p>Add 1 point to your COMBAT SKILL for the first two rounds of this fight.</p>',
+    ));
+    expect(h.map((x) => [x.delta, x.auto, x.rounds])).toEqual([[2, true, 1], [-2, true, 3], [1, true, 2]]);
+  });
+
+  it('reads changes from a later round on (Book 1, §283)', () => {
+    const [h] = combatSkillHints(section('<p>Unless you have the Kai Discipline of Mindshield, deduct 2 points from your COMBAT SKILL for the second and subsequent rounds of fighting, for the creature is attacking you with the power of its Mindforce.</p>'));
+    expect(h).toMatchObject({ delta: -2, auto: false, fromRound: 2 });
   });
 
   it('ignores sentences that only mention the stat', () => {

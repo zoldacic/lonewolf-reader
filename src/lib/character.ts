@@ -98,6 +98,22 @@ export function isArmed(c: Character): boolean {
   return c.weapons.length > 0 || c.specialItems.some((i) => /\bSommerswerd\b/i.test(i));
 }
 
+/** Whether a weapon is one you have Weaponskill with: "Giak Spear" counts as a Spear, "Short Sword" isn't a Sword. */
+export function isSkilledWith(weapon: string, skilled: string): boolean {
+  const w = weapon.toLowerCase().trim(), s = skilled.toLowerCase().trim();
+  if (!s) return false;
+  if (w === s) return true;
+  if (s === 'sword' && /\bshort sword$/.test(w)) return false;
+  return new RegExp(`(^|\\s)${s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`).test(w);
+}
+
+/** The weapon you carry that your Weaponskill-type discipline applies to (the Sommerswerd counts as a sword). */
+export function skilledWeaponIn(c: Character): string | undefined {
+  const sommerswerd = c.specialItems.find((i) => /\bSommerswerd\b/i.test(i));
+  return c.weapons.find((w) => c.skilledWeapons.some((s) => isSkilledWith(w, s)))
+    ?? (sommerswerd && c.skilledWeapons.some((s) => /^(sword|short sword|broadsword)$/i.test(s.trim())) ? sommerswerd : undefined);
+}
+
 export function defaultModifiers(c: Character): CombatModifiers {
   const r = RULES[c.series];
   return {
@@ -105,7 +121,7 @@ export function defaultModifiers(c: Character): CombatModifiers {
     weaponskill:
       !!r.weaponskill &&
       hasDiscipline(c, r.weaponskill.name) &&
-      c.weapons.some((w) => c.skilledWeapons.includes(w)),
+      !!skilledWeaponIn(c),
     unarmed: r.unarmedPenalty > 0 && !isArmed(c),
     extra: 0,
   };

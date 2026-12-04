@@ -1,5 +1,5 @@
 import {
-  canHeal, carryOver, defaultModifiers, disciplinesToPick, effectiveCombatSkill, newCharacter, rollStats,
+  canHeal, carryOver, defaultModifiers, isSkilledWith, skilledWeaponIn, disciplinesToPick, effectiveCombatSkill, newCharacter, rollStats,
 } from '../src/lib/character';
 
 describe('character', () => {
@@ -16,6 +16,19 @@ describe('character', () => {
     expect(effectiveCombatSkill(c, m)).toBe(19);
     const unarmed = { ...c, weapons: [] };
     expect(effectiveCombatSkill(unarmed, defaultModifiers(unarmed))).toBe(13);
+  });
+
+  it('applies Weaponskill to named weapons of the skilled kind', () => {
+    expect(isSkilledWith('Giak Spear', 'Spear')).toBe(true);
+    expect(isSkilledWith('Short Sword', 'Sword')).toBe(false);
+    expect(isSkilledWith('Short Sword', 'Short Sword')).toBe(true);
+    expect(isSkilledWith('Broadsword', 'Sword')).toBe(false);
+    expect(isSkilledWith('Spear', 'Spear')).toBe(true);
+    const c = { ...newCharacter('kai', 15, 25), disciplines: ['Weaponskill'], skilledWeapons: ['Spear'], weapons: ['Axe', 'Giak Spear'] };
+    expect(skilledWeaponIn(c)).toBe('Giak Spear');
+    expect(defaultModifiers(c).weaponskill).toBe(true);
+    const s = { ...c, skilledWeapons: ['Sword'], weapons: ['Axe'], specialItems: ['Sommerswerd'] };
+    expect(skilledWeaponIn(s)).toBe('Sommerswerd');
   });
 
   it('heals only with a healing discipline', () => {

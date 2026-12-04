@@ -232,9 +232,16 @@ export interface CombatSkillHint {
   auto: boolean;
   /** The −4 for fighting without a weapon: apply as the No weapon option rather than an extra modifier. */
   unarmed?: boolean;
+  /** Only for the first rounds of the fight: "for the first two rounds of combat". */
+  rounds?: number;
+  /** Only from this round on: "for the second and subsequent rounds of fighting". */
+  fromRound?: number;
 }
 
 const WORD_NUMBERS: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
+/** "for the first round of this fight only", "in the first 3 rounds of combat". */
+const FIRST_ROUNDS = /\b(?:for|during|in) the first (?:(\d+|two|three|four|five) )?rounds? of (?:the |this )?(?:combat|fight)(?: only)?/i;
+const LATER_ROUNDS = /\bfor the (second|third) and subsequent rounds(?: of (?:the |this )?(?:combat|fight|fighting))?/i;
 const CONDITIONAL = /\b(if|unless|except|instead|further|every|each|per|first|round|rounds|only|choose|possess|have the|has the)\b/i;
 
 /** COMBAT SKILL changes the section's text asks for, e.g. "add 4 points to your COMBAT SKILL". */
@@ -262,7 +269,13 @@ export function combatSkillHints(section: Element): CombatSkillHint[] {
       if (!n) continue;
       const sign = /^(add|adds|increase|raise|gain)$/i.test(verb[1]) ? 1 : -1;
       const unarmed = unarmedHere && sign < 0 && n === 4;
-      out.push({ text: sentence, delta: sign * n, auto: !CONDITIONAL.test(sentence), ...(unarmed ? { unarmed } : {}) });
+      // A round limit alone doesn't stop it being applied: the fight drops it after those rounds.
+      const first = FIRST_ROUNDS.exec(sentence);
+      const rounds = first ? (first[1] ? (/^\d+$/.test(first[1]) ? Number(first[1]) : WORD_NUMBERS[first[1].toLowerCase()]) : 1) : undefined;
+      const later = LATER_ROUNDS.exec(sentence);
+      const fromRound = later ? (later[1].toLowerCase() === 'second' ? 2 : 3) : undefined;
+      const auto = !CONDITIONAL.test(sentence.replace(first?.[0] ?? later?.[0] ?? '', ''));
+      out.push({ text: sentence, delta: sign * n, auto, ...(unarmed ? { unarmed } : {}), ...(rounds ? { rounds } : {}), ...(fromRound ? { fromRound } : {}) });
     }
   }
   return out;

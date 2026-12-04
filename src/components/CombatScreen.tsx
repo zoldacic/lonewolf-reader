@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { Character, CombatModifiers } from '../lib/character';
-import { defaultModifiers, effectiveCombatSkill, hasDiscipline, isArmed } from '../lib/character';
+import { defaultModifiers, effectiveCombatSkill, hasDiscipline, isArmed, skilledWeaponIn } from '../lib/character';
 import { CRT_COLUMNS, fightRound, ratioColumn, type Loss, type RoundResult } from '../lib/combat';
 import type { EnemyArt } from '../lib/enemyart';
 import { checkChoice, choiceCondition, hasItem } from '../lib/choices';
@@ -36,6 +36,8 @@ interface Props {
 /** Apply or remove a COMBAT SKILL change from the text. Fighting unarmed uses the No weapon option. */
 function applyHint(m: CombatModifiers, h: CombatSkillHint, on: boolean, unarmedPenalty: number): CombatModifiers {
   if (h.unarmed && unarmedPenalty > 0) return { ...m, unarmed: on };
+  // Counted round by round instead ("for the first round of combat only").
+  if (h.rounds || h.fromRound) return m;
   return { ...m, extra: m.extra + (on ? h.delta : -h.delta) };
 }
 
@@ -46,9 +48,14 @@ const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0');
 export function CombatScreen({ character, enemy, hints: textHints = [], immune = false, doubleLoss, art, next, onNext, onCharacterChange, onClose, hidden = false, onHide, onWin, onRestart }: Props) {
   const r = RULES[character.series];
   // Leave out the text's bonuses that need a discipline or item you don't have ("If you have Mindblast, add 2...").
+  // And apply those whose condition your Action Chart meets ("Unless you have Mindshield, deduct 2…" without it).
   const [hints] = useState(() => textHints.filter((h) => {
     const c = choiceCondition(h.text);
     return !c || c.kind === 'gold' || checkChoice(c, character)?.met !== false;
+  }).map((h) => {
+    const c = choiceCondition(h.text);
+    const met = !h.auto && c && c.kind !== 'gold' && checkChoice(c, character)?.met === true;
+    return met && !/\b(choose|instead|each|every|per)\b/i.test(h.text) ? { ...h, auto: true } : h;
   }));
   const [enemyEp, setEnemyEp] = useState(enemy.endurance);
   const [applied, setApplied] = useState<boolean[]>(() => hints.map((h) => h.auto));
@@ -66,7 +73,13 @@ export function CombatScreen({ character, enemy, hints: textHints = [], immune =
   const [showCrt, setShowCrt] = useState(false);
   const [artFailed, setArtFailed] = useState(false);
 
-  const cs = effectiveCombatSkill(character, mods);
+  const round = rounds.length + 1;
+  // Changes from the text that only last for the first rounds: still counting in this round?
+  const inRound = (h: CombatSkillHint) => (!h.rounds || round <= h.rounds) && (!h.fromRound || round >= h.fromRound);
+  const limitedSum = hints.reduce((sum, h, i) => sum + (applied[i] && (h.rounds || h.fromRound) && !(h.unarmed && r.unarmedPenalty > 0) && inRound(h) ? h.delta : 0), 0);
+  const cs = effectiveCombatSkill(character, mods) + limitedSum;
+  const skilledWeapon = r.weaponskill && hasDiscipline(character, r.weaponskill.name) ? skilledWeaponIn(character) : undefined;
+  const wsLabel = `${r.weaponskill?.name ?? 'Weaponskill'}${skilledWeapon ? ` (${skilledWeapon})` : ''}`;
   const ratio = cs - enemy.combatSkill;
   const over = enemyEp <= 0 ? 'won' : character.endurance <= 0 ? 'lost' : undefined;
   const last = rounds.at(-1);
@@ -99,23 +112,24 @@ export function CombatScreen({ character, enemy, hints: textHints = [], immune =
     onCharacterChange({ ...character, endurance: playerEp });
   };
 
-  const textSum = hints.reduce((s, h, i) => s + (applied[i] && !(h.unarmed && r.unarmedPenalty > 0) ? h.delta : 0), 0);
+  const fixedSum = hints.reduce((s, h, i) => s + (applied[i] && !h.rounds && !h.fromRound && !(h.unarmed && r.unarmedPenalty > 0) ? h.delta : 0), 0);
+  const textSum = fixedSum + limitedSum;
   // A one-line summary of what changes your COMBAT SKILL in this fight.
   const summary = [
     mods.mindblast && r.mindblast && `${r.mindblast.name} +${r.mindblast.bonus}`,
-    mods.weaponskill && r.weaponskill && `${r.weaponskill.name} +${r.weaponskill.bonus}`,
+    mods.weaponskill && r.weaponskill && `${wsLabel} +${r.weaponskill.bonus}`,
     mods.unarmed && r.unarmedPenalty > 0 && `No weapon −${r.unarmedPenalty}`,
     textSum !== 0 && `From the text ${signed(textSum)}`,
-    mods.extra - textSum !== 0 && `Other ${signed(mods.extra - textSum)}`,
+    mods.extra - fixedSum !== 0 && `Other ${signed(mods.extra - fixedSum)}`,
     double && 'Enemy loses double',
   ].filter(Boolean).join(' · ') || 'None';
   // How your COMBAT SKILL is reached: the base, then each change.
   const terms: [string, number][] = ([
     [r.mindblast?.name ?? 'Mindblast', mods.mindblast && r.mindblast ? r.mindblast.bonus : 0],
-    [r.weaponskill?.name ?? 'Weaponskill', mods.weaponskill && r.weaponskill ? r.weaponskill.bonus : 0],
+    [wsLabel, mods.weaponskill && r.weaponskill ? r.weaponskill.bonus : 0],
     ['No weapon', mods.unarmed ? -r.unarmedPenalty : 0],
     ['From the text', textSum],
-    ['Other', mods.extra - textSum],
+    ['Other', mods.extra - fixedSum],
   ] as [string, number][]).filter(([, n]) => n !== 0);
   const column = CRT_COLUMNS[ratioColumn(ratio)];
 
@@ -156,6 +170,9 @@ export function CombatScreen({ character, enemy, hints: textHints = [], immune =
           {terms.map(([name, n]) => <span key={name} className={n > 0 ? 'plus' : 'minus'}> {n > 0 ? '+' : '−'} {name} <b>{Math.abs(n)}</b></span>)}
           {terms.length > 0 && <span> = <b>{cs}</b></span>}
         </div>
+        {hints.map((h, i) => applied[i] && (h.rounds || h.fromRound) && !inRound(h) && (
+          <div key={i}><small>{signed(h.delta)} from the text {h.rounds ? 'no longer counts' : `counts from round ${h.fromRound}`}.</small></div>
+        ))}
         {immune && r.mindblast && hasDiscipline(character, r.mindblast.name) && <div><small>{enemy.name} is immune to {r.mindblast.name}.</small></div>}
         <div>
           <span><b>{cs}</b> − {enemy.name} <b>{enemy.combatSkill}</b> = Combat Ratio <b className={ratio > 0 ? 'good' : ratio < 0 ? 'bad' : undefined}>{signed(ratio)}</b></span>
@@ -203,7 +220,7 @@ export function CombatScreen({ character, enemy, hints: textHints = [], immune =
           )}
           {r.weaponskill && hasDiscipline(character, r.weaponskill.name) && (
             <label><input type="checkbox" checked={mods.weaponskill} onChange={() => toggle('weaponskill')} />
-              {r.weaponskill.name} +{r.weaponskill.bonus}</label>
+              {wsLabel} +{r.weaponskill.bonus}{!skilledWeapon && <small> (none of your weapons)</small>}</label>
           )}
           {/* Only when you have no weapon, or the text says you fight without one. */}
           {r.unarmedPenalty > 0 && (!isArmed(character) || mods.unarmed) && (
@@ -216,7 +233,7 @@ export function CombatScreen({ character, enemy, hints: textHints = [], immune =
                 <div key={i} className={`cs-hint ${applied[i] ? 'on' : ''}`}>
                   <q>{h.text}</q>
                   <button type="button" onClick={() => toggleHint(i)} aria-pressed={applied[i]}>
-                    {applied[i] ? '✓ Applied' : 'Apply'} {signed(h.delta)}
+                    {applied[i] ? '✓ Applied' : 'Apply'} {signed(h.delta)}{h.rounds ? ` (round${h.rounds > 1 ? `s 1–${h.rounds}` : ' 1'})` : h.fromRound ? ` (from round ${h.fromRound})` : ''}
                   </button>
                 </div>
               ))}
