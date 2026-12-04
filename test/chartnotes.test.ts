@@ -16,6 +16,13 @@ describe('Action Chart changes in the text', () => {
     expect(effects('You place the Scroll in your pocket. (Mark this as a Special Item on your Action Chart.)'))
       .toEqual([{ kind: 'add', item: 'Scroll', slot: 'specialItems', optional: false }]);
   });
+  it('offers a Meal named in the sentence before "mark this"', () => {
+    expect(effects('Most of the cupboards and drawers are empty. Whoever lived here took nearly everything they owned with them, but you do manage to scrape together enough fruit in the cellar for one Meal. You may mark this on your Action Chart.'))
+      .toEqual([{ kind: 'add', item: 'Meal', slot: 'meals', optional: true }]);
+    expect(effects('You find enough food for two Meals. Mark them on your Action Chart.'))
+      .toEqual([{ kind: 'add', item: 'Meal', slot: 'meals', optional: false }, { kind: 'add', item: 'Meal', slot: 'meals', optional: false }]);
+    expect(effects('You must now eat one Meal. Mark this on your Action Chart.')).toEqual([]);
+  });
   it('offers items the reader may take', () => {
     expect(effects('If you wish to take this Silver Rod, mark it on your Action Chart as a Special Item which you carry tucked through your belt.'))
       .toEqual([{ kind: 'add', item: 'Silver Rod', slot: 'specialItems', optional: true }]);

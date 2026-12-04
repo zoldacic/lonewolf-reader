@@ -110,6 +110,9 @@ function itemEffects(sentence: string, before: string[], optionalContext: boolea
   // Additions: "Record this Tracker-Gem as a Special Item on your Action Chart."
   if (!/\b(mark|record|note|add|enter)\b/i.test(s) || !CHART.test(s)) return [];
   if (/\b(ENDURANCE|COMBAT SKILL|number|margin|code|word|x)\b|‘/.test(s)) return [];
+  // "...enough fruit in the cellar for one Meal. You may mark this on your Action Chart."
+  const meals = mealsBefore(s, before);
+  if (meals) return Array.from({ length: meals }, () => ({ kind: 'add', item: 'Meal', slot: 'meals', optional }) as ChartEffect);
   if (/\b(them|these|those|any|all|either)\b/i.test(s)) return [];
   const asName = new RegExp(`\\bas\\s+(${NAME})`, 'u').exec(s)?.[1];
   let item: string | undefined = namesIn(s)[0] ?? (asName && !GENERIC.test(asName) ? asName : undefined);
@@ -120,6 +123,16 @@ function itemEffects(sentence: string, before: string[], optionalContext: boolea
   if (full && !GENERIC.test(full)) item = full;
   const slot = slotOf(s, item, before.slice(-2).join(' '));
   return [{ kind: 'add', item: slot === 'meals' ? 'Meal' : item, slot, optional }];
+}
+
+/** "Mark this/it/them" right after "...for one Meal" / "...enough for two Meals": that many Meals. */
+function mealsBefore(s: string, before: string[]): number | undefined {
+  if (namesIn(s).length || !/\b(it|this|them|these)\b/i.test(s)) return undefined;
+  const prev = before.at(-1) ?? '';
+  const m = new RegExp(`\\b(${NUM})\\s+(?:such\\s+)?Meals?\\b`, 'i').exec(prev);
+  // Not "...or eat one Meal": food found, not food eaten or paid for.
+  if (!m || /\b(eat|eats|eaten|ate|buy|cost|pay|price)\b/i.test(prev)) return undefined;
+  return toNumber(m[1]) ?? 1;
 }
 
 /** Putting something away yourself: "place it in your Backpack", "slip this Vordak Gem into your Backpack". */
