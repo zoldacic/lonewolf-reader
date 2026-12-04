@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { Character } from '../lib/character';
 import { applyEffect, describe, isApplied, type ChartEffect } from '../lib/chartnotes';
 import { RULES } from '../lib/rules';
+import { backpackCount } from '../lib/character';
 
 interface Props {
   effects: ChartEffect[];
@@ -35,6 +36,11 @@ export function ChartNote({ effects, character, onChange, onOpenChart, onFixChar
   const optional = effects.map((e, i) => [e, i] as const).filter(([e, i]) => e.optional || offered.has(i));
   const maxWeapons = RULES[character.series].maxWeapons;
   const tooMany = character.weapons.length > maxWeapons && effects.some((e) => e.kind === 'add' && e.slot === 'weapons' && isApplied(character, e));
+  // Backpack Items and Meals share the Backpack's space.
+  const maxBackpack = RULES[character.series].maxBackpack;
+  const packed = backpackCount(character);
+  const tooFull = packed > maxBackpack && effects.some((e, i) => e.kind === 'add' && (e.slot === 'backpack'
+    ? isApplied(character, e) : e.slot === 'meals' && (taken.has(i) || (!e.optional && !offered.has(i)))));
   return (
     <div className="chart-note">
       {auto.length > 0 && (
@@ -70,6 +76,12 @@ export function ChartNote({ effects, character, onChange, onOpenChart, onFixChar
             <button type="button" className="open-chart" onClick={onOpenChart}>📜 {optional.length ? 'Action Chart' : 'Add to Action Chart'}</button>
           )}
         </div>
+      )}
+      {tooFull && (
+        <p className="chart-warn" role="alert">
+          ⚠ Your Backpack now holds {packed} items (Meals included), but it can only hold {maxBackpack}. Drop {packed - maxBackpack === 1 ? 'one' : packed - maxBackpack} on the Action Chart.
+          {onFixChart && <button type="button" onClick={onFixChart}>📜 Action Chart</button>}
+        </p>
       )}
       {tooMany && (
         <p className="chart-warn" role="alert">

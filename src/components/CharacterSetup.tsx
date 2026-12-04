@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import type { BookInfo } from '../lib/books';
-import { BOOK1_FINDS, carryOver, disciplinesToPick, newCharacter, rollStats, withBook1Equipment, type Character } from '../lib/character';
+import { BOOK1_FINDS, backpackCount, carryOver, disciplinesToPick, newCharacter, rollStats, withBook1Equipment, type Character } from '../lib/character';
 import { randomNumber } from '../lib/random';
 import { RULES, WEAPONSKILL_TABLE } from '../lib/rules';
 import { DisciplinePicker } from './DisciplinePicker';
@@ -160,8 +160,13 @@ export function CharacterSetup({ book, previous, onDone, onCancel, disciplineInf
               </>
             )}
             {(() => {
-              const weapons = withEquipment(base, eq, chosen, goldRoll).weapons.length;
-              return weapons > 2 && <p className="hint warn">That makes {weapons} Weapons, but you can carry only two: drop the extra on the Action Chart.</p>;
+              const after = withEquipment(base, eq, chosen, goldRoll);
+              const weapons = after.weapons.length;
+              const packed = backpackCount(after);
+              return <>
+                {weapons > rules.maxWeapons && <p className="hint warn">That makes {weapons} Weapons, but you can carry only {rules.maxWeapons}: drop the extra on the Action Chart.</p>}
+                {packed > rules.maxBackpack && <p className="hint warn">That makes {packed} Backpack Items (Meals included), but the Backpack holds only {rules.maxBackpack}: drop the extra on the Action Chart.</p>}
+              </>;
             })()}
           </div>
         )}
