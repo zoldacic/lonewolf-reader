@@ -56,6 +56,13 @@ describe('Action Chart changes in the text', () => {
 });
 
 describe('items a paragraph offers', () => {
+  it('offers things named with "the" that you may take', () => {
+    const p = document.createElement('p');
+    p.textContent = 'What you grabbed was a leather strap with a small pouch and a sheathed Dagger halfway along it. You break open the clasp to find it contains 20 Gold Crowns. You may take both the Dagger and the Crowns if you are able to.';
+    expect(offeredItems(p)).toEqual([{ kind: 'add', item: 'Dagger', slot: 'weapons', optional: true }]);
+    p.textContent = 'You may keep the Gold and take either the Dagger or a Spear.';
+    expect(offeredItems(p).map((e) => e.kind === 'add' && e.item)).toEqual(['Spear', 'Dagger']);
+  });
   it('counts plurals as separate entries', () => {
     const p = document.createElement('p');
     p.textContent = 'Just inside the tunnel entrance, you find a broken crate containing five Torches and a Tinderbox. You may take them if you wish.';

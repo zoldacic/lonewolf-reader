@@ -210,7 +210,7 @@ export function chartEffects(section: Element): ParagraphEffects[] {
       // "(erase these from your Action Chart)" right after the sum was already counted.
       // "...8 Gold Crowns and a Brass Whistle. You may take these if you wish."
       const next = sentences[i + 1] ?? '';
-      const offeredAfter = /\b(you may|if you wish|take what)\b/i.test(next) && /\b(these|them|any|what you)\b/i.test(next);
+      const offeredAfter = /\b(you may|if you wish|take what)\b/i.test(next) && /\b(these|them|any|what you|Crowns|Gold)\b/.test(next);
       const gold = goldEffects(s, before, optionalContext, counted).map((e) => (e.kind === 'gold' && e.delta > 0 && offeredAfter ? { ...e, optional: true } : e));
       if (gold.length) counted.add(s);
       const repeat = goldBefore && !GOLD_SUM.test(s);
@@ -287,7 +287,8 @@ export function offeredItems(paragraph: Element): ChartEffect[] {
   const text = clean(paragraph.textContent ?? '');
   const out: ChartEffect[] = [];
   // A paragraph about losing or handing over things offers nothing.
-  if (/\b(erase|delete|lose|lost|discard|hand (it )?over|confiscat|stake|gamble|neither)\w*/i.test(text)) return [];
+  // ("Lose 2 ENDURANCE points" and "you had not lost it" don't count.)
+  if (/\b(erase|delete|discard|hand (it )?over|confiscat|stake|gamble|neither)\w*|\blose (all|your|the|it|them|this|these|one|a|an)\b/i.test(text)) return [];
   const special = /\bas (a )?Special Items?\b/.test(text);
   const onlyOne = /\b(keep|take|choose|select) (only |just )?(one|either)\b/i.test(text);
   for (const m of text.matchAll(new RegExp(`\\b(${COUNT})\\s+(${NAME})`, 'gu'))) {
@@ -304,6 +305,22 @@ export function offeredItems(paragraph: Element): ChartEffect[] {
     if (/^Gold\b|Crowns?$|ENDURANCE|COMBAT/.test(item)) continue;
     const slot: Slot = /^Meals?$/.test(item) ? 'meals' : WEAPONS.test(item.replace(/s$/, '')) ? 'weapons' : special ? 'specialItems' : 'backpack';
     out.push({ kind: 'add', item: slot === 'meals' ? 'Meal' : item, slot, optional: true, ...(n > 1 ? { count: n } : {}) });
+  }
+  // "You may take both the Dagger and the Crowns", "take either the Dagger or a Spear": named with "the".
+  for (const sentence of sentencesOf(text)) {
+    if (!/\b(may|wish|can|if you)\b/i.test(sentence)) continue;
+    for (const m of sentence.matchAll(new RegExp(`\\b(?:take|keep)\\s+(?:both\\s+|either\\s+|also\\s+)?((?:the|this)\\s+${NAME}(?:\\s*(?:,\\s*(?:and|or)\\b|,|\\band\\b|\\bor\\b)\\s*(?:the\\s+|a\\s+|an\\s+)?${NAME})*)`, 'gu'))) {
+    for (const raw of m[1].split(/\s*(?:,|\band\b|\bor\b)\s*/)) {
+      let item = raw.replace(/^(the|this|a|an)\s+/, '').trim();
+      if (!item || GENERIC.test(item) || NOT_THING.test(item) || /^Gold\b|Crowns?$|Gold$/.test(item)) continue;
+      // The full name used earlier: "the Pendant" -> "Crystal Star Pendant".
+      // (Not a capitalised sentence start: "Sufficient Oede herb remains".)
+      const full = [...text.matchAll(new RegExp(NAME, 'gu'))].filter((x) => x.index! > 0 && !/[.!?]\s*$/.test(text.slice(0, x.index))).map((x) => x[0]).find((x) => x !== item && x.endsWith(` ${item}`) && !GENERIC.test(x) && !/^(The|This|These|A|An|You|Your)\s/.test(x));
+      if (full) item = full;
+      if (out.some((e) => e.kind === 'add' && (e.item === item || singular(e.item) === singular(item) || e.item.startsWith(`${item} `)))) continue;
+      out.push({ kind: 'add', item, slot: WEAPONS.test(item) ? 'weapons' : special ? 'specialItems' : 'backpack', optional: true });
+    }
+    }
   }
   return out;
 }
