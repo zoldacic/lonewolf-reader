@@ -625,8 +625,8 @@ function StartPage({ gb, book, onNavigate, onCreate, continueFrom }: {
     <div className="start-page">
       <p className="book-kicker">Lone Wolf · Book {book.number}</p>
       <h1>{gb.title}</h1>
-      {/* Carrying on: read the story so far first, then continue below it. */}
-      {!(continueFrom && story) && actions}
+      {/* Read the story so far first, then begin below it. */}
+      {!story && actions}
       {rules.length > 0 && (
         <p className="hint">
           Before you begin you may want to read{' '}
@@ -644,7 +644,7 @@ function StartPage({ gb, book, onNavigate, onCreate, continueFrom }: {
           <BookContent section={story} ctx={{ bookCode: book.code, onNavigate, visited: new Set() }} />
         </section>
       )}
-      {continueFrom && story && actions}
+      {story && actions}
     </div>
   );
 }
