@@ -142,9 +142,12 @@ export function MapView({ gb, map, explored, path, current, deaths }: Props) {
   const iconAt = new Set(regions.map((r) => r.middle));
   const explorable = map.nodes.size;
   const seen = [...view.shown.values()].filter((s) => s !== 'unknown').length;
-  const cls = (id: string, state: NodeState) => {
+  const diedAt = (id: string) => {
     const section = gb.sections.get(id);
-    const died = deaths.includes(id) || (!!section && isDeathSection(section));
+    return deaths.includes(id) || (!!section && isDeathSection(section));
+  };
+  const cls = (id: string, state: NodeState) => {
+    const died = diedAt(id);
     const extra = state !== 'unknown' && died ? ' death' : id === finalId && state !== 'unknown' ? ' final' : '';
     return `map-node ${state}${extra}`;
   };
@@ -234,6 +237,7 @@ export function MapView({ gb, map, explored, path, current, deaths }: Props) {
               <title>{n.state === 'unknown' ? `§${n.number} — not explored yet` : `§${n.number}${deaths.includes(n.id) ? ' — you died here' : ''}${n.terrain ? ` — ${TERRAINS[n.terrain].label.toLowerCase()}` : ''}`}</title>
               <circle r={R} />
               <text dy="0.35em">{n.number}</text>
+              {n.state !== 'unknown' && diedAt(n.id) && <text className="map-death-icon" x={-R + 1} y={-R + 3}>☠️</text>}
               {terrainOf(n) && iconAt.has(n.id) && <text className="map-terrain-icon" x={R - 1} y={-R + 2}>{TERRAINS[terrainOf(n)!].icon}</text>}
             </g>
           ))}
@@ -244,7 +248,7 @@ export function MapView({ gb, map, explored, path, current, deaths }: Props) {
         <li><span className="dot path" />This attempt</li>
         <li><span className="dot explored" />Earlier attempts</li>
         <li><span className="dot unknown" />Not explored</li>
-        <li><span className="dot death" />Death</li>
+        <li><span className="dot death" />☠️ Death</li>
       </ul>
       {terrains.length > 0 && (
         <ul className="map-legend terrain-legend">

@@ -528,3 +528,4 @@ input.small, .stepper input { width: 3.6rem; }
 .combat-line .fight-link.won { color: #2f5a22; background: #dcebcf; border-color: #7fa865; }
 /* Died where you are now: the death colour, with the "you are here" ring. */
 .map-node.current.death circle { stroke: #fff6dd; stroke-width: 3; }
+.map-death-icon { font-size: 9px; text-anchor: middle; }
