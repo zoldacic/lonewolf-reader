@@ -30,6 +30,8 @@ export interface BookSave {
   healed?: number;
   /** What healing did on arriving at the current section, to say so there. */
   heal?: HealNote;
+  /** The last recap Claude wrote, kept so reopening it doesn't ask (and pay) again. */
+  aiRecap?: { key: string; text: string; model: string };
   /** Every section reached in any attempt at this book; kept when the book is restarted (for the map). */
   explored?: string[];
   /** When the reader last moved on in this book (ISO time), for "last played 3 days ago". */
@@ -125,6 +127,8 @@ export function removeBookmark(save: BookSave, id: string): BookSave {
 export interface Settings {
   /** Mark choices that led to a death, or were explored, in earlier attempts. */
   pastHints: boolean;
+  /** The Claude model for AI recaps (they run only once an API key is entered). */
+  aiModel?: string;
 }
 
 const SETTINGS = 'lwr.settings';

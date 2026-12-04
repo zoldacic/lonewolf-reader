@@ -7,21 +7,33 @@ interface Props {
   /** "3 days ago". */
   ago?: string;
   character?: Character;
+  /** Claude's recap: its text once written, an error, or neither while it's being written. */
+  ai?: { text?: string; model?: string; error?: string };
   onClose: () => void;
 }
 
 /** "Previously in Flight from the Dark": the last few sections, what changed, and where you are now. */
-export function RecapView({ title, recap, ago, character, onClose }: Props) {
+export function RecapView({ title, recap, ago, character, ai, onClose }: Props) {
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <div className="modal recap" role="dialog" aria-labelledby="recap-title" onClick={(e) => e.stopPropagation()}>
         <h2 id="recap-title">Previously in {title}</h2>
         {ago && <p className="hint">You last played {ago}.</p>}
-        <p className="recap-story">
-          {recap.steps.map((s) => (
-            <span key={s.section}><sup>§{s.number}</sup> {s.summary} </span>
-          ))}
-        </p>
+        {ai?.text ? (
+          <>
+            <p className="recap-story ai">{ai.text}</p>
+            <p className="recap-ai-note">✨ Written by {ai.model} from the last {recap.steps.length} sections</p>
+          </>
+        ) : (
+          <>
+            <p className="recap-story">
+              {recap.steps.map((s) => (
+                <span key={s.section}><sup>§{s.number}</sup> {s.summary} </span>
+              ))}
+            </p>
+            {ai && <p className={`recap-ai-note${ai.error ? ' error' : ' pending'}`}>{ai.error ? `✨ ${ai.error}` : '✨ Claude is writing a recap…'}</p>}
+          </>
+        )}
         {recap.changes.length > 0 && <p className="recap-changes">📜 Along the way: {recap.changes.join(' · ')}</p>}
         {character && (
           <p className="recap-status">

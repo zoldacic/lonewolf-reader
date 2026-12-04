@@ -31,6 +31,7 @@ import { RecapView } from './RecapView';
 import { ChronicleView } from './ChronicleView';
 import { chronicleOf, emptyStats, trackChange } from '../lib/chronicle';
 import { agoText, recapOf } from '../lib/recap';
+import { AI_MODELS, DEFAULT_AI_MODEL, loadApiKey, recapInput, recapKey, writeAiRecap, writeApiKey, type AiModel } from '../lib/airecap';
 
 export const CONTENTS = '__contents';
 type Tab = 'chart' | 'combat' | 'random' | 'saves' | 'map';
@@ -67,6 +68,27 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
     if (gb && recap.open && !recapOf(gb, save)) setRecap({ open: false });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gb, recap.open]);
+  // A recap written by Claude, when the reader has entered an API key.
+  const [apiKey, setApiKey] = useState(() => loadApiKey());
+  const [aiPending, setAiPending] = useState<{ key: string; error?: string }>();
+  const aiModel = (AI_MODELS.some((m) => m.id === settings.aiModel) ? settings.aiModel : DEFAULT_AI_MODEL) as AiModel;
+  useEffect(() => {
+    if (!gb || !recap.open || !apiKey) return;
+    const key = recapKey(save);
+    if (save.aiRecap?.key === key && save.aiRecap.model === aiModel) return;
+    if (aiPending?.key === key) return;
+    const input = recapInput(gb, book.title, save);
+    if (!input) return;
+    setAiPending({ key });
+    writeAiRecap(apiKey, aiModel, input).then(
+      (text) => {
+        setSave((s) => ({ ...s, aiRecap: { key, text, model: aiModel } }));
+        setAiPending(undefined);
+      },
+      (e: unknown) => setAiPending({ key, error: e instanceof Error ? e.message : String(e) }),
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [gb, recap.open, apiKey, aiModel]);
   useEffect(() => {
     let hiddenAt = 0;
     const onVisibility = () => {
@@ -464,6 +486,8 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
             <Bookmarks
               settings={settings}
               onSettings={changeSettings}
+              apiKey={apiKey}
+              onApiKey={(k) => { writeApiKey(k); setApiKey(loadApiKey()); setAiPending(undefined); }}
               save={save}
               onAdd={(label) => setSave((s) => addBookmark(s, label))}
               onRestore={(id) => { setScrollTo(undefined); setSave((s) => restoreBookmark(s, id)); }}
@@ -500,7 +524,11 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
 
       {recap.open && !setupOpen && !fight && (() => {
         const r = recapOf(gb, save);
-        return r ? <RecapView title={book.title} recap={r} ago={recap.ago} character={save.character} onClose={() => setRecap({ open: false })} /> : null;
+        const key = recapKey(save);
+        const ai = !apiKey ? undefined
+          : save.aiRecap?.key === key && save.aiRecap.model === aiModel ? { text: save.aiRecap.text, model: AI_MODELS.find((m) => m.id === aiModel)!.label }
+          : aiPending?.key === key ? { error: aiPending.error } : undefined;
+        return r ? <RecapView title={book.title} recap={r} ago={recap.ago} character={save.character} ai={ai} onClose={() => setRecap({ open: false })} /> : null;
       })()}
 
       {setupOpen && (
@@ -606,11 +634,12 @@ function NoCharacter({ onCreate }: { onCreate: () => void }) {
   );
 }
 
-function Bookmarks({ save, onAdd, onRestore, onRemove, onRestart, settings, onSettings }: {
+function Bookmarks({ save, onAdd, onRestore, onRemove, onRestart, settings, onSettings, apiKey, onApiKey }: {
   save: BookSave; onAdd: (label: string) => void; onRestore: (id: string) => void; onRemove: (id: string) => void; onRestart: () => void;
-  settings: Settings; onSettings: (s: Settings) => void;
+  settings: Settings; onSettings: (s: Settings) => void; apiKey: string; onApiKey: (key: string) => void;
 }) {
   const [label, setLabel] = useState('');
+  const [keyDraft, setKeyDraft] = useState('');
   return (
     <div className="panel">
       <h2>Bookmarks</h2>
@@ -646,6 +675,31 @@ function Bookmarks({ save, onAdd, onRestore, onRemove, onRestart, settings, onSe
         <input type="checkbox" checked={settings.pastHints} onChange={(e) => onSettings({ ...settings, pastHints: e.target.checked })} />
         Mark choices from earlier attempts (☠ where you died, where you’ve been)
       </label>
+      <details className="ai-settings" open={!!apiKey || undefined}>
+        <summary>✨ Recaps written by Claude</summary>
+        <p className="hint">
+          With your own Anthropic API key, the recap when you come back is written by Claude instead of pieced together from the text.
+          The key is kept only in this browser on this device and is sent only to Anthropic, together with the text of the last few sections.
+          Each recap is charged to your Anthropic account. Get a key at console.anthropic.com.
+        </p>
+        {apiKey ? (
+          <p className="ai-key-set">
+            Key saved (…{apiKey.slice(-4)})
+            <button type="button" onClick={() => onApiKey('')}>Remove key</button>
+          </p>
+        ) : (
+          <form className="list-add" onSubmit={(e) => { e.preventDefault(); onApiKey(keyDraft); setKeyDraft(''); }}>
+            <input type="password" autoComplete="off" value={keyDraft} onChange={(e) => setKeyDraft(e.target.value)} placeholder="sk-ant-…" aria-label="Anthropic API key" />
+            <button type="submit" disabled={!keyDraft.trim()}>Save key</button>
+          </form>
+        )}
+        <label className="setting">
+          Model
+          <select value={settings.aiModel ?? DEFAULT_AI_MODEL} onChange={(e) => onSettings({ ...settings, aiModel: e.target.value })}>
+            {AI_MODELS.map((m) => <option key={m.id} value={m.id}>{m.label} ({m.cost})</option>)}
+          </select>
+        </label>
+      </details>
       <button type="button" className="danger" onClick={onRestart}>Restart book</button>
     </div>
   );
