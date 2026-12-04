@@ -311,6 +311,7 @@ input.small, .stepper input { width: 3.6rem; }
 .map-legend .dot.explored { background: #3a3022; border-color: #8a7552; }
 .map-legend .dot.unknown { border-style: dashed; border-color: #5d5040; }
 .map-legend .dot.death { background: #7a2b22; border-color: #d86a5a; }
+.map-legend .dot.final { background: #3f6b31; border-color: #9fd18a; }
 
 /* Update notice */
 .update-banner {

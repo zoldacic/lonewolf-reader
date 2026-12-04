@@ -238,6 +238,7 @@ export function MapView({ gb, map, explored, path, current, deaths }: Props) {
               <circle r={R} />
               <text dy="0.35em">{n.number}</text>
               {n.state !== 'unknown' && diedAt(n.id) && <text className="map-death-icon" x={-R + 1} y={-R + 3}>☠️</text>}
+              {n.state !== 'unknown' && n.id === finalId && !diedAt(n.id) && <text className="map-death-icon" x={-R + 1} y={-R + 3}>🏆</text>}
               {terrainOf(n) && iconAt.has(n.id) && <text className="map-terrain-icon" x={R - 1} y={-R + 2}>{TERRAINS[terrainOf(n)!].icon}</text>}
             </g>
           ))}
@@ -249,6 +250,7 @@ export function MapView({ gb, map, explored, path, current, deaths }: Props) {
         <li><span className="dot explored" />Earlier attempts</li>
         <li><span className="dot unknown" />Not explored</li>
         <li><span className="dot death" />☠️ Death</li>
+        <li><span className="dot final" />🏆 The end of the book</li>
       </ul>
       {terrains.length > 0 && (
         <ul className="map-legend terrain-legend">
