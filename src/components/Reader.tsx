@@ -616,13 +616,17 @@ function StartPage({ gb, book, onNavigate, onCreate, continueFrom }: {
 }) {
   const story = gb.sections.get('tssf');
   const rules = gb.contents.filter((c) => ['gamerulz', 'equipmnt', 'cmbtrulz', 'kaiwisdm'].includes(c.id));
+  const actions = (
+    <div className="start-actions">
+      <button type="button" className="primary" onClick={onCreate}>{continueFrom ? `Continue from book ${continueFrom}` : 'Create your character'}</button>
+    </div>
+  );
   return (
     <div className="start-page">
       <p className="book-kicker">Lone Wolf · Book {book.number}</p>
       <h1>{gb.title}</h1>
-      <div className="start-actions">
-        <button type="button" className="primary" onClick={onCreate}>{continueFrom ? `Continue from book ${continueFrom}` : 'Create your character'}</button>
-      </div>
+      {/* Carrying on: read the story so far first, then continue below it. */}
+      {!(continueFrom && story) && actions}
       {rules.length > 0 && (
         <p className="hint">
           Before you begin you may want to read{' '}
@@ -640,6 +644,7 @@ function StartPage({ gb, book, onNavigate, onCreate, continueFrom }: {
           <BookContent section={story} ctx={{ bookCode: book.code, onNavigate, visited: new Set() }} />
         </section>
       )}
+      {continueFrom && story && actions}
     </div>
   );
 }
