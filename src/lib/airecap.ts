@@ -6,12 +6,12 @@ import { recapOf } from './recap';
 import type { BookSave } from './storage';
 
 export const AI_MODELS = [
-  { id: 'claude-opus-5-5', label: 'Claude Opus 5.5', cost: 'about 1¢ a recap' },
-  { id: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5', cost: 'about ½¢ a recap' },
   { id: 'claude-haiku-5-5', label: 'Claude Haiku 5.5', cost: 'about 0.02¢ a recap' },
+  { id: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5', cost: 'about ½¢ a recap' },
+  { id: 'claude-opus-5-5', label: 'Claude Opus 5.5', cost: 'about 1¢ a recap' },
 ] as const;
 export type AiModel = (typeof AI_MODELS)[number]['id'];
-export const DEFAULT_AI_MODEL: AiModel = 'claude-opus-5-5';
+export const DEFAULT_AI_MODEL: AiModel = 'claude-haiku-5-5';
 
 const KEY = 'lwr.anthropicKey';
 /** The key lives in its own entry, apart from settings and saves, so backups never carry it. */

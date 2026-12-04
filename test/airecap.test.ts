@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { loadApiKey, recapInput, recapKey, writeApiKey } from '../src/lib/airecap';
+import { AI_MODELS, DEFAULT_AI_MODEL, loadApiKey, recapInput, recapKey, writeApiKey } from '../src/lib/airecap';
 import { newCharacter } from '../src/lib/character';
 import { parseGamebook } from '../src/lib/gamebook';
 import { emptySave, goTo } from '../src/lib/storage';
@@ -23,6 +23,10 @@ describe('AI recap', () => {
   });
   it('has nothing to recap before the adventure gets going', () => {
     expect(recapInput(gb, 'X', emptySave('01fftd', 'sect1'))).toBeUndefined();
+  });
+  it('uses Haiku unless another model is chosen, listed first', () => {
+    expect(DEFAULT_AI_MODEL).toBe('claude-haiku-5-5');
+    expect(AI_MODELS[0].id).toBe(DEFAULT_AI_MODEL);
   });
   it('tells recaps apart by place and steps taken', () => {
     expect(recapKey(save)).toBe('sect3|2');
