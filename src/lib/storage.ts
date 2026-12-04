@@ -40,6 +40,8 @@ export interface BookSave {
   playedAt?: string;
   /** Numbers picked in the text, by section: the pick, which adjustments are on, and the ENDURANCE it cost. */
   picks?: Record<string, PickState>;
+  /** Sections whose one-off gaming token was used ("You only receive the free silver token once"). */
+  tokens?: string[];
   /** Sections where an adventure ended, in any attempt (kept when the book is restarted). */
   deaths?: string[];
   /** This attempt's numbers so far, for the chronicle. */

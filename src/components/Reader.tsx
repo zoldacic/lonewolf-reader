@@ -23,8 +23,9 @@ import { enemyArt } from '../lib/enemyart';
 import { RandomNumber } from './RandomNumber';
 import { RandomPickBox } from './RandomPickBox';
 import { modifierApplies, pickTotal, randomPick, type RandomPick } from '../lib/randompick';
-import { diceGame } from '../lib/portholes';
+import { diceGame, wheelGame } from '../lib/portholes';
 import { DiceGameBox } from './DiceGameBox';
+import { WheelGameBox } from './WheelGameBox';
 import { BookContent } from './BookContent';
 import { MapView } from './MapView';
 import { buildMap } from '../lib/bookmap';
@@ -330,6 +331,18 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
     const box = <DiceGameBox key={`dice-${save.section}`} game={game} character={save.character} onChange={setCharacter} />;
     const note = afterParagraph.get(game.paragraph);
     afterParagraph.set(game.paragraph, note ? <>{note}{box}</> : box);
+  }
+  // "Cartwheel": bet on a number.
+  const wheel = section && save.character && isNumberedId(save.section) ? wheelGame(section) : undefined;
+  if (wheel && save.character) {
+    const id = save.section;
+    const box = (
+      <WheelGameBox key={`wheel-${id}`} game={wheel} character={save.character} onChange={setCharacter}
+        tokenUsed={(save.tokens ?? []).includes(id)}
+        onUseToken={() => setSave((s) => ({ ...s, tokens: [...(s.tokens ?? []), id] }))} />
+    );
+    const note = afterParagraph.get(wheel.paragraph);
+    afterParagraph.set(wheel.paragraph, note ? <>{note}{box}</> : box);
   }
   const num = sectionNumber(save.section);
   // Enemies here already beaten, as "name|COMBAT SKILL".

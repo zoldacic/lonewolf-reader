@@ -60,3 +60,47 @@ export function playRound(game: DiceGame, n: number[]): DiceRound {
     : you.total > best ? 'won' : 'tie';
   return { others, you, outcome, delta: outcome === 'won' ? game.win : outcome === 'lost' ? -game.loss : 0 };
 }
+
+// "Cartwheel" (Book 2 §238): bet Gold Crowns on a number 0–9 and pick one from the Random Number Table.
+
+export interface WheelGame {
+  paragraph: Element;
+  /** Gold Crowns won per Crown staked: on the number, and on a number next to it (0 sits between 9 and 1). */
+  exact: number;
+  near: number;
+  /** Most you can take away from the table. */
+  limit?: number;
+  /** A free token worth this many Crowns, to bet only here and given only once. */
+  token?: number;
+}
+
+export interface Spin { bet: number; stake: number; number: number; outcome: 'exact' | 'near' | 'miss'; delta: number }
+
+const WHEEL_EXACT = new RegExp(`\\bIf you pick exactly the same number, you win\\s+${NUM}\\s+Gold Crowns? for every 1 Gold Crown`, 'i');
+const WHEEL_NEAR = new RegExp(`\\bimmediately before or after the correct (?:choice|number)[^.]*?\\byou win\\s+${NUM}\\s+Gold Crowns? for every 1 Gold Crown`, 'i');
+
+/** The section's game of "Cartwheel", if it has one. */
+export function wheelGame(section: Element): WheelGame | undefined {
+  const paras = Array.from(section.querySelectorAll('p')).filter((p) => !/\bchoice\b/.test(p.className));
+  const paragraph = paras.find((p) => WHEEL_EXACT.test(clean(p.textContent ?? '')));
+  if (!paragraph) return undefined;
+  const all = clean(paras.map((p) => p.textContent ?? '').join(' '));
+  const rules = clean(paragraph.textContent ?? '');
+  const near = WHEEL_NEAR.exec(rules);
+  const limit = new RegExp(`\\blimit to how much you can win[^.:]*:?\\s*${NUM}\\s+Gold Crowns?`, 'i').exec(rules);
+  const token = new RegExp(`\\btoken worth\\s+${NUM}\\s+Gold Crowns?`, 'i').exec(all);
+  return {
+    paragraph,
+    exact: Number(WHEEL_EXACT.exec(rules)![1]),
+    near: near ? Number(near[1]) : 0,
+    ...(limit ? { limit: Number(limit[1]) } : {}),
+    ...(token ? { token: Number(token[1]) } : {}),
+  };
+}
+
+/** The outcome of betting `stake` Crowns on `bet` when `number` is picked: winnings, or the stake lost. */
+export function spinWheel(game: WheelGame, bet: number, stake: number, number: number): Spin {
+  const outcome = number === bet ? 'exact' : (number === (bet + 1) % 10 || number === (bet + 9) % 10) && game.near ? 'near' : 'miss';
+  const delta = outcome === 'exact' ? game.exact * stake : outcome === 'near' ? game.near * stake : -stake;
+  return { bet, stake, number, outcome, delta };
+}

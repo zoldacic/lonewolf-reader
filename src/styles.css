@@ -545,3 +545,8 @@ input.small, .stepper input { width: 3.6rem; }
 .dice-round.lost .dice-outcome { color: #a3342a; }
 .dice-actions { display: flex; align-items: center; gap: 0.8rem; flex-wrap: wrap; }
 .dice-note { margin: 0.4rem 0 0; color: var(--muted); font-size: 0.9rem; }
+.wheel-numbers { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.35rem; margin-bottom: 0.6rem; }
+.wheel-numbers button { padding: 0.45rem 0; font: 700 1.1rem Georgia, serif; }
+.wheel-numbers button.on { background: var(--accent); color: #1c1610; border-color: var(--accent); }
+.wheel-stake { display: inline-flex; align-items: center; gap: 0.4rem; }
+.wheel-stake b { min-width: 1.6rem; text-align: center; font-size: 1.1rem; }
