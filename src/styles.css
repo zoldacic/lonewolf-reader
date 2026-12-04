@@ -504,17 +504,8 @@ input.small, .stepper input { width: 3.6rem; }
 
 /* Terrain on the map: a soft patch of colour behind each explored section, so neighbouring
    sections in the same kind of place run together like regions. */
-.map-region { opacity: 0.55; stroke-linecap: round; }
-.map-region.forest, .dot.terrain.forest { fill: #2f5a2a; stroke: #2f5a2a; background: #2f5a2a; }
-.map-region.mountain, .dot.terrain.mountain { fill: #6a5f52; stroke: #6a5f52; background: #6a5f52; }
-.map-region.cave, .dot.terrain.cave { fill: #46395a; stroke: #46395a; background: #46395a; }
-.map-region.water, .dot.terrain.water { fill: #24506f; stroke: #24506f; background: #24506f; }
-.map-region.town, .dot.terrain.town { fill: #74492a; stroke: #74492a; background: #74492a; }
-.map-region.castle, .dot.terrain.castle { fill: #4f5866; stroke: #4f5866; background: #4f5866; }
-.map-region.swamp, .dot.terrain.swamp { fill: #4c5a2c; stroke: #4c5a2c; background: #4c5a2c; }
-.map-region.desert, .dot.terrain.desert { fill: #8a7238; stroke: #8a7238; background: #8a7238; }
-.map-region.snow, .dot.terrain.snow { fill: #8ea4b3; stroke: #8ea4b3; background: #8ea4b3; }
-.map-legend .dot.terrain { border-color: transparent; opacity: 0.85; }
+.map-region { opacity: 0.8; stroke-linecap: round; }
+.terrain-swatch { flex: none; border-radius: 3px; }
 .map-terrain-icon { font-size: 8px; text-anchor: middle; }
 .map-dir rect { fill: #15110d; stroke: #6c5a3c; stroke-width: 0.8; }
 .map-dir text { fill: var(--muted); font-size: 7px; font-weight: 700; text-anchor: middle; font-family: system-ui, sans-serif; }

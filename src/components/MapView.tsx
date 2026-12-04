@@ -1,8 +1,9 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { revealMap, terrainRegions, type BookMap, type NodeState } from '../lib/bookmap';
 import type { Gamebook } from '../lib/gamebook';
 import { isDeathSection } from '../lib/gamebook';
 import { TERRAINS, type Terrain } from '../lib/terrain';
+import { roughFilterId, TerrainDefs, terrainPatternId, TerrainSwatch } from './TerrainPatterns';
 
 interface Props {
   gb: Gamebook;
@@ -25,6 +26,7 @@ const clampScale = (x: number) => Math.min(MAX_SCALE, Math.max(MIN_SCALE, x));
 export function MapView({ gb, map, explored, path, current }: Props) {
   const view = useMemo(() => revealMap(map, explored, path, current), [map, explored, path, current]);
   const [scale, setScale] = useState(1);
+  const ids = useId().replace(/:/g, '');
   const box = useRef<HTMLDivElement>(null);
   const svg = useRef<SVGSVGElement>(null);
   // A point of the map (in map units) to keep under a point on screen once the new zoom is drawn.
@@ -158,11 +160,18 @@ export function MapView({ gb, map, explored, path, current }: Props) {
             <marker id="arrow-taken" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
               <path d="M0,0 L8,4 L0,8 z" className="map-arrowhead taken" />
             </marker>
+            <TerrainDefs prefix={ids} terrains={terrains} />
           </defs>
           {/* Each region is one shape: its patches and the bands between them are drawn opaque and
               faded together, so where they overlap they merge instead of getting darker. */}
           {regions.map((r) => (
-            <g key={`t-${r.middle}`} className={`map-region ${r.terrain}`}>
+            <g
+              key={`t-${r.middle}`}
+              className={`map-region ${r.terrain}`}
+              fill={`url(#${terrainPatternId(ids, r.terrain)})`}
+              stroke={`url(#${terrainPatternId(ids, r.terrain)})`}
+              filter={`url(#${roughFilterId(ids)})`}
+            >
               {r.links.map(([a, b]) => {
                 const [p, q] = [map.nodes.get(a)!, map.nodes.get(b)!];
                 return <line key={`${a}|${b}`} x1={p.x} y1={p.y} x2={q.x} y2={q.y} strokeWidth={2 * (R + 6)} />;
@@ -225,7 +234,7 @@ export function MapView({ gb, map, explored, path, current }: Props) {
       </ul>
       {terrains.length > 0 && (
         <ul className="map-legend terrain-legend">
-          {terrains.map((t) => <li key={t}><span className={`dot terrain ${t}`} />{TERRAINS[t].icon} {TERRAINS[t].label}</li>)}
+          {terrains.map((t) => <li key={t}><TerrainSwatch prefix={ids} terrain={t} />{TERRAINS[t].icon} {TERRAINS[t].label}</li>)}
           {map.directions.size > 0 && <li><span className="dir-key">N</span>Way the text says a choice goes</li>}
         </ul>
       )}
