@@ -69,6 +69,9 @@ describe('things you put in your Backpack', () => {
   it('adds them', () => {
     expect(effects('Kneeling down, you pick a handful of Laumspur and place it in your Backpack. You may eat this herb to regain lost ENDURANCE points.'))
       .toEqual([{ kind: 'add', item: 'Laumspur', slot: 'backpack', optional: false }]);
+    const two = effects('Kneeling down, you pick a handful of Laumspur and place it in your Backpack. Each Meal of Laumspur will restore 3 ENDURANCE points, and you have gathered enough for two such Meals.');
+    expect(two).toEqual([{ kind: 'add', item: 'Laumspur', slot: 'backpack', optional: false, count: 2 }]);
+    expect(applyEffect(newCharacter('kai', 15, 25), two[0]).backpack).toEqual(['Laumspur', 'Laumspur']);
     expect(effects('You quickly grab it with the edge of your cloak and slip this Vordak Gem into your Backpack.'))
       .toEqual([{ kind: 'add', item: 'Vordak Gem', slot: 'backpack', optional: false }]);
     expect(effects('You pick enough fruit for 2 Meals and store it in your Backpack.')).toHaveLength(2);

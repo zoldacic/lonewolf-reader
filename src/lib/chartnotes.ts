@@ -8,7 +8,8 @@ import { hasItem } from './choices';
 export type Slot = 'weapons' | 'backpack' | 'specialItems' | 'meals';
 
 export type ChartEffect =
-  | { kind: 'add'; item: string; slot: Slot; optional: boolean }
+  /** `count`: several of it, e.g. Laumspur "enough for two such Meals" is two entries. */
+  | { kind: 'add'; item: string; slot: Slot; optional: boolean; count?: number }
   | { kind: 'remove'; item: string; optional: boolean }
   | { kind: 'gold'; delta: number; optional: boolean };
 
@@ -220,7 +221,12 @@ export function chartEffects(section: Element): ParagraphEffects[] {
       else effects.push(...items);
       effects.push(...(repeat ? [] : gold));
     });
-    if (!effects.some((e) => e.kind === 'add')) effects.push(...packed);
+    if (!effects.some((e) => e.kind === 'add')) {
+      // "...and you have gathered enough for two such Meals": one entry per Meal of it.
+      const servings = new RegExp(`\\benough for (${NUM}) (?:such )?Meals\\b`, 'i').exec(p.textContent ?? '');
+      const n = servings ? toNumber(servings[1]) ?? 1 : 1;
+      effects.push(...packed.map((e) => (e.kind === 'add' && e.slot !== 'meals' && n > 1 ? { ...e, count: n } : e)));
+    }
     if (effects.length) out.push({ paragraph: p, effects });
     previous = sentences;
   }
@@ -242,7 +248,7 @@ export function applyEffect(c: Character, e: ChartEffect): Character {
   if (e.kind === 'add') {
     if (e.slot === 'meals') return { ...c, meals: c.meals + 1 };
     if (hasItem(inventory(c), e.item)) return c;
-    return { ...c, [e.slot]: [...c[e.slot], e.item] };
+    return { ...c, [e.slot]: [...c[e.slot], ...Array.from({ length: e.count ?? 1 }, () => e.item)] };
   }
   // Remove the first entry that is this item, from wherever it is.
   for (const slot of ['specialItems', 'backpack', 'weapons'] as const) {
@@ -257,7 +263,7 @@ const SLOT_LABEL: Record<Slot, string> = { weapons: 'Weapon', backpack: 'Backpac
 export function describe(e: ChartEffect): string {
   if (e.kind === 'gold') return `${e.delta > 0 ? '+' : '−'}${Math.abs(e.delta)} Gold Crown${Math.abs(e.delta) === 1 ? '' : 's'}`;
   if (e.kind === 'remove') return `− ${e.item}`;
-  return e.slot === 'meals' ? '+1 Meal' : `+ ${e.item} (${SLOT_LABEL[e.slot]})`;
+  return e.slot === 'meals' ? '+1 Meal' : `+ ${e.count && e.count > 1 ? `${e.count} × ` : ''}${e.item} (${SLOT_LABEL[e.slot]})`;
 }
 
 /** The changes to make on arriving at a section: the ones the text doesn't leave to the reader. */
