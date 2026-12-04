@@ -405,6 +405,7 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
                 book={book}
                 onNavigate={navigate}
                 onCreate={() => setSetupOpen(true)}
+                continueFrom={previous?.book.number}
               />
             ) : !section ? (
               <Contents gb={gb} started={save.history.some((h) => isNumberedId(h.section))} onNavigate={navigate} />
@@ -412,8 +413,8 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
               <>
                 {!save.setupDone && (
                   <div className="setup-banner">
-                    <span>You haven’t created a character yet.</span>
-                    <button type="button" className="primary" onClick={() => setSetupOpen(true)}>Create character</button>
+                    <span>{previous ? `Your Lone Wolf from book ${previous.book.number} hasn’t joined this book yet.` : 'You haven’t created a character yet.'}</span>
+                    <button type="button" className="primary" onClick={() => setSetupOpen(true)}>{previous ? `Continue from book ${previous.book.number}` : 'Create character'}</button>
                   </div>
                 )}
                 <h1>{num !== undefined ? num : (gb.sectionTitles.get(save.section) ?? '')}</h1>
@@ -479,10 +480,10 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
           </nav>
           {tab === 'chart' && (save.character
             ? <ActionChart character={save.character} onChange={setCharacter} disciplineInfo={disciplines} bookCode={book.code} />
-            : <NoCharacter onCreate={() => setSetupOpen(true)} />)}
+            : <NoCharacter continueFrom={previous?.book.number} onCreate={() => setSetupOpen(true)} />)}
           {tab === 'combat' && (save.character
             ? <CombatPanel key={save.section} enemies={section ? combatsIn(section) : []} won={wonFights} onStart={startFight} />
-            : <NoCharacter onCreate={() => setSetupOpen(true)} />)}
+            : <NoCharacter continueFrom={previous?.book.number} onCreate={() => setSetupOpen(true)} />)}
           {tab === 'random' && <RandomNumber />}
           {tab === 'map' && bookMap && (
             <MapView
@@ -608,8 +609,10 @@ function Contents({ gb, started, onNavigate }: { gb: Gamebook; started: boolean;
   );
 }
 
-function StartPage({ gb, book, onNavigate, onCreate }: {
+function StartPage({ gb, book, onNavigate, onCreate, continueFrom }: {
   gb: Gamebook; book: BookInfo; onNavigate: (id: string) => void; onCreate: () => void;
+  /** The book number of the character waiting to carry on into this book. */
+  continueFrom?: number;
 }) {
   const story = gb.sections.get('tssf');
   const rules = gb.contents.filter((c) => ['gamerulz', 'equipmnt', 'cmbtrulz', 'kaiwisdm'].includes(c.id));
@@ -618,7 +621,7 @@ function StartPage({ gb, book, onNavigate, onCreate }: {
       <p className="book-kicker">Lone Wolf · Book {book.number}</p>
       <h1>{gb.title}</h1>
       <div className="start-actions">
-        <button type="button" className="primary" onClick={onCreate}>Create your character</button>
+        <button type="button" className="primary" onClick={onCreate}>{continueFrom ? `Continue from book ${continueFrom}` : 'Create your character'}</button>
       </div>
       {rules.length > 0 && (
         <p className="hint">
@@ -641,11 +644,11 @@ function StartPage({ gb, book, onNavigate, onCreate }: {
   );
 }
 
-function NoCharacter({ onCreate }: { onCreate: () => void }) {
+function NoCharacter({ onCreate, continueFrom }: { onCreate: () => void; continueFrom?: number }) {
   return (
     <div className="panel">
       <p>You are reading without a character.</p>
-      <button type="button" className="primary" onClick={onCreate}>Create character</button>
+      <button type="button" className="primary" onClick={onCreate}>{continueFrom ? `Continue from book ${continueFrom}` : 'Create character'}</button>
     </div>
   );
 }
