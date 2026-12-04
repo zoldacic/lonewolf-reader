@@ -29,6 +29,8 @@ interface Props {
   onHide?: () => void;
   /** Called once when the enemy is defeated, with the rounds it took. */
   onWin?: (rounds: number) => void;
+  /** Start the book again, offered when you are killed. */
+  onRestart?: () => void;
 }
 
 /** Apply or remove a COMBAT SKILL change from the text. Fighting unarmed uses the No weapon option. */
@@ -41,7 +43,7 @@ const fmt = (l: Loss) => (l === 'K' ? 'K' : l === 0 ? '0' : `−${l}`);
 const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0');
 
 /** Full-screen combat: the enemy's picture, both fighters' Endurance, and one button per round. */
-export function CombatScreen({ character, enemy, hints: textHints = [], immune = false, doubleLoss, art, next, onNext, onCharacterChange, onClose, hidden = false, onHide, onWin }: Props) {
+export function CombatScreen({ character, enemy, hints: textHints = [], immune = false, doubleLoss, art, next, onNext, onCharacterChange, onClose, hidden = false, onHide, onWin, onRestart }: Props) {
   const r = RULES[character.series];
   // Leave out the text's bonuses that need a discipline or item you don't have ("If you have Mindblast, add 2...").
   const [hints] = useState(() => textHints.filter((h) => {
@@ -187,6 +189,7 @@ export function CombatScreen({ character, enemy, hints: textHints = [], immune =
             {over === 'won' && next && onNext
               ? <button type="button" className="primary" onClick={onNext}>⚔ Next: {next.name}</button>
               : <button type="button" className="primary" onClick={onClose}>{over === 'won' ? 'Continue reading' : 'Close'}</button>}
+            {over === 'lost' && onRestart && <button type="button" onClick={onRestart}>↺ Restart book</button>}
           </div>
         </div>
       )}

@@ -522,3 +522,7 @@ input.small, .stepper input { width: 3.6rem; }
 .ai-settings { margin: 1rem 0; }
 .ai-settings summary { cursor: pointer; font-weight: 600; }
 .ai-key-set { display: flex; gap: 0.6rem; align-items: center; font-size: 0.9rem; }
+
+/* A fight already won here. */
+.fight-link.won, .combat-quick button.won { background: #2e4326; border-color: #6c9a4f; color: #cfe6bd; opacity: 1; cursor: default; font-weight: 600; }
+.combat-line .fight-link.won { color: #2f5a22; background: #dcebcf; border-color: #7fa865; }

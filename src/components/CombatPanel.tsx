@@ -4,11 +4,13 @@ import type { Enemy } from '../lib/gamebook';
 interface Props {
   /** Enemies in the current section, if any. */
   enemies: Enemy[];
+  /** Enemies here already beaten, as "name|COMBAT SKILL". */
+  won?: Set<string>;
   onStart: (enemy: Enemy) => void;
 }
 
 /** The Combat tab: start a fight against an enemy from the section, or one you type in. */
-export function CombatPanel({ enemies, onStart }: Props) {
+export function CombatPanel({ enemies, won, onStart }: Props) {
   const [enemy, setEnemy] = useState<Enemy>(() => enemies[0] ?? { name: 'Enemy', combatSkill: 10, endurance: 10 });
   return (
     <div className="panel combat-panel">
@@ -16,9 +18,13 @@ export function CombatPanel({ enemies, onStart }: Props) {
       {enemies.length > 0 && (
         <div className="combat-quick">
           {enemies.map((e, i) => (
-            <button key={i} type="button" className="primary" onClick={() => onStart(e)}>
-              ⚔ Fight {e.name} <small>CS {e.combatSkill} · EP {e.endurance}</small>
-            </button>
+            won?.has(`${e.name}|${e.combatSkill}`)
+              ? <button key={i} type="button" className="won" disabled>✓ {e.name} defeated</button>
+              : (
+                <button key={i} type="button" className="primary" onClick={() => onStart(e)}>
+                  ⚔ Fight {e.name} <small>CS {e.combatSkill} · EP {e.endurance}</small>
+                </button>
+              )
           ))}
         </div>
       )}

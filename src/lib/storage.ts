@@ -30,6 +30,8 @@ export interface BookSave {
   healed?: number;
   /** What healing did on arriving at the current section, to say so there. */
   heal?: HealNote;
+  /** Enemies beaten since arriving at a section, as "section|name|COMBAT SKILL" (arriving again clears them). */
+  won?: string[];
   /** The last recap Claude wrote, kept so reopening it doesn't ask (and pay) again. */
   aiRecap?: { key: string; text: string; model: string };
   /** Every section reached in any attempt at this book; kept when the book is restarted (for the map). */

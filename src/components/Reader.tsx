@@ -128,7 +128,8 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
   }, [gb, save.character, save.history.length, save.section]);
   const fightWon = (enemy: Enemy, rounds: number) => setSave((s) => {
     const run = s.run ?? emptyStats();
-    return { ...s, run: { ...run, fights: [...run.fights, { name: enemy.name, combatSkill: enemy.combatSkill, endurance: enemy.endurance, rounds }] } };
+    const key = `${s.section}|${enemy.name}|${enemy.combatSkill}`;
+    return { ...s, won: s.won?.includes(key) ? s.won : [...(s.won ?? []), key], run: { ...run, fights: [...run.fights, { name: enemy.name, combatSkill: enemy.combatSkill, endurance: enemy.endurance, rounds }] } };
   });
   // Remember where adventures end (a death section, or ENDURANCE at zero), across attempts.
   useEffect(() => {
@@ -197,8 +198,9 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
     setFight(undefined);
     setScrollTo(target === idref ? undefined : idref);
     setSave((s0) => {
-      // Arriving again means picking a number again.
-      const s = s0.picks?.[target] ? { ...s0, picks: Object.fromEntries(Object.entries(s0.picks).filter(([k]) => k !== target)) } : s0;
+      // Arriving again means picking a number again, and fighting again.
+      let s = s0.picks?.[target] ? { ...s0, picks: Object.fromEntries(Object.entries(s0.picks).filter(([k]) => k !== target)) } : s0;
+      if (target !== s.section && s.won?.some((k) => k.startsWith(`${target}|`))) s = { ...s, won: s.won.filter((k) => !k.startsWith(`${target}|`)) };
       let character = s.character;
       const section = gb.sections.get(target);
       if (character && costs.length) {
@@ -311,6 +313,8 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
     }
   }
   const num = sectionNumber(save.section);
+  // Enemies here already beaten, as "name|COMBAT SKILL".
+  const wonFights = new Set((save.won ?? []).filter((k) => k.startsWith(`${save.section}|`)).map((k) => k.slice(save.section.length + 1)));
   const visited = new Set(save.visited);
   const choiceMemory = new Map<Element, 'death' | 'explored'>();
   const dead = (section && isDeathSection(section)) || (save.character && save.character.endurance <= 0);
@@ -422,6 +426,7 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
                     afterParagraph,
                     onOpenTool: openTool,
                     onFight: save.character ? fightFromText : undefined,
+                    wonFights,
                   }}
                 />
                 {dead && (
@@ -466,7 +471,7 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
             ? <ActionChart character={save.character} onChange={setCharacter} disciplineInfo={disciplines} bookCode={book.code} />
             : <NoCharacter onCreate={() => setSetupOpen(true)} />)}
           {tab === 'combat' && (save.character
-            ? <CombatPanel key={save.section} enemies={section ? combatsIn(section) : []} onStart={startFight} />
+            ? <CombatPanel key={save.section} enemies={section ? combatsIn(section) : []} won={wonFights} onStart={startFight} />
             : <NoCharacter onCreate={() => setSetupOpen(true)} />)}
           {tab === 'random' && <RandomNumber />}
           {tab === 'map' && bookMap && (
@@ -513,6 +518,7 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
           hidden={fightHidden}
           onHide={() => setFightHidden(true)}
           onWin={(rounds) => fightWon(fight.queue[fight.index], rounds)}
+          onRestart={restart}
         />
       )}
       {fight && fightHidden && (
