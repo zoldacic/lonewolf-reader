@@ -496,3 +496,8 @@ input.small, .stepper input { width: 3.6rem; }
 .chronicles { margin: 1rem 0; }
 .chronicles summary { cursor: pointer; padding: 0.3rem 0; }
 .chronicle-title { margin: 0.8rem 0 0.2rem; font-family: Georgia, serif; }
+
+/* "✚ Healing: +1 ENDURANCE" under the section number. */
+.heal-note { margin: -0.6rem 0 1rem; font-family: system-ui, sans-serif; font-size: 0.85rem; color: #3f6b2a; }
+.heal-note.capped { color: #7a6a50; }
+.heal-note .heal-total { margin-left: 0.4rem; padding: 0 0.4rem; border-radius: 0.6rem; background: rgba(63, 107, 42, 0.12); font-variant-numeric: tabular-nums; }

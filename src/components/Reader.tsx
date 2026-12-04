@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react';
 import { BOOKS, nextBook, type BookInfo } from '../lib/books';
 import { loadBook } from '../lib/aon';
-import { canHeal, type Character } from '../lib/character';
+import type { Character } from '../lib/character';
+import { healOnArrival } from '../lib/healing';
 import { RULES } from '../lib/rules';
 import { checkChoice, sectionConditions, type ChoiceCheck } from '../lib/choices';
 import { applyEffect, arrivalEffects, chartEffects, choiceEffects, describe, huntingDiscipline, OFFER, offeredItems, type ChartEffect } from '../lib/chartnotes';
@@ -191,15 +192,9 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
         character = arrivalEffects(section, character).reduce(applyEffect, character);
       }
       // Healing-type disciplines restore 1 EP for each new section without combat.
-      if (character && section && isNumberedId(target) && !s.visited.includes(target) && canHeal(character)
-          && combatsIn(section).length === 0 && character.endurance > 0 && character.endurance < character.maxEndurance) {
-        const cap = RULES[character.series].healingCapPerBook;
-        if (cap === undefined || (s.healed ?? 0) < cap) {
-          character = { ...character, endurance: character.endurance + 1 };
-          return { ...goTo(s, target, character), healed: (s.healed ?? 0) + 1 };
-        }
-      }
-      return goTo(s, target, character);
+      const heal = healOnArrival(character, target, section, s.visited, s.healed);
+      if (target === s.section) return goTo(s, target, heal.character);
+      return { ...goTo(s, target, heal.character), healed: heal.healed || undefined, heal: heal.note };
     });
   }, [gb]);
 
@@ -387,6 +382,13 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
                   </div>
                 )}
                 <h1>{num !== undefined ? num : (gb.sectionTitles.get(save.section) ?? '')}</h1>
+                {save.heal?.section === save.section && (
+                  <p className={`heal-note ${save.heal.capped ? 'capped' : ''}`}>
+                    {save.heal.capped
+                      ? <>✚ {save.heal.discipline}: no ENDURANCE restored, the {RULES[save.character?.series ?? book.series].healingCapPerBook}-point limit for this book is used up</>
+                      : <>✚ {save.heal.discipline}: +1 ENDURANCE, no fight here <span className="heal-total">{save.heal.to}/{save.heal.max}</span></>}
+                  </p>
+                )}
                 <BookContent
                   section={section}
                   ctx={{

@@ -1,5 +1,6 @@
 import type { Character } from './character';
 import type { Chronicle, RunStats } from './chronicle';
+import type { HealNote } from './healing';
 
 export interface Snapshot {
   section: string;
@@ -27,6 +28,8 @@ export interface BookSave {
   setupDone: boolean;
   /** Endurance restored by healing in this book (New Order caps it at 10). */
   healed?: number;
+  /** What healing did on arriving at the current section, to say so there. */
+  heal?: HealNote;
   /** Every section reached in any attempt at this book; kept when the book is restarted (for the map). */
   explored?: string[];
   /** When the reader last moved on in this book (ISO time), for "last played 3 days ago". */
