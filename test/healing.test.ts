@@ -23,6 +23,17 @@ describe('healing on arrival', () => {
     expect(healOnArrival(kai(20, ['Tracking']), 'sect5', section(), []).note).toBeUndefined();
     expect(healOnArrival(kai(20), 'sect5', section(), []).character?.endurance).toBe(21);
   });
+  it('does nothing where the text takes ENDURANCE (Book 2, §29)', () => {
+    const burnt = section('<p>The sudden draught of air causes flames to billow out of the hold. You stumble backwards, clutching your burnt face. Lose 2 ENDURANCE points.</p>');
+    expect(healOnArrival(kai(20), 'sect29', burnt, []).character?.endurance).toBe(20);
+    expect(healOnArrival(kai(20), 'sect29', burnt, []).note).toBeUndefined();
+    // Only for those without a discipline you have: no loss, so Healing works.
+    const spared = section('<p>Unless you have the Kai Discipline of Healing, lose 2 ENDURANCE points.</p>');
+    expect(healOnArrival(kai(20), 'sect9', spared, []).character?.endurance).toBe(21);
+    // A loss only on one outcome of a random pick doesn't stop it.
+    const maybe = section('<p>If the number you have picked is 0–4, you are wounded. Lose 3 ENDURANCE points.</p>');
+    expect(healOnArrival(kai(20), 'sect9', maybe, []).character?.endurance).toBe(21);
+  });
   it('names the discipline of the series', () => {
     expect(healingDiscipline({ ...newCharacter('magnakai', 15, 25), disciplines: ['Curing'] })).toBe('Curing');
   });
