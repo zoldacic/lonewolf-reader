@@ -192,3 +192,28 @@ export function terrainRegions(map: BookMap, view: MapView): TerrainRegion[] {
   }
   return [...groups.values()];
 }
+
+/** Sections of a region this close together are filled in between, so a region is one wide area. */
+const NEAR = 1.7 * DY;
+
+/**
+ * The shape of a region: a patch for each section, bands along its choices and between sections
+ * near each other, and the triangles between three near sections, so it fills out instead of
+ * running along the arrows like a tube.
+ */
+export function regionShape(map: BookMap, region: TerrainRegion): { bands: [string, string][]; triangles: [string, string, string][] } {
+  const pts = region.sections.map((id) => map.nodes.get(id)!);
+  const near = (a: MapNode, b: MapNode) => Math.hypot(a.x - b.x, a.y - b.y) <= NEAR;
+  const bands = new Map(region.links.map(([a, b]) => [[a, b].sort().join('|'), [a, b] as [string, string]]));
+  const triangles: [string, string, string][] = [];
+  for (let i = 0; i < pts.length; i++) {
+    for (let j = i + 1; j < pts.length; j++) {
+      if (!near(pts[i], pts[j])) continue;
+      bands.set([pts[i].id, pts[j].id].sort().join('|'), [pts[i].id, pts[j].id]);
+      for (let k = j + 1; k < pts.length; k++) {
+        if (near(pts[i], pts[k]) && near(pts[j], pts[k])) triangles.push([pts[i].id, pts[j].id, pts[k].id]);
+      }
+    }
+  }
+  return { bands: [...bands.values()], triangles };
+}

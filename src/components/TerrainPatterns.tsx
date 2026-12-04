@@ -109,7 +109,7 @@ const TILES: Record<Terrain, { ground: string; marks: ReactNode }> = {
 };
 
 export const terrainPatternId = (prefix: string, t: Terrain) => `${prefix}-terrain-${t}`;
-export const roughFilterId = (prefix: string) => `${prefix}-rough`;
+export const blobFilterId = (prefix: string) => `${prefix}-blob`;
 
 /** The textures each kind of place is painted with, and the filter that makes region edges uneven. */
 export function TerrainDefs({ prefix, terrains }: { prefix: string; terrains: Terrain[] }) {
@@ -121,10 +121,13 @@ export function TerrainDefs({ prefix, terrains }: { prefix: string; terrains: Te
           {TILES[t].marks}
         </pattern>
       ))}
-      {/* Wobbles the outline of a region a little, like a hand-drawn map. */}
-      <filter id={roughFilterId(prefix)} x="-10%" y="-10%" width="120%" height="120%">
-        <feTurbulence type="fractalNoise" baseFrequency="0.09" numOctaves="2" seed="7" />
-        <feDisplacementMap in="SourceGraphic" scale="7" xChannelSelector="R" yChannelSelector="G" />
+      {/* Melts nearby shapes into one soft blob (blur, then a sharp cut-off), with a wobbly,
+          hand-drawn edge. Used on the white shapes of a mask. */}
+      <filter id={blobFilterId(prefix)} x="-20%" y="-20%" width="140%" height="140%" colorInterpolationFilters="sRGB">
+        <feGaussianBlur in="SourceGraphic" stdDeviation="9" result="soft" />
+        <feColorMatrix in="soft" type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 14 -6" result="blob" />
+        <feTurbulence type="fractalNoise" baseFrequency="0.06" numOctaves="2" seed="7" result="noise" />
+        <feDisplacementMap in="blob" in2="noise" scale="12" xChannelSelector="R" yChannelSelector="G" />
       </filter>
     </>
   );

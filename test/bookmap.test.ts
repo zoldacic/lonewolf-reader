@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { buildMap, revealMap, terrainRegions } from '../src/lib/bookmap';
+import { buildMap, regionShape, revealMap, terrainRegions } from '../src/lib/bookmap';
 import { parseGamebook } from '../src/lib/gamebook';
 import { BOOKS } from '../src/lib/books';
 
@@ -78,6 +78,20 @@ describe('terrainRegions', () => {
     expect(forest[0].links).toEqual([['sect1', 'sect2'], ['sect2', 'sect3']]);
     expect(forest[0].middle).toBe('sect2');
     expect(r.find((x) => x.terrain === 'cave')!.sections).toEqual(['sect4']);
+  });
+  it('fills in between near sections of a region, not just along its choices', () => {
+    // 1 -> 2 and 1 -> 3, with 2 and 3 side by side in the next row: the gap between 2 and 3 fills in.
+    const m = {
+      nodes: new Map([node('sect1', 0, 0, 'forest'), node('sect2', -34, 56, 'forest'), node('sect3', 34, 56, 'forest')]),
+      edges: new Map([['sect1', ['sect2', 'sect3']]]),
+      directions: new Map(),
+    };
+    const v = revealMap(m, ['sect1', 'sect2', 'sect3'], ['sect1', 'sect2'], 'sect2');
+    const forest = terrainRegions(m, v)[0];
+    expect(forest.links).toHaveLength(2);
+    const shape = regionShape(m, forest);
+    expect(shape.bands.map((x) => [...x].sort().join('>')).sort()).toEqual(['sect1>sect2', 'sect1>sect3', 'sect2>sect3']);
+    expect(shape.triangles).toEqual([['sect1', 'sect2', 'sect3']]);
   });
   it('leaves out sections not explored yet', () => {
     const v = revealMap(map, ['sect1'], ['sect1'], 'sect1');

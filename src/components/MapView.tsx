@@ -1,9 +1,9 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { revealMap, terrainRegions, type BookMap, type NodeState } from '../lib/bookmap';
+import { regionShape, revealMap, terrainRegions, type BookMap, type NodeState } from '../lib/bookmap';
 import type { Gamebook } from '../lib/gamebook';
 import { isDeathSection } from '../lib/gamebook';
 import { TERRAINS, type Terrain } from '../lib/terrain';
-import { roughFilterId, TerrainDefs, terrainPatternId, TerrainSwatch } from './TerrainPatterns';
+import { blobFilterId, TerrainDefs, terrainPatternId, TerrainSwatch } from './TerrainPatterns';
 
 interface Props {
   gb: Gamebook;
@@ -16,6 +16,8 @@ interface Props {
 }
 
 const R = 12;
+/** Half the width of terrain around a section. */
+const PATCH = 26;
 const DIRECTION_NAMES = { N: 'north', NE: 'north-east', E: 'east', SE: 'south-east', S: 'south', SW: 'south-west', W: 'west', NW: 'north-west' } as const;
 const PAD = 28;
 const MIN_SCALE = 0.4;
@@ -132,6 +134,9 @@ export function MapView({ gb, map, explored, path, current }: Props) {
   const terrainOf = (n: (typeof nodes)[number]) => (n.state === 'unknown' ? undefined : n.terrain);
   const terrains = [...new Set(nodes.map(terrainOf).filter((t): t is Terrain => !!t))];
   const regions = terrainRegions(map, view);
+  const layers = terrains
+    .map((terrain) => ({ terrain, regions: regions.filter((r) => r.terrain === terrain) }))
+    .sort((a, b) => b.regions.reduce((n, r) => n + r.sections.length, 0) - a.regions.reduce((n, r) => n + r.sections.length, 0));
   const iconAt = new Set(regions.map((r) => r.middle));
   const explorable = map.nodes.size;
   const seen = [...view.shown.values()].filter((s) => s !== 'unknown').length;
@@ -162,26 +167,32 @@ export function MapView({ gb, map, explored, path, current }: Props) {
             </marker>
             <TerrainDefs prefix={ids} terrains={terrains} />
           </defs>
-          {/* Each region is one shape: its patches and the bands between them are drawn opaque and
-              faded together, so where they overlap they merge instead of getting darker. */}
-          {regions.map((r) => (
-            <g
-              key={`t-${r.middle}`}
-              className={`map-region ${r.terrain}`}
-              fill={`url(#${terrainPatternId(ids, r.terrain)})`}
-              stroke={`url(#${terrainPatternId(ids, r.terrain)})`}
-              filter={`url(#${roughFilterId(ids)})`}
-            >
-              {r.links.map(([a, b]) => {
-                const [p, q] = [map.nodes.get(a)!, map.nodes.get(b)!];
-                return <line key={`${a}|${b}`} x1={p.x} y1={p.y} x2={q.x} y2={q.y} strokeWidth={2 * (R + 6)} />;
-              })}
-              {r.sections.map((id) => {
-                const n = map.nodes.get(id)!;
-                return <circle key={id} cx={n.x} cy={n.y} r={R + 9} />;
-              })}
-            </g>
-          ))}
+          {/* Terrain: for each kind of place, the shapes of its regions are melted into soft blobs
+              (blurred, then cut off sharply) and the texture is painted through them. Larger
+              kinds of place go underneath, so a small cave in a big forest still shows. */}
+          {layers.map(({ terrain, regions: rs }) => {
+            const maskId = `${ids}-mask-${terrain}`;
+            return (
+              <g key={terrain}>
+                <mask id={maskId} maskUnits="userSpaceOnUse" x={minX} y={minY} width={w} height={h}>
+                  <g filter={`url(#${blobFilterId(ids)})`} fill="#fff" stroke="#fff" strokeLinecap="round">
+                    {rs.map((r) => {
+                      const { bands, triangles } = regionShape(map, r);
+                      const at = (id: string) => map.nodes.get(id)!;
+                      return (
+                        <g key={r.middle}>
+                          {triangles.map((t) => <polygon key={t.join('|')} points={t.map((id) => `${at(id).x},${at(id).y}`).join(' ')} strokeWidth={2 * PATCH} strokeLinejoin="round" />)}
+                          {bands.map(([a, b]) => <line key={`${a}|${b}`} x1={at(a).x} y1={at(a).y} x2={at(b).x} y2={at(b).y} strokeWidth={2 * PATCH} />)}
+                          {r.sections.map((id) => <circle key={id} cx={at(id).x} cy={at(id).y} r={PATCH + 4} />)}
+                        </g>
+                      );
+                    })}
+                  </g>
+                </mask>
+                <rect className="map-region" x={minX} y={minY} width={w} height={h} fill={`url(#${terrainPatternId(ids, terrain)})`} mask={`url(#${maskId})`} />
+              </g>
+            );
+          })}
           {view.arrows.map(({ from, to, taken }) => {
             const a = map.nodes.get(from)!;
             const b = map.nodes.get(to)!;
