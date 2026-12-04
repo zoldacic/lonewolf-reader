@@ -12,7 +12,7 @@ import {
   type Enemy, type Gamebook,
 } from '../lib/gamebook';
 import {
-  addBookmark, emptySave, type PickState, exploredOf, goBack, goTo, loadSave, restartSave, removeBookmark, restoreBookmark, writeSave, type BookSave,
+  addBookmark, emptySave, loadSettings, writeSettings, type PickState, type Settings, exploredOf, goBack, goTo, loadSave, restartSave, removeBookmark, restoreBookmark, writeSave, type BookSave,
 } from '../lib/storage';
 import { ActionChart } from './ActionChart';
 import { CharacterSetup } from './CharacterSetup';
@@ -52,6 +52,8 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
   const [reload, setReload] = useState(0);
   const [scrollTo, setScrollTo] = useState<string>();
   const [jump, setJump] = useState('');
+  const [settings, setSettings] = useState<Settings>(() => loadSettings());
+  const changeSettings = (s: Settings) => { setSettings(s); writeSettings(s); };
   // "Previously...": on opening a book part-way through, and on coming back to the app after a while.
   const [recap, setRecap] = useState<{ open: boolean; ago?: string }>(() => {
     const s = loadSave(book.code);
@@ -84,6 +86,14 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
   }, [book.code, reload]);
 
   useEffect(() => writeSave(save), [save]);
+  // Remember where adventures end (a death section, or ENDURANCE at zero), across attempts.
+  useEffect(() => {
+    if (!gb || !isNumberedId(save.section) || save.deaths?.includes(save.section)) return;
+    const el = gb.sections.get(save.section);
+    if ((el && isDeathSection(el)) || (save.character && save.character.endurance <= 0)) {
+      setSave((s) => (s.deaths?.includes(s.section) ? s : { ...s, deaths: [...(s.deaths ?? []), s.section] }));
+    }
+  }, [gb, save.section, save.character?.endurance, save.deaths]);
 
 
   // Before painting, so the new page never shows at the old scroll position.
@@ -264,7 +274,19 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
   }
   const num = sectionNumber(save.section);
   const visited = new Set(save.visited);
+  const choiceMemory = new Map<Element, 'death' | 'explored'>();
   const dead = (section && isDeathSection(section)) || (save.character && save.character.endurance <= 0);
+  // Earlier attempts: where they ended, and where they went (for marking choices).
+  if (settings.pastHints) {
+    const deaths = new Set(save.deaths ?? []);
+    const explored = new Set(exploredOf(save));
+    for (const p of choiceParas) {
+      const target = p.querySelector('a[href^="#"]')?.getAttribute('href')?.slice(1);
+      if (!target || visited.has(target)) continue;
+      if (deaths.has(target)) choiceMemory.set(p, 'death');
+      else if (explored.has(target)) choiceMemory.set(p, 'explored');
+    }
+  }
   const finished = !!section && num !== undefined && !dead && choicesIn(section).length === 0 && num === gb.numberedCount;
   const next = nextBook(book.code);
 
@@ -349,6 +371,7 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
                     visited,
                     choiceChecks,
                     choiceCosts,
+                    choiceMemory,
                     afterParagraph,
                     onOpenTool: openTool,
                     onFight: save.character ? fightFromText : undefined,
@@ -411,6 +434,8 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
           )}
           {tab === 'saves' && (
             <Bookmarks
+              settings={settings}
+              onSettings={changeSettings}
               save={save}
               onAdd={(label) => setSave((s) => addBookmark(s, label))}
               onRestore={(id) => { setScrollTo(undefined); setSave((s) => restoreBookmark(s, id)); }}
@@ -552,8 +577,9 @@ function NoCharacter({ onCreate }: { onCreate: () => void }) {
   );
 }
 
-function Bookmarks({ save, onAdd, onRestore, onRemove, onRestart }: {
+function Bookmarks({ save, onAdd, onRestore, onRemove, onRestart, settings, onSettings }: {
   save: BookSave; onAdd: (label: string) => void; onRestore: (id: string) => void; onRemove: (id: string) => void; onRestart: () => void;
+  settings: Settings; onSettings: (s: Settings) => void;
 }) {
   const [label, setLabel] = useState('');
   return (
@@ -576,6 +602,10 @@ function Bookmarks({ save, onAdd, onRestore, onRemove, onRestart }: {
           </li>
         ))}
       </ul>
+      <label className="setting">
+        <input type="checkbox" checked={settings.pastHints} onChange={(e) => onSettings({ ...settings, pastHints: e.target.checked })} />
+        Mark choices from earlier attempts (☠ where you died, where you’ve been)
+      </label>
       <button type="button" className="danger" onClick={onRestart}>Restart book</button>
     </div>
   );

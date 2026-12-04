@@ -484,3 +484,7 @@ input.small, .stepper input { width: 3.6rem; }
 .recap-story sup { font-family: system-ui, sans-serif; font-size: 0.68rem; opacity: 0.6; margin-right: 0.1rem; }
 .drop-picker { align-items: center; }
 .drop-picker .drop-title { font-size: 0.9rem; margin-right: 0.2rem; }
+.choice-memory { display: block; margin-top: 0.3rem; font-family: system-ui, sans-serif; font-size: 0.78rem; color: #6c5a3c; }
+.choice-memory.death { color: #7a2b22; font-weight: 600; }
+.choice button.deadly { border-color: #a5584d; }
+.setting { display: flex; gap: 0.5rem; align-items: baseline; margin: 1rem 0 0.8rem; font-size: 0.9rem; }

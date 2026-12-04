@@ -32,6 +32,8 @@ export interface BookSave {
   playedAt?: string;
   /** Numbers picked in the text, by section: the pick, which adjustments are on, and the ENDURANCE it cost. */
   picks?: Record<string, PickState>;
+  /** Sections where an adventure ended, in any attempt (kept when the book is restarted). */
+  deaths?: string[];
 }
 
 export interface PickState { roll: number; on: boolean[]; applied?: number }
@@ -81,7 +83,7 @@ export function exploredOf(save: BookSave): string[] {
 
 /** Start the book again: new attempt, same bookmarks, and the map keeps what was explored. */
 export function restartSave(save: BookSave, startSection: string): BookSave {
-  return { ...emptySave(save.code, startSection), bookmarks: save.bookmarks, explored: exploredOf(save) };
+  return { ...emptySave(save.code, startSection), bookmarks: save.bookmarks, explored: exploredOf(save), deaths: save.deaths };
 }
 
 export function goBack(save: BookSave): BookSave {
@@ -109,4 +111,24 @@ export function restoreBookmark(save: BookSave, id: string): BookSave {
 
 export function removeBookmark(save: BookSave, id: string): BookSave {
   return { ...save, bookmarks: save.bookmarks.filter((b) => b.id !== id) };
+}
+
+/** App-wide preferences. */
+export interface Settings {
+  /** Mark choices that led to a death, or were explored, in earlier attempts. */
+  pastHints: boolean;
+}
+
+const SETTINGS = 'lwr.settings';
+
+export function loadSettings(store: Storage = localStorage): Settings {
+  try {
+    return { pastHints: true, ...JSON.parse(store.getItem(SETTINGS) ?? '{}') };
+  } catch {
+    return { pastHints: true };
+  }
+}
+
+export function writeSettings(s: Settings, store: Storage = localStorage): void {
+  store.setItem(SETTINGS, JSON.stringify(s));
 }

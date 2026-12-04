@@ -14,6 +14,8 @@ export interface RenderContext {
   choiceChecks?: Map<Element, ChoiceCheck>;
   /** What taking a choice costs or gives ("pay the innkeeper 2 Gold Crowns"), made when it's taken. */
   choiceCosts?: Map<Element, { effects: ChartEffect[]; label: string }>;
+  /** Choices taken in earlier attempts: one that ended in death, or one explored before. */
+  choiceMemory?: Map<Element, 'death' | 'explored'>;
   /** Opens the app's own Action Chart or Random Number Table instead of the book's printed ones. */
   onOpenTool?: (tool: 'chart' | 'random') => void;
   /** Extra content shown after a paragraph (Action Chart notes). */
@@ -81,7 +83,7 @@ export function renderNode(node: Node, ctx: RenderContext, key: number | string)
         if (locked && !confirm(`${check.label}. Go anyway?`)) return;
         ctx.onNavigate(target, cost?.effects);
       };
-      const classes = [ctx.visited.has(target) && 'visited', locked && 'locked', check?.chosen && 'chosen'].filter(Boolean).join(' ') || undefined;
+      const classes = [ctx.visited.has(target) && 'visited', locked && 'locked', check?.chosen && 'chosen', ctx.choiceMemory?.get(el) === 'death' && 'deadly'].filter(Boolean).join(' ') || undefined;
       return (
         <p key={key} className="choice">
           <button type="button" className={classes} onClick={go} aria-disabled={locked || undefined}>
@@ -89,6 +91,8 @@ export function renderNode(node: Node, ctx: RenderContext, key: number | string)
               n.nodeType === Node.ELEMENT_NODE && (n as Element).tagName === 'A'
                 ? <strong key={i}>{n.textContent}</strong>
                 : renderNode(n, ctx, i))}
+            {ctx.choiceMemory?.get(el) === 'death' && <span className="choice-memory death">☠ This path ended your adventure before</span>}
+            {ctx.choiceMemory?.get(el) === 'explored' && <span className="choice-memory">Explored in an earlier attempt</span>}
             {cost && <span className="choice-cost" title="Made on your Action Chart when you take this choice">📜 {cost.label}</span>}
             {check && (
               <span className={`choice-req ${check.met ? 'met' : 'unmet'}`}>

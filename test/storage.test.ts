@@ -51,3 +51,11 @@ describe('explored sections', () => {
     expect(exploredOf(old)).toEqual(['sect1', 'sect4']);
   });
 });
+
+describe('deaths across attempts', () => {
+  it('keeps where adventures ended when the book is restarted', async () => {
+    const { restartSave: restart, emptySave: empty } = await import('../src/lib/storage');
+    const s = { ...empty('01fftd', 'sect108'), deaths: ['sect108'] };
+    expect(restart(s, 'title').deaths).toEqual(['sect108']);
+  });
+});
