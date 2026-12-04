@@ -85,7 +85,7 @@ export function ChartNote({ effects, character, onChange, onOpenChart, onFixChar
       )}
       {tooMany && (
         <p className="chart-warn" role="alert">
-          ⚠ You now carry {character.weapons.length} Weapons ({character.weapons.join(', ')}), but can only carry {maxWeapons}. Drop one on the Action Chart.
+          ⚠ You now carry {character.weapons.length} Weapons ({[...character.weapons.reduce((m, w) => m.set(w, (m.get(w) ?? 0) + 1), new Map<string, number>())].map(([w, n]) => (n > 1 ? `${w} ×${n}` : w)).join(', ')}), but can only carry {maxWeapons}. Drop one on the Action Chart.
           {onFixChart && <button type="button" onClick={onFixChart}>📜 Action Chart</button>}
         </p>
       )}
