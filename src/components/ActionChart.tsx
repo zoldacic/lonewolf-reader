@@ -44,6 +44,11 @@ export function ActionChart({ character: c, onChange, disciplineInfo, bookCode }
         <div style={{ width: `${Math.round((100 * c.endurance) / Math.max(1, c.maxEndurance))}%` }} />
       </div>
 
+      <ListEditor label="Weapons" items={c.weapons} max={r.maxWeapons} suggestions={WEAPONS} onChange={(v) => set('weapons', v)} />
+      <div className="list-head"><span>Backpack (incl. meals)</span><span className={bp > r.maxBackpack ? 'warn' : 'muted'}>{bp}/{r.maxBackpack}</span></div>
+      <ListEditor label="Backpack items" items={c.backpack} onChange={(v) => set('backpack', v)} />
+      <ListEditor label="Special Items" items={c.specialItems} onChange={(v) => set('specialItems', v)} />
+
       <div className="list-editor">
         <div className="list-head"><span>Disciplines</span><span className="muted">{c.disciplines.length}</span></div>
         <DisciplinePicker
@@ -61,10 +66,6 @@ export function ActionChart({ character: c, onChange, disciplineInfo, bookCode }
       {r.weaponskill && c.disciplines.includes(r.weaponskill.name) && (
         <ListEditor label={`${r.weaponskill.name} weapons`} items={c.skilledWeapons} suggestions={WEAPONS} onChange={(v) => set('skilledWeapons', v)} />
       )}
-      <ListEditor label="Weapons" items={c.weapons} max={r.maxWeapons} suggestions={WEAPONS} onChange={(v) => set('weapons', v)} />
-      <div className="list-head"><span>Backpack (incl. meals)</span><span className={bp > r.maxBackpack ? 'warn' : 'muted'}>{bp}/{r.maxBackpack}</span></div>
-      <ListEditor label="Backpack items" items={c.backpack} onChange={(v) => set('backpack', v)} />
-      <ListEditor label="Special Items" items={c.specialItems} onChange={(v) => set('specialItems', v)} />
       <label className="notes">
         <span>Notes</span>
         <textarea value={c.notes} rows={4} onChange={(e) => set('notes', e.target.value)} />
