@@ -481,6 +481,7 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
               explored={exploredOf(save)}
               path={[...save.history.map((h) => h.section), save.section].filter(isNumberedId)}
               current={save.section}
+              deaths={save.deaths ?? []}
             />
           )}
           {tab === 'saves' && recapOf(gb, save) && (

@@ -526,3 +526,5 @@ input.small, .stepper input { width: 3.6rem; }
 /* A fight already won here. */
 .fight-link.won, .combat-quick button.won { background: #2e4326; border-color: #6c9a4f; color: #cfe6bd; opacity: 1; cursor: default; font-weight: 600; }
 .combat-line .fight-link.won { color: #2f5a22; background: #dcebcf; border-color: #7fa865; }
+/* Died where you are now: the death colour, with the "you are here" ring. */
+.map-node.current.death circle { stroke: #fff6dd; stroke-width: 3; }

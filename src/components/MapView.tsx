@@ -13,6 +13,8 @@ interface Props {
   /** This attempt's route, in order. */
   path: string[];
   current: string;
+  /** Sections where an adventure ended, in any attempt: death sections, and where ENDURANCE ran out. */
+  deaths: string[];
 }
 
 const R = 12;
@@ -25,7 +27,7 @@ const MAX_SCALE = 2.5;
 const STEP = 1.3;
 const clampScale = (x: number) => Math.min(MAX_SCALE, Math.max(MIN_SCALE, x));
 
-export function MapView({ gb, map, explored, path, current }: Props) {
+export function MapView({ gb, map, explored, path, current, deaths }: Props) {
   const view = useMemo(() => revealMap(map, explored, path, current), [map, explored, path, current]);
   const [scale, setScale] = useState(1);
   const ids = useId().replace(/:/g, '');
@@ -142,7 +144,8 @@ export function MapView({ gb, map, explored, path, current }: Props) {
   const seen = [...view.shown.values()].filter((s) => s !== 'unknown').length;
   const cls = (id: string, state: NodeState) => {
     const section = gb.sections.get(id);
-    const extra = state !== 'unknown' && section && isDeathSection(section) ? ' death' : id === finalId && state !== 'unknown' ? ' final' : '';
+    const died = deaths.includes(id) || (!!section && isDeathSection(section));
+    const extra = state !== 'unknown' && died ? ' death' : id === finalId && state !== 'unknown' ? ' final' : '';
     return `map-node ${state}${extra}`;
   };
 
@@ -228,7 +231,7 @@ export function MapView({ gb, map, explored, path, current }: Props) {
           })}
           {nodes.map((n) => (
             <g key={n.id} className={cls(n.id, n.state)} transform={`translate(${n.x},${n.y})`}>
-              <title>{n.state === 'unknown' ? `§${n.number} — not explored yet` : `§${n.number}${n.terrain ? ` — ${TERRAINS[n.terrain].label.toLowerCase()}` : ''}`}</title>
+              <title>{n.state === 'unknown' ? `§${n.number} — not explored yet` : `§${n.number}${deaths.includes(n.id) ? ' — you died here' : ''}${n.terrain ? ` — ${TERRAINS[n.terrain].label.toLowerCase()}` : ''}`}</title>
               <circle r={R} />
               <text dy="0.35em">{n.number}</text>
               {terrainOf(n) && iconAt.has(n.id) && <text className="map-terrain-icon" x={R - 1} y={-R + 2}>{TERRAINS[terrainOf(n)!].icon}</text>}
