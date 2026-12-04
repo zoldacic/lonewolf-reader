@@ -8,6 +8,8 @@ export interface ChoiceCheck {
   met: boolean;
   /** What to show, e.g. "You have Tracking" or "Requires Tracking, which you don't have". */
   label: string;
+  /** The one to take, e.g. the choice a picked number leads to. */
+  chosen?: boolean;
 }
 
 /** Every discipline name in every series, longest first so "Grand Huntmastery" wins over "Huntmastery". */

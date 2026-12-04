@@ -1,0 +1,48 @@
+import { describe, expect, it } from 'vitest';
+import { modifierApplies, numberRange, pickTotal, randomPick } from '../src/lib/randompick';
+import { newCharacter } from '../src/lib/character';
+
+const section = (paras: string[], choices: string[]) => {
+  const div = document.createElement('div');
+  div.innerHTML = paras.map((p) => `<p>${p}</p>`).join('') + choices.map((c) => `<p class="choice">${c}</p>`).join('');
+  return div;
+};
+const values = (text: string) => [-2, -1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].filter((n) => numberRange(text)?.test(n));
+
+describe('Random Number Table choices', () => {
+  it('reads the ranges choices give', () => {
+    expect(values('If the number you have picked is 0–4, turn to 23.')).toEqual([0, 1, 2, 3, 4]);
+    expect(values('If your total score is now 7 or higher, turn to 165.')).toEqual([7, 8, 9, 10, 11, 12]);
+    expect(values('If your total is now 3 or less, turn to 2.')).toEqual([-2, -1, 0, 1, 2, 3]);
+    expect(values('If you have picked 0–1, turn to 53.')).toEqual([0, 1]);
+    expect(values('If the number is 0, turn to 312.')).toEqual([0]);
+    expect(values('If your total is now −2–1, turn to 9.')).toEqual([-2, -1, 0, 1]);
+    expect(values('If the number you have picked is even (i.e. 0, 2, 4, 6, or 8), turn to 4.')).toEqual([-2, 0, 2, 4, 6, 8, 10, 12]);
+    expect(numberRange('If you have the Kai Discipline of Sixth Sense, turn to 96.')).toBeUndefined();
+    expect(numberRange('If you have 10 or more ENDURANCE points left, turn to 4.')).toBeUndefined();
+  });
+  it('finds the pick, its adjustments and 0 = 10', () => {
+    const pick = randomPick(section(
+      ['Pick a number from the Random Number Table (0 = 10). If you have the Kai Discipline of Sixth Sense, you may add 2 to this number.'],
+      ['If your total is now 1–5, turn to 10.', 'If it is 6 or higher, turn to 20.'],
+    ))!;
+    expect(pick.zeroIsTen).toBe(true);
+    expect(pick.modifiers).toEqual([{ delta: 2, text: 'If you have the Kai Discipline of Sixth Sense, you may add 2 to this number.' }]);
+    expect(pick.ranges.map((r) => r?.label)).toEqual(['1–5', '6 or higher']);
+    expect(pickTotal(pick, 0, [true])).toBe(12);
+    expect(pickTotal(pick, 3, [false])).toBe(3);
+    expect(randomPick(section(['Pick a number from the Random Number Table.'], ['If you survive, turn to 3.']))).toBeUndefined();
+  });
+  it('tells whether adjustments apply', () => {
+    const c = { ...newCharacter('kai', 15, 25), disciplines: ['Sixth Sense'], endurance: 7 };
+    expect(modifierApplies('If you have the Kai Discipline of Sixth Sense, you may add 2 to this number.', c)).toBe(true);
+    expect(modifierApplies('If you have the Kai Discipline of Hunting, add 2 to the number you have picked.', c)).toBe(false);
+    expect(modifierApplies('If your current ENDURANCE point total is less than 10, deduct 2 from the number that you have picked.', c)).toBe(true);
+    expect(modifierApplies('If your current ENDURANCE points score is 10 or higher, add 1 to the number you have picked.', c)).toBe(false);
+    expect(modifierApplies('Now add 2 to the number you have picked.', c)).toBe(true);
+    expect(modifierApplies('If at any time you have smeared Baknar oil into your skin, add 2 to the number you have picked.', c)).toBeUndefined();
+    expect(modifierApplies('If you have completed the Lore-circle of Solaris, add 2 to the number you have picked.', c)).toBeUndefined();
+    const bow = { ...newCharacter('magnakai', 15, 25), disciplines: ['Weaponmastery'], skilledWeapons: ['Sword'] };
+    expect(modifierApplies('If you have the Magnakai Discipline of Weaponmastery with Bow, add 2 to the number you have picked.', bow)).toBe(false);
+  });
+});

@@ -77,7 +77,7 @@ export function renderNode(node: Node, ctx: RenderContext, key: number | string)
         if (locked && !confirm(`${check.label}. Go anyway?`)) return;
         ctx.onNavigate(target);
       };
-      const classes = [ctx.visited.has(target) && 'visited', locked && 'locked'].filter(Boolean).join(' ') || undefined;
+      const classes = [ctx.visited.has(target) && 'visited', locked && 'locked', check?.chosen && 'chosen'].filter(Boolean).join(' ') || undefined;
       return (
         <p key={key} className="choice">
           <button type="button" className={classes} onClick={go} aria-disabled={locked || undefined}>
@@ -87,7 +87,7 @@ export function renderNode(node: Node, ctx: RenderContext, key: number | string)
                 : renderNode(n, ctx, i))}
             {check && (
               <span className={`choice-req ${check.met ? 'met' : 'unmet'}`}>
-                {check.met ? '✓ ' : '🔒 '}{check.label}
+                {check.chosen ? '🎲 ' : check.met ? '✓ ' : '🔒 '}{check.label}
               </span>
             )}
           </button>

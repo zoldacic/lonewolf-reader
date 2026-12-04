@@ -20,6 +20,8 @@ import { CombatPanel } from './CombatPanel';
 import { CombatScreen } from './CombatScreen';
 import { enemyArt } from '../lib/enemyart';
 import { RandomNumber } from './RandomNumber';
+import { RandomPickBox } from './RandomPickBox';
+import { modifierApplies, pickTotal, randomPick } from '../lib/randompick';
 import { BookContent } from './BookContent';
 import { MapView } from './MapView';
 import { buildMap } from '../lib/bookmap';
@@ -48,6 +50,8 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
   const [reload, setReload] = useState(0);
   const [scrollTo, setScrollTo] = useState<string>();
   const [jump, setJump] = useState('');
+  // Numbers picked in the text ("Pick a number from the Random Number Table"), by section.
+  const [picks, setPicks] = useState<Record<string, { roll: number; on: boolean[] }>>({});
 
   useEffect(() => {
     let live = true;
@@ -117,6 +121,8 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
     }
     setFight(undefined);
     setScrollTo(target === idref ? undefined : idref);
+    // Arriving again means picking again.
+    setPicks((p) => { if (!(target in p)) return p; const n = { ...p }; delete n[target]; return n; });
     setSave((s) => {
       let character = s.character;
       const section = gb.sections.get(target);
@@ -178,6 +184,34 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
     const check = checkChoice(c, save.character);
     if (check) choiceChecks.set(choiceParas[i], check);
   });
+  // "If the number you have picked is 0–4, turn to 23": once picked, the choice it leads to.
+  const pick = section && isNumberedId(save.section) ? randomPick(section) : undefined;
+  if (pick) {
+    const applies = pick.modifiers.map((m) => modifierApplies(m.text, save.character));
+    const state = picks[save.section];
+    const id = save.section;
+    const box = (
+      <RandomPickBox
+        key={`pick-${id}`}
+        pick={pick}
+        state={state}
+        applies={applies}
+        onRoll={(roll) => setPicks((p) => ({ ...p, [id]: { roll, on: applies.map((a) => a === true) } }))}
+        onToggle={(i) => setPicks((p) => (p[id] ? { ...p, [id]: { ...p[id], on: p[id].on.map((v, j) => (j === i ? !v : v)) } } : p))}
+      />
+    );
+    const note = afterParagraph.get(pick.paragraph);
+    afterParagraph.set(pick.paragraph, note ? <>{note}{box}</> : box);
+    if (state) {
+      const total = pickTotal(pick, state.roll, state.on);
+      const what = pick.modifiers.length ? 'total' : 'number';
+      pick.ranges.forEach((r, i) => {
+        if (!r || !choiceParas[i]) return;
+        const met = r.test(total);
+        choiceChecks.set(choiceParas[i], { met, chosen: met, label: met ? `Your ${what} ${total} is ${r.label}` : `Your ${what} is ${total}, not ${r.label}` });
+      });
+    }
+  }
   const num = sectionNumber(save.section);
   const visited = new Set(save.visited);
   const dead = (section && isDeathSection(section)) || (save.character && save.character.endurance <= 0);
