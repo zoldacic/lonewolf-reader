@@ -29,6 +29,10 @@ describe('Action Chart changes in the text', () => {
     expect(effects('You slip the Sash into your belt (mark this on your Action Chart as a Special Item).'))
       .not.toContainEqual(expect.objectContaining({ item: 'Belt' }));
   });
+  it('adds the thing the paragraph is about, not a place, past a footnote mark (Book 2, §103)', () => {
+    expect(effects('Laumspur is a delicious herb, much sought after in the Lastlands for its healing properties. You have picked enough for one Meal. Eating this meal will restore 3 ENDURANCE points to your total.<sup><a href="#sect103-1-foot">4</a></sup> (Remember to add this to your Action Chart if you possess a Backpack. Otherwise you must consume it now or abandon it.) You wrap the herb up, and return to the coach with the other passengers.'))
+      .toEqual([{ kind: 'add', item: 'Laumspur', slot: 'backpack', optional: true }]);
+  });
   it('offers items the reader may take', () => {
     expect(effects('If you wish to take this Silver Rod, mark it on your Action Chart as a Special Item which you carry tucked through your belt.'))
       .toEqual([{ kind: 'add', item: 'Silver Rod', slot: 'specialItems', optional: true }]);

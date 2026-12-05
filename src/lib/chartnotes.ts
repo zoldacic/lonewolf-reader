@@ -52,7 +52,8 @@ function sentencesOf(text: string): string[] {
     .replace(/\b(e\.g|i\.e|etc)\./gi, (m) => m.replace(/\./g, '․'))
     .split(/(?<=[.!?])\s+|(?<=\))\s+(?=\p{Lu})|\s+(?=\()/u)
     .map((s) => s.replace(/․/g, '.').replace(/^\(|\)$/g, '').trim())
-    .filter(Boolean);
+    // A footnote mark on its own ("...to your total. 4 (Remember to add this...") isn't a sentence.
+    .filter((s) => s && !/^\d+$/.test(s));
 }
 
 /** Item names in a phrase, e.g. "the Nza’pok Amulet, the Künae Ring, and the Scarab" -> three names. */
@@ -68,7 +69,12 @@ function namesIn(s: string): string[] {
 /** The last item named before this sentence, for "mark it on your Action Chart". */
 function lastNamed(before: string[]): string | undefined {
   for (let i = before.length - 1; i >= Math.max(0, before.length - 3); i--) {
-    const names = namesIn(before[i]);
+    // Places aren't things to carry: "much sought after in the Lastlands".
+    const things = namesIn(before[i]).filter((n) => !new RegExp(`\\b(?:in|into|to|from|across|through|towards?|near)\\s+the\\s+${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`).test(before[i]));
+    // What the sentence is about: "Laumspur is a delicious herb".
+    const subject = new RegExp(`^(${NAME})\\s+(?:is|are)\\s+(?:a|an|the)\\b`, 'u').exec(before[i])?.[1]?.replace(/^(?:The|A|An)\s+/, '');
+    const isThing = subject && !GENERIC.test(subject) && !/^(There|Here|It|This|That|These|Those|He|She|They|You|We|What|Which|Who)$/.test(subject);
+    const names = isThing && !things.includes(subject) ? [subject, ...things] : things;
     if (names.length) return names.length === 1 ? names[0] : undefined;
   }
   return undefined;
