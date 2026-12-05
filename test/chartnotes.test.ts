@@ -23,6 +23,12 @@ describe('Action Chart changes in the text', () => {
       .toEqual([{ kind: 'add', item: 'Meal', slot: 'meals', optional: false }, { kind: 'add', item: 'Meal', slot: 'meals', optional: false }]);
     expect(effects('You must now eat one Meal. Mark this on your Action Chart.')).toEqual([{ kind: 'meal', count: 1, loss: 3, hunting: true, optional: true }]);
   });
+  it('adds a thing named in lower case just before "(mark this…)" (Book 2, §10)', () => {
+    expect(effects('You pocket the ticket (mark this as a Special Item on your Action Chart) and the man takes you to a coach that is waiting near the east gate of the seaport.'))
+      .toEqual([{ kind: 'add', item: 'Ticket', slot: 'specialItems', optional: false }]);
+    expect(effects('You slip the Sash into your belt (mark this on your Action Chart as a Special Item).'))
+      .not.toContainEqual(expect.objectContaining({ item: 'Belt' }));
+  });
   it('offers items the reader may take', () => {
     expect(effects('If you wish to take this Silver Rod, mark it on your Action Chart as a Special Item which you carry tucked through your belt.'))
       .toEqual([{ kind: 'add', item: 'Silver Rod', slot: 'specialItems', optional: true }]);

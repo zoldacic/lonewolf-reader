@@ -116,6 +116,12 @@ function itemEffects(sentence: string, before: string[], optionalContext: boolea
   if (/\b(them|these|those|any|all|either)\b/i.test(s)) return [];
   const asName = new RegExp(`\\bas\\s+(${NAME})`, 'u').exec(s)?.[1];
   let item: string | undefined = namesIn(s)[0] ?? (asName && !GENERIC.test(asName) ? asName : undefined);
+  // "You pocket the ticket (mark this as a Special Item on your Action Chart)": the thing just before.
+  // (Not "...in your belt (mark this...)": that's where it goes.)
+  // (The bracket starts a sentence of its own, so the thing ends the one before.)
+  const joined = /^\(/.test(s) ? `${before.at(-1) ?? ''} ${s}` : /^[^(]*\)/.test(s) ? `${before.at(-1) ?? ''} (${s}` : s;
+  const just = /\b(?:the|a|an)\s+((?:[a-z][a-z-]*\s+){0,2}[a-z][a-z-]*)\s*\(\s*(?:mark|record|note)\s+(?:this|it)\b/.exec(joined)?.[1];
+  if (!item && just) item = just.replace(/\b[a-z]/g, (c) => c.toUpperCase());
   if (!item && /\b(it|this)\b/i.test(s)) item = lastNamed(before);
   if (!item) return [];
   // "the Crystal Star", named in full earlier as "a small Crystal Star Pendant".
