@@ -602,7 +602,9 @@ export function choiceEffects(text: string, fee?: number): ChartEffect[] {
   if (/\b(not|unable|cannot|can['’]t|refuse|decline|without)\b/i.test(t.split(/\bturn(?:ing)? to\b/i)[0])) return out;
   // "If you accept the offer": the fee named earlier in the section.
   if (fee && acceptsFee(t)) out.push({ kind: 'gold', delta: -fee, optional: false });
-  const pay = new RegExp(`\\b(?:pay|give|hand over|hand|spend|erase|offer)\\b[^.;]*?\\b(${NUM})\\s+Gold Crowns?\\b`, 'i').exec(t);
+  // "If you have 20 Gold Crowns and wish to purchase a ticket": the sum you need is the price.
+  const pay = new RegExp(`\\b(?:pay|give|hand over|hand|spend|erase|offer)\\b[^.;]*?\\b(${NUM})\\s+Gold Crowns?\\b`, 'i').exec(t)
+    ?? new RegExp(`\\b(?:have|possess)\\s+(${NUM})\\s+Gold Crowns?\\s+and\\s+(?:wish|want|choose|decide)\\s+to\\s+(?:buy|purchase)\\b`, 'i').exec(t);
   // "If you give them less than three Gold Crowns", "deduct the appropriate amount": not a set price.
   if (out.length) { /* the fee */ } else if (pay && !/=|\b(less than|more than|or more|or less|appropriate|any)\b/i.test(t)) out.push({ kind: 'gold', delta: -(toNumber(pay[1]) ?? 0), optional: false });
   else if (/\b(?:pay|give|hand over|hand)\b[^.;]*\ball (?:of )?your Gold Crowns\b/i.test(t)) out.push({ kind: 'gold', delta: -MAX_GOLD, optional: false });

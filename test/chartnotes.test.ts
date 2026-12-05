@@ -205,6 +205,13 @@ describe('what choices cost', () => {
     expect(acceptsOffer('If you wish to leave the shop, turn to 186.')).toBe(false);
   });
 
+  it('charges the price when you need the Crowns to buy something (Book 2, §136)', () => {
+    expect(choiceEffects('If you have 20 Gold Crowns and wish to purchase a ticket, turn to 10.', 20)).toEqual([{ kind: 'gold', delta: -20, optional: false }]);
+    expect(choiceEffects('If you do not have enough money for the fare, turn to 238.', 20)).toEqual([]);
+    // Book 21, §183 takes the Crowns itself.
+    expect(choiceEffects('If you possess 3 Gold Crowns and wish to stay here for the night, turn to 183.')).toEqual([]);
+  });
+
   it('charges the fee named in the story to a choice that accepts it (Book 1, §46)', () => {
     const fee = feeIn('A cloaked man approaches you and offers to row you and your horse across the lake for a fee of 2 Gold Crowns.');
     expect(fee).toBe(2);
