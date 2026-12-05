@@ -554,12 +554,12 @@ export function enduranceDeltaIn(text: string): number {
   return sum;
 }
 
-const FEE = new RegExp(`\\b(?:(?:fee|price|charge|cost|toll|fare|payment)\\s+(?:of|is|will be)|(?:asks?|demands?|charges?)\\s+(?:you\\s+)?|in return for)\\s+(${NUM})\\s+Gold Crowns?\\b|\\boffers?\\b[^.]*?\\bfor (?:a fee of )?(${NUM})\\s+Gold Crowns?\\b`, 'i');
+const FEE = new RegExp(`\\b(?:(?:fee|price|charge|cost|toll|fare|payment)\\s+(?:of|is|will be)|(?:asks?|demands?|charges?)(?:\\s+you)?(?:\\s+for)?|in return for)\\s+(${NUM})\\s+Gold Crowns?\\b|\\boffers?\\b[^.]*?\\bfor (?:a fee of )?(${NUM})\\s+Gold Crowns?\\b|\\bfor\\s+(${NUM})\\s+Gold Crowns?,?\\s+(?:I|I['’]ll|we|we['’]ll|he|she|they)\\b`, 'i');
 
 /** A price the story names for a service: "offers to row you across the lake for a fee of 2 Gold Crowns". */
 export function feeIn(text: string): number | undefined {
   const m = FEE.exec(clean(text));
-  return m ? toNumber(m[1] ?? m[2]) : undefined;
+  return m ? toNumber(m[1] ?? m[2] ?? m[3]) : undefined;
 }
 
 /** A choice that takes up that offer without naming the sum: "If you accept the offer", "pay the toll". */

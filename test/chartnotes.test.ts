@@ -198,6 +198,16 @@ describe('what choices cost', () => {
     expect(choiceEffects('If you wish to accept the old woman’s offer, turn to 69.', feeIn('She will tell you the secrets of your future in return for 1 Gold Crown.'))).toEqual([{ kind: 'gold', delta: -1, optional: false }]);
     expect(acceptsFee('If you have the Kai Discipline of Sixth Sense, turn to 296.')).toBe(false);
     expect(feeIn('You find 2 Gold Crowns in his pocket.')).toBeUndefined();
+    // Book 2, §217.
+    const tip = feeIn('‘The coach station. A coach leaves for Port Bax this afternoon. For a Gold Crown I’ll tell you how to get there.’');
+    expect(tip).toBe(1);
+    expect(choiceEffects('If you wish to pay him, remember to mark it on your Action Chart and turn to 199.', tip)).toEqual([{ kind: 'gold', delta: -1, optional: false }]);
+    expect(choiceEffects('If you wish to leave the inn now, turn to 143.', tip)).toEqual([]);
+    // Book 2, §195.
+    const toll = feeIn('The Szall demands one Gold Crown from each passenger before the coach will be allowed to pass.');
+    expect(toll).toBe(1);
+    expect(choiceEffects('If you have enough gold to pay the toll, do so and continue on your journey by turning to 249.', toll)).toEqual([{ kind: 'gold', delta: -1, optional: false }]);
+    expect(choiceEffects('If you have no money, turn to 50.', toll)).toEqual([]);
   });
 
   it('reads payments, ENDURANCE and Meals', () => {
