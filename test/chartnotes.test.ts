@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { acceptsFee, acceptsOffer, feeIn, goldOfferIn, applyEffect, arrivalEffects, chartEffects, choiceEffects, enduranceDeltaIn, huntingDiscipline, isApplied, offeredItems } from '../src/lib/chartnotes';
+import { acceptsFee, acceptsOffer, declinesFee, feeIn, goldOfferIn, applyEffect, arrivalEffects, chartEffects, choiceEffects, enduranceDeltaIn, huntingDiscipline, isApplied, offeredItems } from '../src/lib/chartnotes';
 import { newCharacter } from '../src/lib/character';
 
 const section = (...paras: string[]) => {
@@ -203,6 +203,19 @@ describe('what choices cost', () => {
     expect(goldOfferIn('A cloaked man offers to row you across the lake for a fee of 2 Gold Crowns.')).toBeUndefined();
     expect(acceptsOffer('If you wish to accept her offer, turn to 165.')).toBe(true);
     expect(acceptsOffer('If you wish to leave the shop, turn to 186.')).toBe(false);
+  });
+
+  it('charges a room that "costs" Crowns to the choice that pays for it (Book 2, §168)', () => {
+    const fee = feeIn('There is only one inn at the village, a tavern known as the Forlorn Hope. Its state of disrepair is typical of all the other hovels in this poor sea village. A room for the night costs 1 Gold Crown.');
+    expect(fee).toBe(1);
+    expect(acceptsFee('If you can pay for the room, turn to 314.')).toBe(true);
+    expect(choiceEffects('If you can pay for the room, turn to 314.', fee)).toEqual([{ kind: 'gold', delta: -1, optional: false }]);
+    expect(choiceEffects('If you cannot, turn to 25.', fee)).toEqual([]);
+    expect(declinesFee('If you cannot, turn to 25.')).toBe(true);
+    expect(declinesFee('If you do not have enough money for the fare, turn to 238.')).toBe(true);
+    // Open to anyone who'd rather not.
+    expect(declinesFee('If you cannot afford the charge, or if you choose not to pay it, turn instead to 234.')).toBe(false);
+    expect(declinesFee('If you wish to leave, turn to 2.')).toBe(false);
   });
 
   it('charges the price when you need the Crowns to buy something (Book 2, §136)', () => {

@@ -5,7 +5,7 @@ import type { Character } from '../lib/character';
 import { healOnArrival } from '../lib/healing';
 import { RULES } from '../lib/rules';
 import { checkChoice, sectionConditions, type ChoiceCheck } from '../lib/choices';
-import { acceptsFee, acceptsOffer, applyEffect, goldOfferIn, arrivalEffects, chartEffects, choiceEffects, describe, feeIn, huntingDiscipline, OFFER, offeredItems, type ChartEffect } from '../lib/chartnotes';
+import { acceptsFee, acceptsOffer, declinesFee, applyEffect, goldOfferIn, arrivalEffects, chartEffects, choiceEffects, describe, feeIn, huntingDiscipline, OFFER, offeredItems, type ChartEffect } from '../lib/chartnotes';
 import { ChartNote } from './ChartNote';
 import { bookEquipment } from '../lib/equipment';
 import {
@@ -310,11 +310,22 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
       }
     }
   }
-  // "If you accept the offer": can you pay the fee?
+  // "If you accept the offer": can you pay the fee? And "If you cannot" is only for those who can't.
+  let feeAsked: number | undefined;
   for (const p of choiceParas) {
     const cost = choiceCosts.get(p)?.effects.find((e) => e.kind === 'gold' && e.delta < 0);
-    if (cost?.kind === 'gold' && !choiceChecks.has(p) && acceptsFee(p.textContent ?? '')) {
+    if (cost?.kind !== 'gold') continue;
+    feeAsked ??= -cost.delta;
+    if (acceptsFee(p.textContent ?? '')) {
+      if (choiceChecks.has(p)) continue;
       const check = checkChoice({ kind: 'gold', min: -cost.delta }, save.character);
+      if (check) choiceChecks.set(p, check);
+    }
+  }
+  if (feeAsked) {
+    for (const p of choiceParas) {
+      if (choiceChecks.has(p) || !declinesFee(p.textContent ?? '')) continue;
+      const check = checkChoice({ kind: 'gold', max: feeAsked - 1 }, save.character);
       if (check) choiceChecks.set(p, check);
     }
   }
