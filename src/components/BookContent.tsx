@@ -1,5 +1,5 @@
 import { Fragment, type ReactNode } from 'react';
-import { parseCombatText, type Enemy } from '../lib/gamebook';
+import { choiceLink, parseCombatText, type Enemy } from '../lib/gamebook';
 import { illustrationUrl } from '../lib/aon';
 import type { ChoiceCheck } from '../lib/choices';
 import type { ChartEffect } from '../lib/chartnotes';
@@ -76,7 +76,8 @@ export function renderNode(node: Node, ctx: RenderContext, key: number | string)
   const id = el.getAttribute('id') ?? undefined;
 
   if (tag === 'p' && /\bchoice\b/.test(cls)) {
-    const target = el.querySelector('a[href^="#"]')?.getAttribute('href')?.slice(1);
+    const link = choiceLink(el);
+    const target = link?.getAttribute('href')?.slice(1);
     if (target) {
       const check = ctx.choiceChecks?.get(el);
       const locked = check && !check.met;
@@ -90,9 +91,12 @@ export function renderNode(node: Node, ctx: RenderContext, key: number | string)
         <p key={key} className="choice">
           <button type="button" className={classes} onClick={go} aria-disabled={locked || undefined}>
             {Array.from(el.childNodes).map((n, i) =>
-              n.nodeType === Node.ELEMENT_NODE && (n as Element).tagName === 'A'
+              n === link
                 ? <strong key={i}>{n.textContent}</strong>
-                : renderNode(n, ctx, i))}
+                // Any other link ("your Action Chart") is plain text: the whole button is the choice.
+                : n.nodeType === Node.ELEMENT_NODE && (n as Element).tagName === 'A'
+                  ? <span key={i}>{n.textContent}</span>
+                  : renderNode(n, ctx, i))}
             {ctx.choiceMemory?.get(el) === 'death' && <span className="choice-memory death">☠ This path ended your adventure before</span>}
             {ctx.choiceMemory?.get(el) === 'explored' && <span className="choice-memory">Explored in an earlier attempt</span>}
             {cost && <span className="choice-cost" title="Made on your Action Chart when you take this choice">📜 {cost.label}</span>}

@@ -9,7 +9,7 @@ import { acceptsFee, applyEffect, arrivalEffects, chartEffects, choiceEffects, d
 import { ChartNote } from './ChartNote';
 import { bookEquipment } from '../lib/equipment';
 import {
-  choicesIn, combatSkillHints, combatsIn, doubleEnemyLoss, immuneTo, disciplineInfo, isDeathSection, isNumberedId, parseGamebook, sectionNumber,
+  choicesIn, choiceTarget, combatSkillHints, combatsIn, doubleEnemyLoss, immuneTo, disciplineInfo, isDeathSection, isNumberedId, parseGamebook, sectionNumber,
   type Enemy, type Gamebook,
 } from '../lib/gamebook';
 import {
@@ -355,7 +355,7 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
     const deaths = new Set(save.deaths ?? []);
     const explored = new Set(exploredOf(save));
     for (const p of choiceParas) {
-      const target = p.querySelector('a[href^="#"]')?.getAttribute('href')?.slice(1);
+      const target = choiceTarget(p);
       if (!target || visited.has(target)) continue;
       if (deaths.has(target)) choiceMemory.set(p, 'death');
       else if (explored.has(target)) choiceMemory.set(p, 'explored');

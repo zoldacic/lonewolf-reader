@@ -166,11 +166,25 @@ export function combatsIn(section: Element): Enemy[] {
     .filter((e): e is Enemy => !!e);
 }
 
+/**
+ * The link a choice leads by: its "turn to 199", not an "Action Chart" link earlier in the sentence
+ * ("If you wish to pay him, remember to mark it on your Action Chart and turn to 199").
+ */
+export function choiceLink(choice: Element): Element | undefined {
+  const links = Array.from(choice.querySelectorAll('a[href^="#"]')).filter((a) => a.getAttribute('href')!.length > 1);
+  return links.find((a) => /^#sect\d+$/.test(a.getAttribute('href')!)) ?? links.at(-1);
+}
+
+/** Where a choice leads, as a section id or anchor. */
+export function choiceTarget(choice: Element): string | undefined {
+  return choiceLink(choice)?.getAttribute('href')?.slice(1);
+}
+
 /** Section ids that a section's choices lead to. */
 export function choicesIn(section: Element): string[] {
-  return Array.from(section.querySelectorAll('.choice a[href^="#"]'))
-    .map((a) => a.getAttribute('href')!.slice(1))
-    .filter(Boolean);
+  return Array.from(section.querySelectorAll('.choice'))
+    .map(choiceTarget)
+    .filter((t): t is string => !!t);
 }
 
 export function isDeathSection(section: Element): boolean {

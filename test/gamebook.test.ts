@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
-  choicesIn, combatsIn, disciplineInfo, isDeathSection, looksLikeBook, parseCombatText, parseGamebook,
+  choicesIn, choiceTarget, combatsIn, disciplineInfo, isDeathSection, looksLikeBook, parseCombatText, parseGamebook,
 } from '../src/lib/gamebook';
 import { RULES } from '../src/lib/rules';
 import { BOOKS, bookFromHtml } from '../src/lib/books';
@@ -38,6 +38,13 @@ describe('parseGamebook (xhtml-simple edition)', () => {
 
   it('decodes HTML entities', () => {
     expect(gb.sections.get('gamerulz')!.textContent).toContain('Lone Wolf’s skills—choose five.');
+  });
+
+  it('leads a choice by its "turn to", not an Action Chart link before it (Book 2, §217)', () => {
+    const div = document.createElement('div');
+    div.innerHTML = '<p class="choice">If you wish to pay him, remember to mark it on your <a href="#action">Action Chart</a> and <a href="#sect199">turn to 199</a>.</p><p class="choice">If you wish to leave the inn now, <a href="#sect143">turn to 143</a>.</p>';
+    expect(choiceTarget(div.firstElementChild!)).toBe('sect199');
+    expect(choicesIn(div)).toEqual(['sect199', 'sect143']);
   });
 
   it('extracts choices, combats and death sections', () => {

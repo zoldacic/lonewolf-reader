@@ -1,7 +1,7 @@
 // A map of a book's numbered sections: one node per section, an arrow for each choice.
 // The layout is computed from the book alone (no randomness), so the same book always
 // gives the same map; what is shown of it depends on how far the reader has explored.
-import { choicesIn, isNumberedId, sectionNumber, type Gamebook } from './gamebook';
+import { choicesIn, choiceTarget, isNumberedId, sectionNumber, type Gamebook } from './gamebook';
 import { choiceDirection, DIRECTION_X, sectionTerrain, type Direction, type Terrain } from './terrain';
 
 export const DX = 34; // horizontal distance between neighbours in a row
@@ -40,7 +40,7 @@ export function buildMap(gb: Gamebook): BookMap {
       .filter((t): t is string => !!t && isNumberedId(t) && gb.sections.has(t) && t !== id);
     edges.set(id, [...new Set(targets)]);
     for (const p of Array.from(section.querySelectorAll('p.choice'))) {
-      const to = target(p.querySelector('a[href^="#"]')?.getAttribute('href')?.slice(1));
+      const to = target(choiceTarget(p));
       if (!to || !targets.includes(to) || pull.has(`${id}>${to}`)) continue;
       const { dir, side } = choiceDirection(p.textContent ?? '');
       if (dir) directions.set(`${id}>${to}`, dir);
