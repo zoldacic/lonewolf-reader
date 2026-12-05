@@ -64,6 +64,22 @@ describe('item conditions', () => {
     // No items on the chart at all: the reader isn't tracking them.
     expect(check('If you possess a Rope, turn to 211.', kai)).toBeUndefined();
   });
+  it('reads a lower-case thing that is the whole condition (Book 2, §39)', () => {
+    const ticket = { ...kai, specialItems: ['Seal of Hammerdal', 'Ticket'] };
+    const none = { ...kai, specialItems: ['Seal of Hammerdal'] };
+    const have = 'If you have a ticket for the journey to Port Bax, turn to 346.';
+    const not = 'If you do not have a ticket, turn to 156.';
+    expect(choiceCondition(have)).toEqual({ kind: 'item', names: ['Ticket'], all: false, negated: false });
+    expect(checkChoice(choiceCondition(have), ticket)).toEqual({ met: true, label: 'You have Ticket' });
+    expect(checkChoice(choiceCondition(not), ticket)?.met).toBe(false);
+    expect(checkChoice(choiceCondition(have), none)?.met).toBe(false);
+    expect(checkChoice(choiceCondition(not), none)?.met).toBe(true);
+    expect(checkChoice(choiceCondition('If you do not have a pass, you will be refused entry to the harbour. Turn to 2.'), { ...kai, specialItems: ['Red Pass'] })?.met).toBe(false);
+    // A kind of thing, or more than the thing itself.
+    expect(choiceCondition('If you have a sword, turn to 12.')).toBeUndefined();
+    expect(choiceCondition('If you possess a musical instrument, turn to 12.')).toBeUndefined();
+    expect(choiceCondition('If you wish to tell them that you do not have a pass, turn to 12.')).toBeUndefined();
+  });
   it('matches item names loosely', () => {
     expect(hasItem(['Gaoler’s Keys'], "Gaoler's Key")).toBe(true);
     expect(hasItem(['2 Potions of Laumspur'], 'Potion of Laumspur')).toBe(true);

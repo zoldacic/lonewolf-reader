@@ -55,11 +55,23 @@ const ITEM = new RegExp(`\\b(?:possess|have|has|carrying|carry|own)\\s+(?:(no|ne
 /** Capitalised words that aren't items. */
 const NOT_ITEM = /\b(Gold|Crowns?|Lune|Ren|Kika|Nobles?|Special Items?|Backpack Items?|Weapons?|Kai|Magnakai|Discipline|Disciplines|Lone Wolf|Grand|Master|Lore-circle|Weaponmastery|Weaponskill)\b/;
 
+/**
+ * "If you have a ticket for the journey to Port Bax", "If you do not have a pass": one thing, written in lower
+ * case. Only when it is the whole condition, and not a kind of thing ("a sword" may be a Broadsword).
+ */
+const LOWER_ITEM = /^\s*if you (do not |don['’]t )?(?:have|possess) (?:a|an) ([a-z]+)\s*(?:,|\bfor\b|$)/i;
+const NOT_LOWER_ITEM = /^(weapon|sword|skill|discipline|chance|choice|horse)$/;
+function lowercaseItem(cond: string): ItemCondition | undefined {
+  const m = LOWER_ITEM.exec(cond);
+  if (!m || m[2] !== m[2].toLowerCase() || NOT_LOWER_ITEM.test(m[2])) return undefined;
+  return { kind: 'item', names: [m[2][0].toUpperCase() + m[2].slice(1)], all: false, negated: !!m[1] };
+}
+
 /** "If you possess a Rope or a Grappling Hook", "If you have no Arrows". */
 function itemCondition(cond: string): ItemCondition | undefined {
   if (!/\b(if|unless)\b/i.test(cond) || /\bor if\b|\brank\b/i.test(cond)) return undefined;
   const m = ITEM.exec(cond);
-  if (!m) return undefined;
+  if (!m) return lowercaseItem(cond);
   const names = m[2].split(/\s*(?:,|\bor\b|\band\b|\bnor\b)\s*/).map((n) => n.replace(/^(a|an|the|some|any)\s+/i, '').trim()).filter(Boolean);
   if (!names.length || names.some((n) => NOT_ITEM.test(n))) return undefined;
   // A name followed by "and" plus another condition ("a Bow and wish to use it") is fine: the split only keeps names.
