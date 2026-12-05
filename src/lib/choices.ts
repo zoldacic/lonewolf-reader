@@ -10,6 +10,8 @@ export interface ChoiceCheck {
   label: string;
   /** The one to take, e.g. the choice a picked number leads to. */
   chosen?: boolean;
+  /** Shown before the label in place of the usual mark, e.g. 📝 for a footnote. */
+  icon?: string;
 }
 
 /** Every discipline name in every series, longest first so "Grand Huntmastery" wins over "Huntmastery". */

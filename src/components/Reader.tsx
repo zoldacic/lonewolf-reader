@@ -5,7 +5,7 @@ import type { Character } from '../lib/character';
 import { healOnArrival } from '../lib/healing';
 import { RULES } from '../lib/rules';
 import { checkChoice, sectionConditions, type ChoiceCheck } from '../lib/choices';
-import { acceptsFee, applyEffect, arrivalEffects, chartEffects, choiceEffects, describe, feeIn, huntingDiscipline, OFFER, offeredItems, type ChartEffect } from '../lib/chartnotes';
+import { acceptsFee, acceptsOffer, applyEffect, goldOfferIn, arrivalEffects, chartEffects, choiceEffects, describe, feeIn, huntingDiscipline, OFFER, offeredItems, type ChartEffect } from '../lib/chartnotes';
 import { ChartNote } from './ChartNote';
 import { bookEquipment } from '../lib/equipment';
 import {
@@ -24,6 +24,7 @@ import { RandomNumber } from './RandomNumber';
 import { RandomPickBox } from './RandomPickBox';
 import { modifierApplies, pickTotal, randomPick, type RandomPick } from '../lib/randompick';
 import { diceGame, wheelGame } from '../lib/portholes';
+import { footnoteRules, ruleApplies } from '../lib/footnotes';
 import { DiceGameBox } from './DiceGameBox';
 import { WheelGameBox } from './WheelGameBox';
 import { BookContent } from './BookContent';
@@ -250,9 +251,14 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
   const pick = section && isNumberedId(save.section) ? randomPick(section) : undefined;
   // ENDURANCE that depends on the number picked is left to the pick, not offered as a button too.
   const pickedParas = new Set(pick?.outcomes.filter((o) => o.endurance).map((o) => o.paragraph));
+  // "She offers you 40 Gold Crowns" for your ring, and a choice to accept her offer: the gold comes with
+  // that choice, not as something to take here.
+  const storyText = section ? Array.from(section.querySelectorAll('p')).filter((p) => !/\bchoice\b/.test(p.className)).map((p) => p.textContent ?? '').join(' ') : '';
+  const goldOffer = choiceParas.some((p) => acceptsOffer(p.textContent ?? '')) ? goldOfferIn(storyText) : undefined;
   if (section && save.character && isNumberedId(save.section)) {
     chartEffects(section).forEach(({ paragraph, effects: all }, i) => {
-      const found = pickedParas.has(paragraph) ? all.filter((e) => !(e.kind === 'endurance' && e.optional)) : all;
+      const found = (pickedParas.has(paragraph) ? all.filter((e) => !(e.kind === 'endurance' && e.optional)) : all)
+        .filter((e) => !(goldOffer && e.kind === 'gold' && e.delta === goldOffer && e.optional));
       if (!found.length) return;
       // "...6 Gold Crowns and a Tablet of Perfumed Soap. You may take these items": the items named, too.
       const offered = OFFER.test(paragraph.textContent ?? '')
@@ -283,6 +289,7 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
     const fee = section ? feeIn(Array.from(section.querySelectorAll('p')).filter((p) => !/\bchoice\b/.test(p.className)).map((p) => p.textContent ?? '').join(' ')) : undefined;
     for (const p of choiceParas) {
       const effects = choiceEffects(p.textContent ?? '', fee);
+      if (goldOffer && acceptsOffer(p.textContent ?? '') && !effects.some((e) => e.kind === 'gold')) effects.push({ kind: 'gold', delta: goldOffer, optional: false });
       if (effects.length) choiceCosts.set(p, { effects, label: effects.map(describe).join(' · ') });
     }
   }
@@ -290,6 +297,19 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
     const check = checkChoice(c, save.character);
     if (check) choiceChecks.set(choiceParas[i], check);
   });
+  // A footnote that sends you elsewhere without an item: "if you no longer possess the Seal of Hammerdal,
+  // you leave the shop immediately. Turn to Section 186."
+  if (section && save.character) {
+    for (const rule of footnoteRules(gb, section)) {
+      if (!ruleApplies(rule, save.character)) continue;
+      const why = `Footnote ${rule.mark}: you no longer have the ${rule.item}, so ${rule.outcome}`;
+      for (const p of choiceParas) {
+        choiceChecks.set(p, choiceTarget(p) === rule.target
+          ? { met: true, chosen: true, icon: '📝', label: why }
+          : { met: false, icon: '📝', label: `${why}: this choice doesn’t apply` });
+      }
+    }
+  }
   // "If you accept the offer": can you pay the fee?
   for (const p of choiceParas) {
     const cost = choiceCosts.get(p)?.effects.find((e) => e.kind === 'gold' && e.delta < 0);

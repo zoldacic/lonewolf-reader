@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { acceptsFee, feeIn, applyEffect, arrivalEffects, chartEffects, choiceEffects, enduranceDeltaIn, huntingDiscipline, isApplied, offeredItems } from '../src/lib/chartnotes';
+import { acceptsFee, acceptsOffer, feeIn, goldOfferIn, applyEffect, arrivalEffects, chartEffects, choiceEffects, enduranceDeltaIn, huntingDiscipline, isApplied, offeredItems } from '../src/lib/chartnotes';
 import { newCharacter } from '../src/lib/character';
 
 const section = (...paras: string[]) => {
@@ -188,6 +188,13 @@ describe('ENDURANCE changes in the text', () => {
 });
 
 describe('what choices cost', () => {
+  it('reads gold offered for something of yours, and the choice that accepts it (Book 2, §289)', () => {
+    expect(goldOfferIn('As you turn to leave, she offers you 40 Gold Crowns.')).toBe(40);
+    expect(goldOfferIn('A cloaked man offers to row you across the lake for a fee of 2 Gold Crowns.')).toBeUndefined();
+    expect(acceptsOffer('If you wish to accept her offer, turn to 165.')).toBe(true);
+    expect(acceptsOffer('If you wish to leave the shop, turn to 186.')).toBe(false);
+  });
+
   it('charges the fee named in the story to a choice that accepts it (Book 1, §46)', () => {
     const fee = feeIn('A cloaked man approaches you and offers to row you and your horse across the lake for a fee of 2 Gold Crowns.');
     expect(fee).toBe(2);

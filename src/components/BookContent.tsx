@@ -102,7 +102,7 @@ export function renderNode(node: Node, ctx: RenderContext, key: number | string)
             {cost && <span className="choice-cost" title="Made on your Action Chart when you take this choice">📜 {cost.label}</span>}
             {check && (
               <span className={`choice-req ${check.met ? 'met' : 'unmet'}`}>
-                {check.chosen ? '🎲 ' : check.met ? '✓ ' : '🔒 '}{check.label}
+                {check.icon ? `${check.icon} ` : check.chosen ? '🎲 ' : check.met ? '✓ ' : '🔒 '}{check.label}
               </span>
             )}
           </button>

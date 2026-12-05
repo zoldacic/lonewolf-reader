@@ -562,6 +562,17 @@ export function feeIn(text: string): number | undefined {
   return m ? toNumber(m[1] ?? m[2] ?? m[3]) : undefined;
 }
 
+/** Gold someone offers you for something of yours: "As you turn to leave, she offers you 40 Gold Crowns." */
+export function goldOfferIn(text: string): number | undefined {
+  const m = new RegExp(`\\boffers? you\\s+(${NUM})\\s+Gold Crowns?\\b`, 'i').exec(clean(text));
+  return m ? toNumber(m[1]) : undefined;
+}
+
+/** A choice that takes up an offer: "If you wish to accept her offer". */
+export function acceptsOffer(choice: string): boolean {
+  return /\baccept (?:[\p{L}’']+ ){0,3}offer\b/iu.test(choice);
+}
+
 /** A choice that takes up that offer without naming the sum: "If you accept the offer", "pay the toll". */
 export function acceptsFee(choice: string): boolean {
   return /\baccept (?:[\p{L}’']+ ){0,3}offer\b|\bpay (?:the |this |that |his |her )?(?:fee|toll|price|charge|fare)\b|\bpay (?:him|her|them)\b/iu.test(choice)
