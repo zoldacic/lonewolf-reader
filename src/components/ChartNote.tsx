@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { eatFood, healingFoods } from '../lib/food';
 import type { Character } from '../lib/character';
 import { applyEffect, describe, enduranceCheck, huntingDiscipline, isApplied, type ChartEffect } from '../lib/chartnotes';
 import { RULES } from '../lib/rules';
@@ -30,10 +31,12 @@ function undo(c: Character, e: ChartEffect): Character {
 /** Under a paragraph that changes the Action Chart: what was done, and buttons for what the reader may choose. */
 export function ChartNote({ effects, character, onChange, onOpenChart, onFixChart }: Props) {
   const [taken, setTaken] = useState<Set<number>>(new Set());
-  const [takenAs, setTakenAs] = useState<Map<number, 'eat' | 'lose'>>(new Map());
+  const [takenAs, setTakenAs] = useState<Map<number, 'eat' | 'lose' | 'herb'>>(new Map());
   // The chart before a loss the reader made, for taking it back; and the items chosen to lose.
   const before = useRef(new Map<number, Character>());
   const [dropped, setDropped] = useState<Map<number, string[]>>(new Map());
+  // Laumspur eaten for a Meal: which entry, and the ENDURANCE it gave (to take back).
+  const [herbs, setHerbs] = useState<Map<number, { item: string; healed: number }>>(new Map());
   // A change made on arrival that isn't on the chart (e.g. the page was opened from a bookmark) is offered instead.
   const missing = (e: ChartEffect) => (e.kind === 'remove' || (e.kind === 'add' && e.slot !== 'meals')) && !isApplied(character, e);
   // A conditional ENDURANCE change ("Unless you possess Healing, lose 2") was applied on arrival if the
@@ -67,6 +70,7 @@ export function ChartNote({ effects, character, onChange, onOpenChart, onFixChar
         }
         const eaten = taken.has(i) && takenAs.get(i) === 'eat';
         const lost = taken.has(i) && takenAs.get(i) === 'lose';
+        const herbEaten = taken.has(i) && takenAs.get(i) === 'herb';
         const choose = (how: 'eat' | 'lose') => {
           const change: ChartEffect = { kind: 'endurance', delta: -e.loss, optional: true };
           if (taken.has(i)) {
@@ -79,15 +83,38 @@ export function ChartNote({ effects, character, onChange, onOpenChart, onFixChar
           setTakenAs((m) => new Map(m).set(i, how));
           setTaken((t) => new Set(t).add(i));
         };
+        // Laumspur fulfils the Meal and heals too.
+        const food = e.count === 1 ? healingFoods(character)[0] : undefined;
+        const ateHerb = herbs.get(i);
+        const chooseHerb = () => {
+          if (taken.has(i)) {
+            if (!ateHerb) return;
+            onChange({ ...character, backpack: [...character.backpack, ateHerb.item], endurance: character.endurance - ateHerb.healed });
+            setHerbs((m) => { const n = new Map(m); n.delete(i); return n; });
+            setTaken((t) => { const n = new Set(t); n.delete(i); return n; });
+            return;
+          }
+          if (!food) return;
+          const r = eatFood(character, food);
+          onChange(r.character);
+          setHerbs((m) => new Map(m).set(i, { item: food.item, healed: r.healed }));
+          setTakenAs((m) => new Map(m).set(i, 'herb'));
+          setTaken((t) => new Set(t).add(i));
+        };
         const canEat = character.meals >= e.count;
         return (
           <div key={i} className="chart-offers meal-offer">
+            {(food || herbEaten) && (
+              <button type="button" className={herbEaten ? 'done' : ''} disabled={taken.has(i) && !herbEaten} onClick={chooseHerb} title={herbEaten ? 'Tap to take it back' : 'Counts as your Meal and restores ENDURANCE'}>
+                {herbEaten ? `✓ Ate ${ateHerb?.item}` : `🌿 Eat ${food!.item}`} <small>(+{herbEaten ? ateHerb?.healed : food!.heal} ENDURANCE)</small>
+              </button>
+            )}
             {(canEat || eaten) && (
-              <button type="button" className={eaten ? 'done' : ''} disabled={lost} onClick={() => choose('eat')} title={eaten ? 'Tap to take it back' : undefined}>
+              <button type="button" className={eaten ? 'done' : ''} disabled={lost || herbEaten} onClick={() => choose('eat')} title={eaten ? 'Tap to take it back' : undefined}>
                 {eaten ? '✓ Ate' : '🍞 Eat'} {e.count > 1 ? `${e.count} Meals` : 'a Meal'} <small>({character.meals} left)</small>
               </button>
             )}
-            <button type="button" className={lost ? 'done' : ''} disabled={eaten} onClick={() => choose('lose')} title={lost ? 'Tap to take it back' : undefined}>
+            <button type="button" className={lost ? 'done' : ''} disabled={eaten || herbEaten} onClick={() => choose('lose')} title={lost ? 'Tap to take it back' : undefined}>
               {lost ? '✓ Lost' : '− Lose'} {e.loss} ENDURANCE{!canEat && !eaten && <small> (no {e.count > 1 ? `${e.count} Meals` : 'Meal'} to eat)</small>}
             </button>
           </div>

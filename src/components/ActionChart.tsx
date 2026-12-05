@@ -1,5 +1,6 @@
 import type { Character } from '../lib/character';
 import { backpackCount, skilledWeaponIn } from '../lib/character';
+import { eatFood, healingFoods } from '../lib/food';
 import { RULES, WEAPONS } from '../lib/rules';
 import { ListEditor } from './ListEditor';
 import { DisciplinePicker } from './DisciplinePicker';
@@ -58,6 +59,14 @@ export function ActionChart({ character: c, onChange, disciplineInfo, bookCode }
       )}
       <div className="list-head"><span>Backpack (incl. meals)</span><span className={bp > r.maxBackpack ? 'warn' : 'muted'}>{bp}/{r.maxBackpack}</span></div>
       <ListEditor label="Backpack items" items={c.backpack} onChange={(v) => set('backpack', v)} />
+      {/* "Laumspur may also be consumed at any other time to restore 3 ENDURANCE points." */}
+      {[...new Map(healingFoods(c).map((f) => [f.item, f])).values()].map((f) => (
+        <button key={f.item} type="button" className="eat-food" disabled={c.endurance >= c.maxEndurance}
+          title={c.endurance >= c.maxEndurance ? 'Your ENDURANCE is already at its maximum' : undefined}
+          onClick={() => onChange(eatFood(c, f).character)}>
+          🌿 Eat {f.item} <small>(+{f.heal} ENDURANCE)</small>
+        </button>
+      ))}
       <ListEditor label="Special Items" items={c.specialItems} onChange={(v) => set('specialItems', v)} />
 
       <div className="list-editor">

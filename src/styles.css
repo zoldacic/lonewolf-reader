@@ -550,3 +550,4 @@ input.small, .stepper input { width: 3.6rem; }
 .wheel-numbers button.on { background: var(--accent); color: #1c1610; border-color: var(--accent); }
 .wheel-stake { display: inline-flex; align-items: center; gap: 0.4rem; }
 .wheel-stake b { min-width: 1.6rem; text-align: center; font-size: 1.1rem; }
+.eat-food { margin: 0.2rem 0 0.6rem; }
