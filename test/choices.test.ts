@@ -133,3 +133,10 @@ describe('gold conditions', () => {
     expect(choiceCondition('If you wish to bribe them with Gold Crowns, turn to 319.')).toBeUndefined();
   });
 });
+
+describe('leaving a gambling table', () => {
+  it('lost everything, or something left to take away', () => {
+    expect(choiceCondition('If you have lost all your Gold Crowns, turn to 169.')).toEqual({ kind: 'gold', max: 0 });
+    expect(choiceCondition('If you have winnings to collect, or if you wish to withdraw with what money you have left, leave the building and turn to 186.')).toEqual({ kind: 'gold', min: 1 });
+  });
+});

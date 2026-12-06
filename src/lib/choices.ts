@@ -30,6 +30,10 @@ const NEGATION = /\b(unless|not|no|neither|nor|without|lack)\b|n['’]t\b/i;
 
 /** "pay him 10 Gold Crowns", "If you have no Gold Crowns", "2 Gold Crowns or less". */
 function goldCondition(cond: string, earlierMin?: number): GoldCondition | undefined {
+  // A gambling table's way out: "If you have lost all your Gold Crowns", "If you have winnings to collect, or if
+  // you wish to withdraw with what money you have left".
+  if (/\bif you have lost all (?:of )?your Gold Crowns\b/i.test(cond)) return { kind: 'gold', max: 0 };
+  if (/\bif you have winnings to collect\b|\bwithdraw with (?:what|the) money you have left\b/i.test(cond)) return { kind: 'gold', min: 1 };
   // "If you do not, or if you do not have sufficient Gold Crowns" is also open to those who simply decline.
   if (/\bor if\b|\bless than\b/i.test(cond)) return undefined;
   if (/\bif you have no Gold Crowns\b/i.test(cond)) return { kind: 'gold', max: 0 };
