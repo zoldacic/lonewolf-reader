@@ -68,7 +68,7 @@ export function ChartNote({ effects, character, onChange, onOpenChart, onFixChar
       {auto.length > 0 && (
         <p className="chart-done" title="Done for you when you arrived. Back undoes it.">
           📜 Action Chart: {auto.map(({ e, check }) => (check
-            ? check.met ? `${describe(e)} (${check.label})` : `no ${describe(e).slice(1)} (${check.label.replace(/^\w/, (x) => x.toLowerCase())})`
+            ? check.met ? `${describe(e)} (${check.label})` : `no ${describe(e).replace(/^[+−-]\s*/, "")} (${check.label.replace(/^\w/, (x) => x.toLowerCase())})`
             : describe(e))).join(' · ')}
         </p>
       )}
@@ -190,6 +190,11 @@ export function ChartNote({ effects, character, onChange, onOpenChart, onFixChar
                     // Paid what you had (it may be less than the price): give back just that.
                     const was = before.current.get(i);
                     if (done) onChange({ ...undo(character, { ...e, price: undefined }), gold: was ? was.gold : character.gold + e.price });
+                    else { before.current.set(i, character); onChange(applyEffect(character, e)); }
+                  } else if (e.kind === 'endurance' && e.half) {
+                    // Half of what was missing then: put back the ENDURANCE as it was.
+                    const was = before.current.get(i);
+                    if (done) onChange({ ...character, endurance: was ? was.endurance : character.endurance });
                     else { before.current.set(i, character); onChange(applyEffect(character, e)); }
                   } else onChange(done ? undo(character, e) : applyEffect(character, e));
                   setTaken((t) => { const n = new Set(t); if (done) n.delete(i); else n.add(i); return n; });

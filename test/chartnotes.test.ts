@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { needsBackpack, listedEffects, listOffers, acceptsFee, acceptsOffer, declinesFee, offersBribe, feeIn, goldOfferIn, applyEffect, arrivalEffects, chartEffects, choiceEffects, describe as describeEffect, enduranceDeltaIn, huntingDiscipline, isApplied, offeredItems } from '../src/lib/chartnotes';
+import { FULL_ENDURANCE, needsBackpack, listedEffects, listOffers, acceptsFee, acceptsOffer, declinesFee, offersBribe, feeIn, goldOfferIn, applyEffect, arrivalEffects, chartEffects, choiceEffects, describe as describeEffect, enduranceDeltaIn, huntingDiscipline, isApplied, offeredItems } from '../src/lib/chartnotes';
 import { newCharacter } from '../src/lib/character';
 
 const section = (...paras: string[]) => {
@@ -450,5 +450,21 @@ describe('declining food but still eating', () => {
     expect(choiceEffects('If you do not want to eat this food, you must eat a Meal or lose 3 ENDURANCE points and turn to 178.'))
       .toEqual([{ kind: 'meal', count: 1, loss: 3, hunting: true, optional: true }]);
     expect(choiceEffects('If you do not wish to pay, turn to 12.')).toEqual([]);
+  });
+});
+
+describe('ENDURANCE restored after a voyage', () => {
+  const text = 'After three uneventful days at sea, you find shipboard life rather dreary. If you have the Kai Discipline of Healing, any ENDURANCE points that you may have lost on your adventure so far are restored. This will bring your ENDURANCE points score back to your original one. If you do not possess the skill, restore half of any points you have lost in combat.';
+  it('all with Healing, half without', () => {
+    const fx = effects(text);
+    expect(fx).toEqual([
+      { kind: 'endurance', delta: FULL_ENDURANCE, optional: false, cond: { names: ['Healing'], all: false, negated: false } },
+      { kind: 'endurance', delta: 1, half: true, optional: false, cond: { names: ['Healing'], all: false, negated: true } },
+    ]);
+    const healer = { ...newCharacter('kai', 15, 25), disciplines: ['Healing'], endurance: 10 };
+    const other = { ...healer, disciplines: ['Tracking'] };
+    expect(arrivalEffects(section(text), healer).reduce(applyEffect, healer).endurance).toBe(25);
+    expect(arrivalEffects(section(text), other).reduce(applyEffect, other).endurance).toBe(17);
+    expect(describeEffect(fx[1])).toBe('+ half of lost ENDURANCE');
   });
 });

@@ -18,7 +18,8 @@ export type ChartEffect =
    * "Lose 2 ENDURANCE points", "restore 3 ENDURANCE points". `cond`: only when the character meets it
    * ("Unless you possess Healing, ..."); `optional` when the text's condition can't be judged.
    */
-  | { kind: 'endurance'; delta: number; optional: boolean; cond?: ChoiceCondition }
+  /** `half`: "restore half of any points you have lost", half of what is missing (rounded down), not `delta`. */
+  | { kind: 'endurance'; delta: number; optional: boolean; cond?: ChoiceCondition; half?: boolean }
   /** "You have lost your Backpack and everything it contained", "erase all your Gold Crowns". */
   /** `itemsOnly`: the Backpack is kept, just emptied ("Any Weapons and Backpack Items ... have been lost"). */
   | { kind: 'clear'; slot: 'gold' | 'backpack' | 'weapons'; optional: boolean; itemsOnly?: boolean }
@@ -358,6 +359,18 @@ function enduranceEffects(sentence: string, effects: ChartEffect[], sentences: s
   if (must && !/\b(cost|pay|Gold|Crowns?|if you (decide|choose|prefer))\b/i.test(sentence)) {
     return [{ kind: 'meal', count: toNumber(must[1]) ?? 1, loss: MEAL_LOSS, hunting, optional: true }];
   }
+  // "If you have the Kai Discipline of Healing, any ENDURANCE points that you may have lost on your adventure so
+  // far are restored ... If you do not possess the skill, restore half of any points you have lost in combat."
+  if (/\bENDURANCE points?\b[^.;]*\blost\b[^.;]*\b(?:are|is) restored\b/i.test(sentence)) {
+    const cond = conditionOf(sentence);
+    return [cond ? { kind: 'endurance', delta: FULL_ENDURANCE, optional: false, cond } : { kind: 'endurance', delta: FULL_ENDURANCE, optional: cond === null }];
+  }
+  if (/\brestore half (?:of )?(?:any |all )?(?:(?:your|the) )?(?:ENDURANCE )?points (?:that )?you have lost\b/i.test(sentence)) {
+    // "If you do not possess the skill": the one named just before.
+    const earlier = [...effects].reverse().find((e) => e.kind === 'endurance' && e.cond);
+    const cond = /^\s*if you do not (?:possess|have) (?:the|this) (?:skill|Discipline)\b/i.test(sentence) && earlier?.kind === 'endurance' && earlier.cond ? negate(earlier.cond) : conditionOf(sentence);
+    return [cond ? { kind: 'endurance', delta: 1, half: true, optional: false, cond } : { kind: 'endurance', delta: 1, half: true, optional: cond === null }];
+  }
   const out: ChartEffect[] = [];
   sentence.split(/;\s*/).forEach((clause, ci) => {
     // "If the number is even (0, 2, 4, 6, 8), deduct 10...": the condition was cut off before the bracket.
@@ -480,6 +493,7 @@ export function isApplied(c: Character, e: ChartEffect): boolean {
 }
 
 export function applyEffect(c: Character, e: ChartEffect): Character {
+  if (e.kind === 'endurance' && e.half) return { ...c, endurance: c.endurance + Math.floor(Math.max(0, c.maxEndurance - c.endurance) / 2) };
   if (e.kind === 'endurance') return { ...c, endurance: Math.max(0, Math.min(c.maxEndurance, c.endurance + e.delta)) };
   if (e.kind === 'clear') {
     if (e.slot === 'gold') return { ...c, gold: 0 };
@@ -523,6 +537,7 @@ export function describe(e: ChartEffect): string {
     const what = LIST_NAME[e.slot];
     return e.at !== undefined ? `− the ${['first', 'second', 'third', 'fourth', 'fifth'][e.at] ?? 'last'} ${what}` : `− ${e.count} ${what}${e.count > 1 ? 's' : ''} of your choice`;
   }
+  if (e.kind === 'endurance' && e.half) return '+ half of lost ENDURANCE';
   if (e.kind === 'endurance') return e.delta >= FULL_ENDURANCE ? 'ENDURANCE restored to full' : `${e.delta > 0 ? '+' : '−'}${Math.abs(e.delta)} ENDURANCE`;
   if (e.kind === 'meal') return `Eat ${e.count > 1 ? `${e.count} Meals` : 'a Meal'} or −${e.loss} ENDURANCE`;
   if (e.kind === 'gold') return `${e.delta > 0 ? '+' : '−'}${Math.abs(e.delta)} Gold Crown${Math.abs(e.delta) === 1 ? '' : 's'}`;
