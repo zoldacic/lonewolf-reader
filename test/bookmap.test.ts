@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { buildMap, regionShape, revealMap, terrainRegions } from '../src/lib/bookmap';
+import { buildMap, regionShape, revealMap, terrainRegions, unexploredSections } from '../src/lib/bookmap';
 import { parseGamebook } from '../src/lib/gamebook';
 import { BOOKS } from '../src/lib/books';
 
@@ -96,5 +96,16 @@ describe('terrainRegions', () => {
   it('leaves out sections not explored yet', () => {
     const v = revealMap(map, ['sect1'], ['sect1'], 'sect1');
     expect(terrainRegions(map, v)).toEqual([{ terrain: 'forest', sections: ['sect1'], links: [], middle: 'sect1' }]);
+  });
+});
+
+describe('unexploredSections', () => {
+  const m = buildMap(parseGamebook(html));
+  it('lists every section no attempt reached, marking those a choice away', () => {
+    expect(unexploredSections(m, [], ['sect1'], 'sect1')).toEqual([{ id: 'sect2', near: true }, { id: 'sect3', near: true }]);
+  });
+  it('counts earlier attempts, not just this one', () => {
+    expect(unexploredSections(m, ['sect1', 'sect3'], ['sect1', 'sect2'], 'sect2')).toEqual([]);
+    expect(unexploredSections(m, ['sect1', 'sect2'], ['sect1'], 'sect1')).toEqual([{ id: 'sect3', near: true }]);
   });
 });

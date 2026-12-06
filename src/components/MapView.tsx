@@ -1,5 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { regionShape, revealMap, terrainRegions, type BookMap, type NodeState } from '../lib/bookmap';
+import { regionShape, revealMap, terrainRegions, unexploredSections, type BookMap, type NodeState } from '../lib/bookmap';
 import type { Gamebook } from '../lib/gamebook';
 import { isDeathSection } from '../lib/gamebook';
 import { TERRAINS, type Terrain } from '../lib/terrain';
@@ -38,6 +38,8 @@ export function MapView({ gb, map, explored, path, current, deaths }: Props) {
   const scaleRef = useRef(scale);
   scaleRef.current = scale;
   const finalId = `sect${gb.numberedCount}`;
+  const unexplored = useMemo(() => unexploredSections(map, explored, path, current), [map, explored, path, current]);
+  const [peek, setPeek] = useState<string>();
 
   const nodes = [...view.shown].map(([id, state]) => ({ ...map.nodes.get(id)!, state }));
   const xs = nodes.map((n) => n.x);
@@ -252,12 +254,43 @@ export function MapView({ gb, map, explored, path, current, deaths }: Props) {
         <li><span className="dot death" />☠️ Death</li>
         <li><span className="dot final" />🏆 The end of the book</li>
       </ul>
+      <details className="unexplored">
+        <summary>Not explored yet ({unexplored.length})</summary>
+        {unexplored.length === 0
+          ? <p className="hint">You have reached every section.</p>
+          : <>
+              <p className="hint">Sections no attempt has reached. Underlined ones are a choice away from where you have been. Tap one to read it; this doesn't move you there.</p>
+              {peek && <SectionPeek gb={gb} id={peek} onClose={() => setPeek(undefined)} />}
+              <div className="unexplored-list">
+                {unexplored.map(({ id, near }) => (
+                  <button key={id} type="button" className={`${near ? 'near' : ''}${peek === id ? ' on' : ''}`} onClick={() => setPeek(peek === id ? undefined : id)}>
+                    {id.replace(/^sect/, '')}
+                  </button>
+                ))}
+              </div>
+            </>}
+      </details>
       {terrains.length > 0 && (
         <ul className="map-legend terrain-legend">
           {terrains.map((t) => <li key={t}><TerrainSwatch prefix={ids} terrain={t} />{TERRAINS[t].icon} {TERRAINS[t].label}</li>)}
           {map.directions.size > 0 && <li><span className="dir-key">N</span>Way the text says a choice goes</li>}
         </ul>
       )}
+    </div>
+  );
+}
+
+/** A section's text to read without going there. */
+function SectionPeek({ gb, id, onClose }: { gb: Gamebook; id: string; onClose: () => void }) {
+  const section = gb.sections.get(id);
+  const paras = section ? Array.from(section.querySelectorAll('p, li')).map((p) => (p.textContent ?? '').replace(/\s+/g, ' ').trim()).filter(Boolean) : [];
+  return (
+    <div className="section-peek">
+      <div className="section-peek-head">
+        <b>§{id.replace(/^sect/, '')}</b>
+        <button type="button" onClick={onClose} aria-label="Close">✕</button>
+      </div>
+      {paras.map((t, i) => <p key={i}>{t}</p>)}
     </div>
   );
 }

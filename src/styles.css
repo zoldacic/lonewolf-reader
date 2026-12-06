@@ -552,3 +552,12 @@ input.small, .stepper input { width: 3.6rem; }
 .wheel-stake b { min-width: 1.6rem; text-align: center; font-size: 1.1rem; }
 .eat-food { margin: 0.2rem 0 0.6rem; }
 .hunting-ban { flex-basis: 100%; margin: 0 0 0.3rem; font-size: 0.85rem; opacity: 0.85; }
+.unexplored { margin-top: 0.8rem; }
+.unexplored summary { cursor: pointer; font-weight: 600; }
+.unexplored-list { display: flex; flex-wrap: wrap; gap: 0.3rem; margin-top: 0.4rem; }
+.unexplored-list button { min-width: 2.6rem; padding: 0.2rem 0.4rem; font-size: 0.85rem; }
+.unexplored-list button.near { text-decoration: underline; text-underline-offset: 3px; border-color: var(--accent-2); }
+.unexplored-list button.on { background: var(--accent); color: #fff6dd; }
+.section-peek { margin-top: 0.6rem; padding: 0.6rem 0.8rem; border-left: 3px solid var(--accent); background: rgba(0,0,0,0.2); max-height: 50vh; overflow: auto; }
+.section-peek-head { display: flex; justify-content: space-between; align-items: center; }
+.section-peek p { margin: 0.4rem 0; font-size: 0.9rem; }

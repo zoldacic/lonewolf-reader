@@ -217,3 +217,14 @@ export function regionShape(map: BookMap, region: TerrainRegion): { bands: [stri
   }
   return { bands: [...bands.values()], triangles };
 }
+
+/** Numbered sections not reached in any attempt, in order; `near` marks those a known section leads to. */
+export function unexploredSections(map: BookMap, explored: Iterable<string>, path: string[], current: string): { id: string; near: boolean }[] {
+  const known = new Set([...explored, ...path, current]);
+  const near = new Set<string>();
+  for (const id of known) for (const t of map.edges.get(id) ?? []) near.add(t);
+  return [...map.nodes.keys()]
+    .filter((id) => !known.has(id))
+    .sort((a, b) => (sectionNumber(a) ?? 0) - (sectionNumber(b) ?? 0))
+    .map((id) => ({ id, near: near.has(id) }));
+}
