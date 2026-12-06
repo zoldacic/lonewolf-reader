@@ -145,7 +145,7 @@ export function ChartNote({ effects, character, onChange, onOpenChart, onFixChar
               </button>
             ) : (
               <button type="button" className={lost ? 'done' : ''} disabled={eaten || herbEaten} onClick={() => choose('lose')} title={lost ? 'Tap to take it back' : undefined}>
-                {lost ? '✓ Lost' : '− Lose'} {e.loss} ENDURANCE{!canEat && !eaten && <small> (no {e.count > 1 ? `${e.count} Meals` : 'Meal'} to eat)</small>}
+                {lost ? '✓ Lost' : '− Lose'} {e.loss} ENDURANCE{!canEat && !eaten && <small> (no {e.count > 1 ? `${e.count} Meals` : 'Meal'} to eat{e.hunting && !discipline ? ', and no Hunting' : ''})</small>}
               </button>
             )}
           </div>
