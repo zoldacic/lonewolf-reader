@@ -670,8 +670,12 @@ export function acceptsFee(choice: string): boolean {
 export function choiceEffects(text: string, fee?: number): ChartEffect[] {
   const t = clean(text);
   const out: ChartEffect[] = [];
-  // Declining ("if you choose not to pay") costs nothing.
-  if (/\b(not|unable|cannot|can['’]t|refuse|decline|without)\b/i.test(t.split(/\bturn(?:ing)? to\b/i)[0])) return out;
+  // Declining ("if you choose not to pay") costs nothing, except a Meal it still asks for: "If you do not want
+  // to eat this food, you must eat a Meal or lose 3 ENDURANCE points and turn to 178".
+  if (/\b(not|unable|cannot|can['’]t|refuse|decline|without)\b/i.test(t.split(/\bturn(?:ing)? to\b/i)[0])) {
+    const m = MEAL.exec(t);
+    return m ? [{ kind: 'meal', count: toNumber(m[1]) ?? 1, loss: toNumber(m[2]) ?? 0, hunting: true, optional: true }] : out;
+  }
   // "If you accept the offer": the fee named earlier in the section.
   if (fee && acceptsFee(t)) out.push({ kind: 'gold', delta: -fee, optional: false });
   // "If you have 20 Gold Crowns and wish to purchase a ticket": the sum you need is the price.

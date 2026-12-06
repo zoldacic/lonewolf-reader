@@ -562,3 +562,6 @@ input.small, .stepper input { width: 3.6rem; }
 .section-peek-head { display: flex; justify-content: space-between; align-items: center; }
 .section-peek p { margin: 0.4rem 0; font-size: 0.9rem; }
 .has-backpack { display: flex; align-items: center; gap: 0.4rem; font-size: 0.85rem; color: var(--muted); margin: 0.2rem 0 0.3rem; }
+.choice-instead { display: block; width: 100%; margin-top: 0.35rem; text-align: left; padding: 0.45rem 0.8rem; font-family: system-ui, sans-serif; font-size: 0.85rem; background: transparent; border: 1px dashed #8a7552; border-radius: 8px; color: inherit; cursor: pointer; }
+.choice-instead:hover { background: #e6d6b0; }
+.choice-instead.locked { opacity: 0.55; }

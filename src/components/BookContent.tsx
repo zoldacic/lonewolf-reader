@@ -4,6 +4,9 @@ import { illustrationUrl } from '../lib/aon';
 import type { ChoiceCheck } from '../lib/choices';
 import type { ChartEffect } from '../lib/chartnotes';
 
+/** What taking a choice costs; `instead`: a second way to take it ("or lose 3 ENDURANCE points"). */
+export interface ChoiceCost { effects: ChartEffect[]; label: string; instead?: { effects: ChartEffect[]; label: string } }
+
 export interface RenderContext {
   bookCode: string;
   onNavigate: (id: string, costs?: ChartEffect[]) => void;
@@ -13,7 +16,7 @@ export interface RenderContext {
   /** Choices that depend on a discipline, and whether the character meets them. */
   choiceChecks?: Map<Element, ChoiceCheck>;
   /** What taking a choice costs or gives ("pay the innkeeper 2 Gold Crowns"), made when it's taken. */
-  choiceCosts?: Map<Element, { effects: ChartEffect[]; label: string }>;
+  choiceCosts?: Map<Element, ChoiceCost>;
   /** Choices taken in earlier attempts: one that ended in death, or one explored before. */
   choiceMemory?: Map<Element, 'death' | 'explored'>;
   /** Opens the app's own Action Chart or Random Number Table instead of the book's printed ones. */
@@ -106,6 +109,14 @@ export function renderNode(node: Node, ctx: RenderContext, key: number | string)
               </span>
             )}
           </button>
+          {cost?.instead && (
+            <button type="button" className={`choice-instead${locked ? ' locked' : ''}`} onClick={() => {
+              if (locked && !confirm(`${check.label}. Go anyway?`)) return;
+              ctx.onNavigate(target, cost.instead!.effects);
+            }}>
+              Or instead: <b>{cost.instead.label}</b>, and turn to {target.replace(/^sect/, '')}
+            </button>
+          )}
         </p>
       );
     }

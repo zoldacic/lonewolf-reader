@@ -81,3 +81,14 @@ describe('Back, then forward the same way', () => {
     expect(goForward({ ...back, character: { ...c, gold: 5 } }, 'sect2')).toBeUndefined();
   });
 });
+
+describe('going forward another way', () => {
+  it('arrives afresh when the choice taken differs', () => {
+    const c = newCharacter('kai', 15, 25);
+    let s: BookSave = { ...emptySave('x'), section: 'sect1', character: c };
+    s = { ...goTo(s, 'sect2', { ...c, endurance: 22 }), via: '[lose]' };
+    const back = goBack(s);
+    expect(goForward(back, 'sect2', '[lose]')?.character?.endurance).toBe(22);
+    expect(goForward(back, 'sect2', '[eat]')).toBeUndefined();
+  });
+});

@@ -28,7 +28,7 @@ import { bans, huntingBan } from '../lib/hunting';
 import { footnoteTexts, footnoteRules, ruleApplies } from '../lib/footnotes';
 import { DiceGameBox } from './DiceGameBox';
 import { WheelGameBox } from './WheelGameBox';
-import { BookContent } from './BookContent';
+import { BookContent, type ChoiceCost } from './BookContent';
 import { MapView } from './MapView';
 import { buildMap } from '../lib/bookmap';
 import { ImportBook } from './ImportBook';
@@ -202,9 +202,13 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
     }
     setFight(undefined);
     setScrollTo(target === idref ? undefined : idref);
-    setSave((s1) => {
+    // The way it's taken: going Back and then forward another way ("or lose 3 ENDURANCE") arrives afresh.
+    const via = costs.length ? JSON.stringify(costs) : undefined;
+    const book = gb;
+    setSave((s1) => ({ ...arrive(s1, target, book), via }));
+    function arrive(s1: BookSave, target: string, gb: Gamebook): BookSave {
       // Back and then the same way forward again: the section as you left it, fights won and all.
-      const again = goForward(s1, target);
+      const again = goForward(s1, target, via);
       if (again) return again;
       const s0 = s1.ahead ? { ...s1, ahead: undefined } : s1;
       // Arriving again means picking a number again, and fighting again.
@@ -228,7 +232,7 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
       const heal = healOnArrival(character, target, section, s.visited, s.healed);
       if (target === s.section) return goTo(s, target, heal.character);
       return { ...goTo(s, target, heal.character), healed: heal.healed || undefined, heal: heal.note };
-    });
+    }
   }, [gb]);
 
   const setCharacter = (c: Character) => setSave((s) => ({ ...s, character: c }));
@@ -312,14 +316,25 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
   }
   const choiceChecks = new Map<Element, ChoiceCheck>();
   // What taking a choice costs or gives, applied when it's taken.
-  const choiceCosts = new Map<Element, { effects: ChartEffect[]; label: string }>();
+  const choiceCosts = new Map<Element, ChoiceCost>();
   if (save.character) {
     // A price named in the story ("for a fee of 2 Gold Crowns") for choices that just accept it.
     const fee = section ? feeIn(Array.from(section.querySelectorAll('p')).filter((p) => !/\bchoice\b/.test(p.className)).map((p) => p.textContent ?? '').join(' ')) : undefined;
     for (const p of choiceParas) {
       const effects = choiceEffects(p.textContent ?? '', fee);
       if (goldOffer && acceptsOffer(p.textContent ?? '') && !effects.some((e) => e.kind === 'gold')) effects.push({ kind: 'gold', delta: goldOffer, optional: false });
-      if (effects.length) choiceCosts.set(p, { effects, label: effects.map(describe).join(' · ') });
+      if (!effects.length) continue;
+      // "You must eat a Meal or lose 3 ENDURANCE points": with a Meal to eat (and no Hunting to find food),
+      // eating it or taking the loss are two ways to go.
+      const meal = effects.find((e) => e.kind === 'meal');
+      const discipline = huntingDiscipline(save.character);
+      const hunter = bans(ban, discipline) ? undefined : discipline;
+      if (meal?.kind === 'meal' && !hunter && save.character.meals >= meal.count) {
+        const rest = effects.filter((e) => e !== meal);
+        const eat: ChartEffect[] = [...rest, { kind: 'add', item: 'Meal', slot: 'meals', optional: false, count: -meal.count }];
+        const lose: ChartEffect[] = [...rest, { kind: 'endurance', delta: -meal.loss, optional: false }];
+        choiceCosts.set(p, { effects: eat, label: eat.map(describe).join(' · '), instead: { effects: lose, label: lose.map(describe).join(' · ') } });
+      } else choiceCosts.set(p, { effects, label: effects.map(describe).join(' · ') });
     }
   }
   sectionConditions(choiceParas.map((p) => p.textContent ?? '')).forEach((c, i) => {

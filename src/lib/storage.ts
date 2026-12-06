@@ -12,6 +12,8 @@ export interface AheadSnapshot extends Snapshot {
   backTo?: Character;
   healed?: number;
   heal?: HealNote;
+  /** How it was reached: the choice's costs ("eat a Meal" or "lose 3 ENDURANCE"). */
+  via?: string;
 }
 
 export interface Bookmark {
@@ -58,6 +60,8 @@ export interface BookSave {
    * where you left it (fights won, ENDURANCE lost) instead of arriving afresh.
    */
   ahead?: AheadSnapshot[];
+  /** How the current section was reached: the costs of the choice taken, if any. */
+  via?: string;
   /** Chronicles of finished runs through this book. */
   chronicles?: Chronicle[];
 }
@@ -115,19 +119,19 @@ export function restartSave(save: BookSave, startSection: string): BookSave {
 export function goBack(save: BookSave): BookSave {
   const prev = save.history[save.history.length - 1];
   if (!prev) return save;
-  const left: AheadSnapshot = { section: save.section, character: save.character, backTo: prev.character, healed: save.healed, heal: save.heal };
-  return { ...save, history: save.history.slice(0, -1), section: prev.section, character: prev.character, ahead: [...(save.ahead ?? []), left].slice(-50) };
+  const left: AheadSnapshot = { section: save.section, character: save.character, backTo: prev.character, healed: save.healed, heal: save.heal, via: save.via };
+  return { ...save, via: undefined, history: save.history.slice(0, -1), section: prev.section, character: prev.character, ahead: [...(save.ahead ?? []), left].slice(-50) };
 }
 
 /**
  * Going forward to the section just left with Back, with nothing changed since: as it was left. Otherwise
  * undefined, and the sections ahead are forgotten.
  */
-export function goForward(save: BookSave, section: string): BookSave | undefined {
+export function goForward(save: BookSave, section: string, via?: string): BookSave | undefined {
   const next = save.ahead?.at(-1);
-  if (!next || next.section !== section || section === save.section) return undefined;
+  if (!next || next.section !== section || section === save.section || next.via !== via) return undefined;
   if (JSON.stringify(next.backTo) !== JSON.stringify(save.character)) return undefined;
-  return { ...goTo(save, section, next.character), ahead: save.ahead!.slice(0, -1), healed: next.healed, heal: next.heal };
+  return { ...goTo(save, section, next.character), ahead: save.ahead!.slice(0, -1), healed: next.healed, heal: next.heal, via };
 }
 
 export function addBookmark(save: BookSave, label: string, now = new Date()): BookSave {

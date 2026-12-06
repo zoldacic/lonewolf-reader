@@ -264,7 +264,6 @@ describe('what choices cost', () => {
     expect(choiceEffects('Lose 2 ENDURANCE points and turn to 213.')).toEqual([{ kind: 'endurance', delta: -2, optional: false }]);
     expect(choiceEffects('Restore your ENDURANCE score to its original level and turn to 90.')).toEqual([{ kind: 'endurance', delta: 999, optional: false }]);
     expect(choiceEffects('If you prefer to eat a Meal from your Backpack, turn to 231.')).toEqual([{ kind: 'add', item: 'Meal', slot: 'meals', optional: false, count: -1 }]);
-    expect(choiceEffects('If you do not want to eat this food, you must eat a Meal or lose 3 ENDURANCE points and turn to 178.')).toEqual([]);
   });
   it('costs nothing to decline or to bargain', () => {
     expect(choiceEffects('If you do not have sufficient Gold Crowns, or if you choose not to pay the bribe, turn instead to 9.')).toEqual([]);
@@ -443,5 +442,13 @@ describe('the Backpack itself', () => {
   });
   it('is found in a list', () => {
     expect(listedEffects('4 Backpacks')).toEqual([{ kind: 'add', item: 'Backpack', slot: 'backpack', optional: true }]);
+  });
+});
+
+describe('declining food but still eating', () => {
+  it('keeps the Meal a declining choice asks for', () => {
+    expect(choiceEffects('If you do not want to eat this food, you must eat a Meal or lose 3 ENDURANCE points and turn to 178.'))
+      .toEqual([{ kind: 'meal', count: 1, loss: 3, hunting: true, optional: true }]);
+    expect(choiceEffects('If you do not wish to pay, turn to 12.')).toEqual([]);
   });
 });
