@@ -409,6 +409,20 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
     );
     const note = afterParagraph.get(wheel.paragraph);
     afterParagraph.set(wheel.paragraph, note ? <>{note}{box}</> : box);
+    // "You are given a silver token worth 1 Gold Crown, that can only be used in this gaming-house": it is bet
+    // in the game below, not kept on the Action Chart (nor are the Weapons left at the door taken off it).
+    const tokenPara = wheel.token ? Array.from(section!.querySelectorAll('p')).find((p) => /\btoken worth\b/i.test(p.textContent ?? '')) : undefined;
+    if (tokenPara && tokenPara !== wheel.paragraph) {
+      const used = (save.tokens ?? []).includes(id);
+      afterParagraph.set(tokenPara, (
+        <p className="chart-note token-note">
+          🪙 {used
+            ? 'You have already had your free silver token here.'
+            : `Silver token worth ${wheel.token} Gold Crown${wheel.token === 1 ? '' : 's'}: it is bet first in the game below, and only here.`}
+          {/\bWeapons?\b[^.]*\b(left|leave)\b/i.test(section!.textContent ?? '') && ' Your Weapons stay on your Action Chart.'}
+        </p>
+      ));
+    }
   }
   const num = sectionNumber(save.section);
   // Enemies here already beaten, as "name|COMBAT SKILL".
