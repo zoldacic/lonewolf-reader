@@ -1,5 +1,5 @@
 import { newCharacter } from '../src/lib/character';
-import { addBookmark, type BookSave, emptySave, exploredOf, goBack, goForward, goTo, loadSave, restartSave, restoreBookmark, writeSave } from '../src/lib/storage';
+import { addBookmark, type BookSave, emptySave, exploredOf, goBack, goForward, goTo, loadSave, restartSave, restoreBookmark, savePoints, writeSave } from '../src/lib/storage';
 
 describe('storage', () => {
   it('goTo/goBack restore the earlier section and character', () => {
@@ -103,5 +103,16 @@ describe('buttons pressed under the text', () => {
     const back = goBack(s);
     expect(back.notes).toEqual({ 'sect1-0': { taken: [0] } });
     expect(goForward(back, 'sect2')?.notes).toEqual({ 'sect2-0': { taken: [1], as: [[1, 'lose']] } });
+  });
+});
+
+describe('save points', () => {
+  it('groups bookmarks by the section they were made at', () => {
+    let s = goTo(emptySave('02fotw'), '12');
+    s = addBookmark(s, 'Before the fight');
+    s = addBookmark(s, 'Again');
+    s = addBookmark(goTo(s, '40'), 'Harbour');
+    expect([...savePoints(s.bookmarks)]).toEqual([['12', ['Before the fight', 'Again']], ['40', ['Harbour']]]);
+    expect(savePoints([]).size).toBe(0);
   });
 });

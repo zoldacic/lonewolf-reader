@@ -15,6 +15,8 @@ interface Props {
   current: string;
   /** Sections where an adventure ended, in any attempt: death sections, and where ENDURANCE ran out. */
   deaths: string[];
+  /** Save points: bookmark names by section. */
+  saves?: Map<string, string[]>;
 }
 
 const R = 12;
@@ -27,7 +29,8 @@ const MAX_SCALE = 2.5;
 const STEP = 1.3;
 const clampScale = (x: number) => Math.min(MAX_SCALE, Math.max(MIN_SCALE, x));
 
-export function MapView({ gb, map, explored, path, current, deaths }: Props) {
+export function MapView({ gb, map, explored, path, current, deaths, saves }: Props) {
+  const savesAt = saves ?? new Map<string, string[]>();
   const view = useMemo(() => revealMap(map, explored, path, current), [map, explored, path, current]);
   const [scale, setScale] = useState(1);
   const ids = useId().replace(/:/g, '');
@@ -236,11 +239,12 @@ export function MapView({ gb, map, explored, path, current, deaths }: Props) {
           })}
           {nodes.map((n) => (
             <g key={n.id} className={cls(n.id, n.state)} transform={`translate(${n.x},${n.y})`}>
-              <title>{n.state === 'unknown' ? `§${n.number} — not explored yet` : `§${n.number}${deaths.includes(n.id) ? ' — you died here' : ''}${n.terrain ? ` — ${TERRAINS[n.terrain].label.toLowerCase()}` : ''}`}</title>
+              <title>{n.state === 'unknown' ? `§${n.number} — not explored yet` : `§${n.number}${deaths.includes(n.id) ? ' — you died here' : ''}${n.terrain ? ` — ${TERRAINS[n.terrain].label.toLowerCase()}` : ''}${savesAt.has(n.id) ? ` — saved: ${savesAt.get(n.id)!.join(', ')}` : ''}`}</title>
               <circle r={R} />
               <text dy="0.35em">{n.number}</text>
               {n.state !== 'unknown' && diedAt(n.id) && <text className="map-death-icon" x={-R + 1} y={-R + 3}>☠️</text>}
               {n.state !== 'unknown' && n.id === finalId && !diedAt(n.id) && <text className="map-death-icon" x={-R + 1} y={-R + 3}>🏆</text>}
+              {n.state !== 'unknown' && savesAt.has(n.id) && <text className="map-save-icon" x={R - 1} y={R + 1}>🔖</text>}
               {terrainOf(n) && iconAt.has(n.id) && <text className="map-terrain-icon" x={R - 1} y={-R + 2}>{TERRAINS[terrainOf(n)!].icon}</text>}
             </g>
           ))}
@@ -253,6 +257,7 @@ export function MapView({ gb, map, explored, path, current, deaths }: Props) {
         <li><span className="dot unknown" />Not explored</li>
         <li><span className="dot death" />☠️ Death</li>
         <li><span className="dot final" />🏆 The end of the book</li>
+        {savesAt.size > 0 && <li>🔖 Save point</li>}
       </ul>
       <details className="unexplored">
         <summary>Not explored yet ({unexplored.length})</summary>

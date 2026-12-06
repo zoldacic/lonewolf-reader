@@ -533,6 +533,7 @@ input.small, .stepper input { width: 3.6rem; }
 /* Died where you are now: the death colour, with the "you are here" ring. */
 .map-node.current.death circle { stroke: #fff6dd; stroke-width: 3; }
 .map-death-icon { font-size: 9px; text-anchor: middle; }
+.map-save-icon { font-size: 9px; text-anchor: middle; }
 .dice-round { display: grid; gap: 0.3rem; margin-bottom: 0.6rem; }
 .dice-throw { display: grid; grid-template-columns: 5.5rem auto 1fr; align-items: center; gap: 0.6rem; }
 .dice-who { color: var(--muted); }

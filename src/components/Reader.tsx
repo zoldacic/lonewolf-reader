@@ -14,6 +14,7 @@ import {
 } from '../lib/gamebook';
 import { goForward,
   addBookmark, emptySave, loadSettings, writeSettings, type PickState, type Settings, type NoteState, exploredOf, goBack, goTo, loadSave, restartSave, removeBookmark, restoreBookmark, writeSave, type BookSave,
+  savePoints,
 } from '../lib/storage';
 import { ActionChart } from './ActionChart';
 import { CharacterSetup } from './CharacterSetup';
@@ -621,6 +622,7 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
               path={[...save.history.map((h) => h.section), save.section].filter(isNumberedId)}
               current={save.section}
               deaths={save.deaths ?? []}
+              saves={savePoints(save.bookmarks)}
             />
           )}
           {tab === 'saves' && recapOf(gb, save) && (

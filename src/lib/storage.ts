@@ -170,6 +170,13 @@ export function restoreBookmark(save: BookSave, id: string): BookSave {
   return { ...save, section: bm.snapshot.section, character: bm.snapshot.character, notes: bm.snapshot.notes, history: bm.history, ahead: undefined };
 }
 
+/** Save points by section: the names of the bookmarks made there, oldest first. */
+export function savePoints(bookmarks: Bookmark[]): Map<string, string[]> {
+  const m = new Map<string, string[]>();
+  for (const b of bookmarks) m.set(b.snapshot.section, [...(m.get(b.snapshot.section) ?? []), b.label]);
+  return m;
+}
+
 export function removeBookmark(save: BookSave, id: string): BookSave {
   return { ...save, bookmarks: save.bookmarks.filter((b) => b.id !== id) };
 }
