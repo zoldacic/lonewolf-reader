@@ -25,7 +25,7 @@ import { RandomPickBox } from './RandomPickBox';
 import { goldFor, modifierApplies, pickTotal, randomPick, type RandomPick } from '../lib/randompick';
 import { diceGame, wheelGame } from '../lib/portholes';
 import { bans, huntingBan } from '../lib/hunting';
-import { footnoteTexts, footnoteRules, ruleApplies } from '../lib/footnotes';
+import { footnoteGivesBackpack, footnotesIn, footnoteTexts, footnoteRules, ruleApplies } from '../lib/footnotes';
 import { DiceGameBox } from './DiceGameBox';
 import { WheelGameBox } from './WheelGameBox';
 import { BookContent, type ChoiceCost } from './BookContent';
@@ -303,6 +303,14 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
       afterParagraph.set(paragraph, (
         <ChartNote key={`${save.section}-${i}`} {...noteProps(`${save.section}-${i}`)} effects={effects} character={save.character!} onChange={setCharacter} onFixChart={() => openTool('chart')} huntingBan={ban} />
       ));
+    });
+    // A footnote that hands you a Backpack if you have none ("outfitted with one by Rhygar"): a Take button.
+    footnotesIn(gb, section).forEach(({ paragraph, text }, i) => {
+      if (!footnoteGivesBackpack(text)) return;
+      const key = `${save.section}-foot-${i}`;
+      const box = <ChartNote key={key} {...noteProps(key)} effects={[{ kind: 'add', item: 'Backpack', slot: 'backpack', optional: true }]} character={save.character!} onChange={setCharacter} onFixChart={() => openTool('chart')} huntingBan={ban} />;
+      const note = afterParagraph.get(paragraph);
+      afterParagraph.set(paragraph, note ? <>{note}{box}</> : box);
     });
     // Other changes the text asks for ("adjust your Action Chart accordingly"): open the chart to make them.
     for (const p of Array.from(section.querySelectorAll('p'))) {
