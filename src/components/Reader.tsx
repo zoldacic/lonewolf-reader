@@ -274,7 +274,10 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
   const ban = huntingBan(gb, [...save.history.map((h) => h.section), save.section]);
   if (section && save.character && isNumberedId(save.section)) {
     // "A quick search of their bodies reveals the following items:" and a list: a Take button for each.
+    // The text just around such a list ("Remember to mark them on your Action Chart") is covered by its buttons.
+    const listed = new Set<Element>();
     listOffers(section).forEach(({ list, effects }, i) => {
+      for (const p of [list.previousElementSibling, list.nextElementSibling]) if (p?.tagName === 'P') listed.add(p);
       afterParagraph.set(list, (
         <ChartNote key={`${save.section}-list-${i}`} effects={effects} character={save.character!} onChange={setCharacter} onFixChart={() => openTool('chart')} huntingBan={ban} />
       ));
@@ -297,7 +300,7 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
     });
     // Other changes the text asks for ("adjust your Action Chart accordingly"): open the chart to make them.
     for (const p of Array.from(section.querySelectorAll('p'))) {
-      if (afterParagraph.has(p) || /\b(choice|combat)\b/.test(p.className)) continue;
+      if (afterParagraph.has(p) || listed.has(p) || /\b(choice|combat)\b/.test(p.className)) continue;
       const chart = /Action Chart|Weapons List|Special Items list|Belt Pouch/i.test(p.textContent ?? '');
       const effects = chart || OFFER.test(p.textContent ?? '') ? offeredItems(p) : [];
       if (!chart && !effects.length) continue;
