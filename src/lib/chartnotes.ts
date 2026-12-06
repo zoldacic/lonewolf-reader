@@ -735,14 +735,39 @@ export function listedEffects(entry: string, allBackpack = false): ChartEffect[]
   return Array.from({ length: n }, (_, k) => ({ kind: 'add', item, slot: s, optional: true, ...(n > 1 ? { each: [k + 1, n] as [number, number] } : {}) }) as ChartEffect);
 }
 
+const SHOP_ENTRY = new RegExp(`^(.+?)\\s*[—–-]\\s*(${NUM})\\s+Gold Crowns?\\b\\s*(each|per\\b[^,;]*)?`, 'i');
+const SHOP = /\b(purchase|buy|for sale|price tags?|priced|sells?|merchandise|costs?)\b/i;
+
+/**
+ * A shop's price list ("Sword—4 Gold Crowns ... You may enter and purchase any of the above items"):
+ * a Buy button per entry priced in Gold Crowns. Things the reader can't keep (a Backpack, a room) are left out.
+ */
+export function shopEffects(entries: string[], context: string): ChartEffect[] {
+  if (!SHOP.test(context) || /\b(sell|trade in|exchange)\b[^.]*\byour\b/i.test(context) && !/\b(buy|purchase)\b/i.test(context)) return [];
+  return entries.flatMap((entry) => {
+    const m = SHOP_ENTRY.exec(clean(entry));
+    if (!m) return [];
+    const price = toNumber(m[2]);
+    if (!price) return [];
+    // "Swords—5 Gold Crowns each": one Sword.
+    const name = m[3] ? singularName(m[1].trim()) : m[1].trim();
+    if (/^Meals?\b/i.test(name) || /^(?:Food|Provisions|Rations?)\b/i.test(name)) return [{ kind: 'add', item: 'Meal', slot: 'meals', optional: true, count: 1, price } as ChartEffect];
+    return listedEffects(name).filter((e) => e.kind === 'add').slice(0, 1).map((e) => { const { each: _each, ...rest } = e as Extract<ChartEffect, { kind: 'add' }>; return { ...rest, price } as ChartEffect; });
+  });
+}
+
 /** Lists of things found ("A quick search of their bodies reveals the following items:"), each entry a Take button. */
 export function listOffers(section: Element): { list: Element; effects: ChartEffect[] }[] {
   return Array.from(section.querySelectorAll('ul, ol')).flatMap((list) => {
     const entries = Array.from(list.querySelectorAll('li')).map((li) => clean(li.textContent ?? ''));
-    if (!entries.length || entries.some((e) => PRICED.test(e))) return [];
+    if (!entries.length) return [];
     const near = (el: Element | null) => (el && el.tagName === 'P' ? clean(el.textContent ?? '') : '');
     const before = near(list.previousElementSibling);
     const after = near(list.nextElementSibling);
+    if (entries.some((e) => PRICED.test(e))) {
+      const effects = shopEffects(entries, `${before} ${after}`);
+      return effects.length ? [{ list, effects }] : [];
+    }
     if (!/:\s*\d*\s*$/.test(before) && !LIST_OFFER.test(after)) return [];
     if (LIST_NOT.test(before) || LIST_NOT.test(after) || !LIST_OFFER.test(`${before} ${after}`)) return [];
     const allBackpack = /\ball of which are Backpack Items\b|\bthey are all Backpack Items\b/i.test(before);

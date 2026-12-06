@@ -354,8 +354,7 @@ describe('lists of things found', () => {
     expect(listedEffects('2 Axes (Weapons)')[0]).toMatchObject({ item: 'Axe', slot: 'weapons' });
     expect(listedEffects('Lantern 5')).toEqual([{ kind: 'add', item: 'Lantern', slot: 'backpack', optional: true }]);
   });
-  it('leaves shops alone', () => {
-    expect(listOffers(html('<p>In the window are many useful items, all of which bear a price tag.</p><ul><li>Sword—4 Gold Crowns</li><li>Dagger—2 Gold Crowns</li></ul>'))).toEqual([]);
+  it('leaves a shop alone when the price is not on each entry', () => {
     expect(listOffers(html('<p>Of all his selection, the following four interest you the most:</p><ul><li>Potion of Laumspur: restores 4 ENDURANCE points.</li></ul><p>Each of these potions costs 3 Gold Crowns.</p>'))).toEqual([]);
   });
   it('takes a second Spear when you carry one', () => {
@@ -397,5 +396,21 @@ describe('things lost in a storm', () => {
     let c = { ...newCharacter('kai', 15, 25), weapons: ['Sword'], backpack: ['Rope'], meals: 2, gold: 7, specialItems: ['Seal of Hammerdal'] };
     for (const e of fx) c = applyEffect(c, e);
     expect(c).toMatchObject({ weapons: [], backpack: [], meals: 0, gold: 7, specialItems: ['Seal of Hammerdal'] });
+  });
+});
+
+describe('shop price lists', () => {
+  it('a Buy button per priced entry', () => {
+    const sec = document.createElement('div');
+    sec.innerHTML = '<p>The cluttered window of a shop to your left catches your attention. In the window are many useful items, all of which bear a price tag.</p><ul><li>Sword—4 Gold Crowns</li><li>Fur Blanket—3 Gold Crowns</li><li>Backpack—1 Gold Crown 7</li></ul><p>You may enter and purchase any of the above items.</p>';
+    expect(listOffers(sec)[0].effects).toEqual([
+      { kind: 'add', item: 'Sword', slot: 'weapons', optional: true, price: 4 },
+      { kind: 'add', item: 'Fur Blanket', slot: 'backpack', optional: true, price: 3 },
+    ]);
+  });
+  it('one of a plural sold each', () => {
+    const sec = document.createElement('div');
+    sec.innerHTML = '<p>A wooden sign displays his prices:</p><ul><li>Swords—5 Gold Crowns each</li><li>Daggers—3 Gold Crowns each</li></ul><p>You may purchase any of the above weapons if you wish.</p>';
+    expect(listOffers(sec)[0].effects.map(describeEffect)).toEqual(['+ Sword (Weapon) · −5 Gold Crowns', '+ Dagger (Weapon) · −3 Gold Crowns']);
   });
 });
