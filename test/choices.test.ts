@@ -105,7 +105,9 @@ describe('item conditions', () => {
 describe('gold conditions', () => {
   it('reads how many Gold Crowns a choice needs', () => {
     expect(check('If you want a room for the night, pay the innkeeper 2 Gold Crowns and turn to 56.')).toEqual({ met: true, label: 'You have 5 Gold Crowns' });
-    expect(check('If you have 10 Gold Crowns and wish to pay him, turn to 262.')).toEqual({ met: false, label: 'Requires 10 Gold Crowns, and you have 5' });
+    expect(check('If you have 10 Gold Crowns and wish to pay him, turn to 262.')).toEqual({ met: false, label: 'Requires at least 10 Gold Crowns, and you have 5' });
+    expect(check('If you decide to offer them a bribe, turn to 57.', { ...packed, gold: 0 })).toBeUndefined();
+    expect(checkChoice({ kind: 'gold', min: 1 }, { ...packed, gold: 0 })).toEqual({ met: false, label: 'Requires at least one Gold Crown' });
     expect(check('If you wish to board the barge, pay the captain 40 Lune (or 10 Gold Crowns) and turn to 266.')?.met).toBe(false);
     expect(check('If you give them three Gold Crowns (twelve Lune) or more, turn to 28.')?.met).toBe(true);
     expect(check('If you wish to give her a Gold Crown, make the adjustment to your Action Chart and turn to 397.')?.met).toBe(true);

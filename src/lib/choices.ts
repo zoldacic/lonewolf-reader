@@ -179,7 +179,7 @@ function checkGold(c: GoldCondition, gold: number): ChoiceCheck {
   const min = c.min ?? 0;
   return gold >= min
     ? { met: true, label: `You have ${crowns(gold)}` }
-    : { met: false, label: `Requires ${crowns(min)}, and you have ${gold}` };
+    : { met: false, label: min === 1 ? 'Requires at least one Gold Crown' : `Requires at least ${crowns(min)}, and you have ${gold}` };
 }
 
 /** Item names compared loosely: case, apostrophes, a plural "s" and a leading article don't matter. */
