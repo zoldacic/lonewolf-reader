@@ -25,7 +25,7 @@ import { RandomPickBox } from './RandomPickBox';
 import { goldFor, modifierApplies, pickTotal, randomPick, type RandomPick } from '../lib/randompick';
 import { diceGame, wheelGame } from '../lib/portholes';
 import { bans, huntingBan } from '../lib/hunting';
-import { footnoteRules, ruleApplies } from '../lib/footnotes';
+import { footnoteTexts, footnoteRules, ruleApplies } from '../lib/footnotes';
 import { DiceGameBox } from './DiceGameBox';
 import { WheelGameBox } from './WheelGameBox';
 import { BookContent } from './BookContent';
@@ -279,8 +279,11 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
         <ChartNote key={`${save.section}-list-${i}`} effects={effects} character={save.character!} onChange={setCharacter} onFixChart={() => openTool('chart')} huntingBan={ban} />
       ));
     });
+    // "the boy will sell the papers to you for however many you have, including 0 Crowns" (a footnote).
+    const upTo = footnoteTexts(gb, section).some((t) => /\bfor however many you have\b/i.test(t));
     chartEffects(section).forEach(({ paragraph, effects: all }, i) => {
       const found = (pickedParas.has(paragraph) ? all.filter((e) => !(e.kind === 'endurance' && e.optional)) : all)
+        .map((e) => (upTo && e.kind === 'add' && e.price ? { ...e, priceUpTo: true } : e))
         .filter((e) => !(goldOffer && e.kind === 'gold' && e.delta === goldOffer && e.optional));
       if (!found.length) return;
       // "...6 Gold Crowns and a Tablet of Perfumed Soap. You may take these items": the items named, too.

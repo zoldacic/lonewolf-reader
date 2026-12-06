@@ -363,3 +363,14 @@ describe('lists of things found', () => {
     expect(applyEffect(c, { kind: 'add', item: 'Spear', slot: 'weapons', optional: true, each: [2, 2] }).weapons).toEqual(['Spear', 'Spear']);
   });
 });
+
+describe('papers bought in the text (Book 2, §327)', () => {
+  it('is a Buy button for a Special Item, not just gold paid', () => {
+    expect(effects('If you wish to buy the documents, pay the boy 6 Gold Crowns. If you refuse them, he will soon lose interest in you and will disappear.'))
+      .toEqual([{ kind: 'add', item: 'Documents', slot: 'specialItems', optional: true, price: 6 }]);
+  });
+  it('for however many Crowns you have', () => {
+    const c = { ...newCharacter('kai', 15, 25), gold: 4 };
+    expect(applyEffect(c, { kind: 'add', item: 'Documents', slot: 'specialItems', optional: true, price: 6, priceUpTo: true })).toMatchObject({ gold: 0, specialItems: ['Documents'] });
+  });
+});

@@ -101,6 +101,12 @@ describe('item conditions', () => {
     expect(checkChoice(choiceCondition(t), { ...kai, specialItems: ['Ticket'] })?.met).toBe(false);
     expect(checkChoice(choiceCondition(t), { ...kai, specialItems: ['Seal of Hammerdal'] })?.met).toBe(true);
   });
+  it('"If you have collected the necessary documents" needs them (Book 2, §62)', () => {
+    const t = 'If you have collected the necessary documents on your quest, turn to 126.';
+    expect(choiceCondition(t)).toEqual({ kind: 'item', names: ['Documents'], all: false, negated: false });
+    expect(checkChoice(choiceCondition(t), { ...kai, specialItems: ['Documents'] })?.met).toBe(true);
+    expect(checkChoice(choiceCondition(t), { ...kai, specialItems: ['Ticket'] })?.met).toBe(false);
+  });
   it('matches item names loosely', () => {
     expect(hasItem(['Gaoler’s Keys'], "Gaoler's Key")).toBe(true);
     expect(hasItem(['2 Potions of Laumspur'], 'Potion of Laumspur')).toBe(true);

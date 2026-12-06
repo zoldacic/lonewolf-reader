@@ -168,7 +168,7 @@ export function ChartNote({ effects, character, onChange, onOpenChart, onFixChar
               : e.kind === 'drop' ? `${done ? 'Lost' : 'Lose'} ${describe(e).replace(/^− /, '')}`
               : `${e.delta > 0 ? (done ? 'Took' : 'Take') : (done ? 'Paid' : 'Pay')} ${describe(e).slice(1)}`;
             // Can't buy it without the price.
-            const short = !done && e.kind === 'add' && !!e.price && character.gold < e.price;
+            const short = !done && e.kind === 'add' && !!e.price && !e.priceUpTo && character.gold < e.price;
             return (
               <button
                 key={i}
@@ -184,6 +184,11 @@ export function ChartNote({ effects, character, onChange, onOpenChart, onFixChar
                       : e.slot === 'backpack' ? { ...character, backpack: was.backpack, meals: was.meals }
                       : { ...character, [e.slot]: was[e.slot as 'weapons' | 'specialItems'] });
                     else if (!done) { before.current.set(i, character); onChange(applyEffect(character, e)); }
+                  } else if (e.kind === 'add' && e.price) {
+                    // Paid what you had (it may be less than the price): give back just that.
+                    const was = before.current.get(i);
+                    if (done) onChange({ ...undo(character, { ...e, price: undefined }), gold: was ? was.gold : character.gold + e.price });
+                    else { before.current.set(i, character); onChange(applyEffect(character, e)); }
                   } else onChange(done ? undo(character, e) : applyEffect(character, e));
                   setTaken((t) => { const n = new Set(t); if (done) n.delete(i); else n.add(i); return n; });
                 }}

@@ -61,7 +61,11 @@ const NOT_ITEM = /\b(Gold|Crowns?|Lune|Ren|Kika|Nobles?|Special Items?|Backpack 
  */
 const LOWER_ITEM = /^\s*if you (do not |don['’]t )?(?:have|possess) (?:a|an) ([a-z]+)\s*(?:,|\bfor\b|$)/i;
 const NOT_LOWER_ITEM = /^(weapon|sword|skill|discipline|chance|choice|horse)$/;
+/** "If you have collected the necessary documents on your quest". */
+const COLLECTED = /^\s*if you (do not |don['’]t )?have (?:collected|obtained|got|found|acquired) the (?:necessary |required )?([a-z]+)\b/i;
 function lowercaseItem(cond: string): ItemCondition | undefined {
+  const c = COLLECTED.exec(cond);
+  if (c && c[2] === c[2].toLowerCase()) return { kind: 'item', names: [c[2][0].toUpperCase() + c[2].slice(1)], all: false, negated: !!c[1] };
   const m = LOWER_ITEM.exec(cond);
   if (!m || m[2] !== m[2].toLowerCase() || NOT_LOWER_ITEM.test(m[2])) return undefined;
   return { kind: 'item', names: [m[2][0].toUpperCase() + m[2].slice(1)], all: false, negated: !!m[1] };

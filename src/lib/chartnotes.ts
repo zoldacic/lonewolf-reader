@@ -11,7 +11,7 @@ export type Slot = 'weapons' | 'backpack' | 'specialItems' | 'meals';
 
 export type ChartEffect =
   /** `count`: several of it, e.g. Laumspur "enough for two such Meals" is two entries. */
-  | { kind: 'add'; item: string; slot: Slot; optional: boolean; count?: number; /** Gold Crowns it costs: "It can be yours for only 12 Gold Crowns". */ price?: number; /** One of several alike ("2 Spears"): the 1st of 2, taken even if you already carry one. */ each?: [number, number] }
+  | { kind: 'add'; item: string; slot: Slot; optional: boolean; count?: number; /** Gold Crowns it costs: "It can be yours for only 12 Gold Crowns". */ price?: number; /** Sold "for however many you have, including 0 Crowns". */ priceUpTo?: boolean; /** One of several alike ("2 Spears"): the 1st of 2, taken even if you already carry one. */ each?: [number, number] }
   | { kind: 'remove'; item: string; optional: boolean }
   | { kind: 'gold'; delta: number; optional: boolean }
   /**
@@ -178,6 +178,16 @@ function packEffects(s: string, at: number, before: string[], optional: boolean)
 
 /** "6 Gold Crowns", "five gold coins", "3 Crowns". */
 const BUY = /\b(?:buy|purchase|bought|purchased)\b/i;
+/** Papers carried without a Backpack: "These papers need not be marked on your Action Chart (and thus do not require a Backpack)". */
+const PAPERS = /^(Documents?|Papers?|Pass(?:es)?|Tickets?|Letters?|Maps?)$/i;
+const BUY_PAY = new RegExp(`\\bif you (?:wish|want|decide|choose) to (?:buy|purchase) (?:the|a|an|these|this) ([\\p{L}’'-]+(?:\\s+of\\s+[\\p{L}’'-]+)?)(?=[\\s,])[^.;]*?\\bpay\\b[^.;]*?\\b(${NUM})\\s+Gold Crowns?\\b`, 'iu');
+/** "If you wish to buy the documents, pay the boy 6 Gold Crowns": a Buy button for it, at that price. */
+export function boughtThing(sentence: string): ChartEffect | undefined {
+  const m = BUY_PAY.exec(sentence);
+  if (!m) return undefined;
+  const item = m[1][0].toUpperCase() + m[1].slice(1);
+  return { kind: 'add', item, slot: PAPERS.test(item) ? 'specialItems' : WEAPONS.test(item) ? 'weapons' : 'backpack', optional: true, price: toNumber(m[2]) ?? 0 };
+}
 const PRICE = new RegExp(`\\b(?:yours for|sells? (?:it |them )?for|costs?|price (?:of|is)|for)\\s+(?:only |just |a mere |merely )?(${NUM})\\s+Gold Crowns?\\b`, 'gi');
 /** The price named last before (or in) the sentence that buys: "It can be yours for only 12 Gold Crowns." */
 export function priceIn(sentences: string[]): number | undefined {
@@ -259,6 +269,9 @@ export function chartEffects(section: Element): ParagraphEffects[] {
       // "...8 Gold Crowns and a Brass Whistle. You may take these if you wish."
       const next = sentences[i + 1] ?? '';
       const offeredAfter = /\b(you may|if you wish|take what)\b/i.test(next) && /\b(these|them|any|what you|Crowns|Gold)\b/.test(next);
+      // "If you wish to buy the documents, pay the boy 6 Gold Crowns": something bought, not just gold paid.
+      const bought = boughtThing(s);
+      if (bought) { effects.push(bought); counted.add(s); goldBefore = false; return; }
       const gold = goldEffects(s, before, optionalContext, counted).map((e) => (e.kind === 'gold' && e.delta > 0 && offeredAfter ? { ...e, optional: true } : e));
       if (gold.length) counted.add(s);
       const repeat = goldBefore && !GOLD_SUM.test(s);

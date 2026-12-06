@@ -24,6 +24,16 @@ export function footnoteRule(text: string, mark = ''): FootnoteRule | undefined 
   return m ? { mark, item: m[1].trim(), outcome: m[2].trim(), target: `sect${m[3]}` } : undefined;
 }
 
+/** The text of the footnotes a section points to. */
+export function footnoteTexts(gb: Gamebook, section: Element): string[] {
+  return Array.from(section.querySelectorAll('a[href*="-foot"]')).flatMap((a) => {
+    const id = a.getAttribute('href')!.slice(1);
+    const page = gb.anchors.get(id);
+    const note = page ? gb.sections.get(page)?.querySelector(`[id="${id}"]`)?.closest('p') : undefined;
+    return note ? [clean(note.textContent)] : [];
+  });
+}
+
 /** Rules from the footnotes a section points to. */
 export function footnoteRules(gb: Gamebook, section: Element): FootnoteRule[] {
   return Array.from(section.querySelectorAll('a[href*="-foot"]')).flatMap((a) => {
