@@ -374,3 +374,17 @@ describe('papers bought in the text (Book 2, §327)', () => {
     expect(applyEffect(c, { kind: 'add', item: 'Documents', slot: 'specialItems', optional: true, price: 6, priceUpTo: true })).toMatchObject({ gold: 0, specialItems: ['Documents'] });
   });
 });
+
+describe('discarding what you have', () => {
+  it('removes the Chainmail Waistcoat if you wear it', () => {
+    const fx = effects('If you are wearing a Chainmail Waistcoat, you must discard this now or you will surely drown.');
+    expect(fx).toEqual([{ kind: 'remove', item: 'Chainmail Waistcoat', optional: false }]);
+    expect(effects('If you are wearing a Chainmail Waistcoat, you must discard it now or otherwise you will be drowned for sure.')).toEqual(fx);
+    const c = { ...newCharacter('kai', 15, 25), specialItems: ['Chainmail Waistcoat', 'Map'] };
+    expect(applyEffect(c, fx[0]).specialItems).toEqual(['Map']);
+  });
+  it('is already done if you have none', () => {
+    const c = newCharacter('kai', 15, 25);
+    expect(isApplied(c, { kind: 'remove', item: 'Chainmail Waistcoat', optional: false })).toBe(true);
+  });
+});

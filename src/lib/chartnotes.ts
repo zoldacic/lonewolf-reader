@@ -99,6 +99,9 @@ function itemEffects(sentence: string, before: string[], optionalContext: boolea
   const s = sentence.split(';')[0];
   const optional = optionalContext || OPTIONAL.test(s);
   if (/\b(need not|not need|do not|don['’]t|no need|not have to)\b/i.test(s)) return [];
+  // "If you are wearing a Chainmail Waistcoat, you must discard this now": gone if you have it, nothing otherwise.
+  const ifHave = /^[Ii]f you (?:are wearing|are carrying|carry|wear|possess|have) (?:a |an |the )?([A-Z][\w'’-]*(?: (?:of )?[A-Z][\w'’-]*)*),? you must (?:discard|erase|drop|remove|abandon|throw away) (?:it|this|them)\b/.exec(s);
+  if (ifHave) return [{ kind: 'remove', item: ifHave[1], optional: false }];
   // Removals: "Remember to erase the Sabito Root from your Action Chart."
   if (/\b(erase|delete|remove|cross off|discard)\b/i.test(s) && (CHART.test(s) || /^remember\b/i.test(s))) {
     if (/\bGold\b|\bCrowns?\b|\ball\b|\bany\b|\bfirst\b|\bsecond\b|\bthird\b|\bchoice\b/i.test(s)) return [];
