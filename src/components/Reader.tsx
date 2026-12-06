@@ -5,7 +5,7 @@ import type { Character } from '../lib/character';
 import { healOnArrival } from '../lib/healing';
 import { RULES } from '../lib/rules';
 import { checkChoice, sectionConditions, type ChoiceCheck } from '../lib/choices';
-import { acceptsFee, acceptsOffer, declinesFee, applyEffect, goldOfferIn, arrivalEffects, chartEffects, choiceEffects, describe, feeIn, huntingDiscipline, OFFER, offeredItems, type ChartEffect } from '../lib/chartnotes';
+import { acceptsFee, acceptsOffer, declinesFee, offersBribe, applyEffect, goldOfferIn, arrivalEffects, chartEffects, choiceEffects, describe, feeIn, huntingDiscipline, OFFER, offeredItems, type ChartEffect } from '../lib/chartnotes';
 import { ChartNote } from './ChartNote';
 import { bookEquipment } from '../lib/equipment';
 import {
@@ -334,6 +334,12 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
       const check = checkChoice({ kind: 'gold', min: -cost.delta }, save.character);
       if (check) choiceChecks.set(p, check);
     }
+  }
+  // "If you decide to offer them a bribe": not without money.
+  for (const p of choiceParas) {
+    if (choiceChecks.has(p) || !offersBribe(p.textContent ?? '')) continue;
+    const check = checkChoice({ kind: 'gold', min: feeAsked ?? 1 }, save.character);
+    if (check) choiceChecks.set(p, check);
   }
   if (feeAsked) {
     for (const p of choiceParas) {

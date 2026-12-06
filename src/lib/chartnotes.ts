@@ -587,12 +587,12 @@ export function enduranceDeltaIn(text: string): number {
   return sum;
 }
 
-const FEE = new RegExp(`\\b(?:(?:fee|price|charge|cost|toll|fare|payment)\\s+(?:of|is|will be)|(?:a (?:room|bed|meal|passage|ride|seat)[^.]*?\\s+)costs|(?:asks?|demands?|charges?)(?:\\s+you)?(?:\\s+for)?|in return for)\\s+(${NUM})\\s+Gold Crowns?\\b|\\boffers?\\b[^.]*?\\bfor (?:a fee of )?(${NUM})\\s+Gold Crowns?\\b|\\bfor\\s+(${NUM})\\s+Gold Crowns?,?\\s+(?:I|I['’]ll|we|we['’]ll|he|she|they)\\b`, 'i');
+const FEE = new RegExp(`\\b(?:(?:fee|price|charge|cost|toll|fare|payment)\\s+(?:of|is|will be)|(?:a (?:room|bed|meal|passage|ride|seat)[^.]*?\\s+)costs|(?:asks?|demands?|charges?)(?:\\s+you)?(?:\\s+for)?|in return for)\\s+(${NUM})\\s+Gold Crowns?\\b|\\boffers?\\b[^.]*?\\bfor (?:a fee of )?(${NUM})\\s+Gold Crowns?\\b|\\bfor\\s+(${NUM})\\s+Gold Crowns?,?\\s+(?:I|I['’]ll|we|we['’]ll|he|she|they)\\b|\\b(${NUM})\\s+Gold Crowns?\\s+will\\s+(?:make|buy|get|see|let|grant)\\b`, 'i');
 
 /** A price the story names for a service: "offers to row you across the lake for a fee of 2 Gold Crowns". */
 export function feeIn(text: string): number | undefined {
   const m = FEE.exec(clean(text));
-  return m ? toNumber(m[1] ?? m[2] ?? m[3]) : undefined;
+  return m ? toNumber(m[1] ?? m[2] ?? m[3] ?? m[4]) : undefined;
 }
 
 /** Gold someone offers you for something of yours: "As you turn to leave, she offers you 40 Gold Crowns." */
@@ -606,6 +606,14 @@ export function acceptsOffer(choice: string): boolean {
   return /\baccept (?:[\p{L}’']+ ){0,3}offer\b/iu.test(choice);
 }
 
+/** A choice to bribe someone, which takes money: "If you decide to offer them a bribe". Not with Lune, Kika or a Medal. */
+export function offersBribe(choice: string): boolean {
+  const cond = clean(choice).split(/\bturn(?:ing)? to\b/i)[0];
+  return /\bbrib(?:e|ing)\b/i.test(cond)
+    && !/\b(not|no|don['’]t|cannot|can['’]t|insufficient|increase)\b/i.test(cond)
+    && !/\b(Lune|Kika|Ren|Nobles?|Medal|Special Item)\b/.test(cond);
+}
+
 /** The choice for those who can't pay: "If you cannot, turn to 25", "If you do not have enough money". */
 export function declinesFee(choice: string): boolean {
   const cond = clean(choice).split(/\bturn(?:ing)? to\b/i)[0];
@@ -615,7 +623,7 @@ export function declinesFee(choice: string): boolean {
 
 /** A choice that takes up that offer without naming the sum: "If you accept the offer", "pay the toll", "If you can pay for the room". */
 export function acceptsFee(choice: string): boolean {
-  return /\baccept (?:[\p{L}’']+ ){0,3}offer\b|\bpay (?:the |this |that |his |her )?(?:fee|toll|price|charge|fare)\b|\bpay (?:him|her|them)\b|\b(?:pay|afford) (?:for )?(?:the|a|your) (?:room|bed|meal|passage|ride|seat|fare)\b/iu.test(choice)
+  return /\baccept (?:[\p{L}’']+ ){0,3}offer\b|\bpay (?:the |this |that |his |her )?(?:fee|toll|price|charge|fare|bribe)\b|\bpay (?:him|her|them)\b|\b(?:pay|afford) (?:for )?(?:the|a|your) (?:room|bed|meal|passage|ride|seat|fare)\b/iu.test(choice)
     && !/\bGold Crowns?\b/i.test(choice);
 }
 

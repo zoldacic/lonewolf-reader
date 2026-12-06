@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { acceptsFee, acceptsOffer, declinesFee, feeIn, goldOfferIn, applyEffect, arrivalEffects, chartEffects, choiceEffects, describe as describeEffect, enduranceDeltaIn, huntingDiscipline, isApplied, offeredItems } from '../src/lib/chartnotes';
+import { acceptsFee, acceptsOffer, declinesFee, offersBribe, feeIn, goldOfferIn, applyEffect, arrivalEffects, chartEffects, choiceEffects, describe as describeEffect, enduranceDeltaIn, huntingDiscipline, isApplied, offeredItems } from '../src/lib/chartnotes';
 import { newCharacter } from '../src/lib/character';
 
 const section = (...paras: string[]) => {
@@ -309,5 +309,22 @@ describe('gold paid after a pick decides your winnings (Book 2, §116)', () => {
   it('waits for the pick: a button, not done on arrival', () => {
     expect(effects('Pick a number from the Random Number Table and add 5 to it. This equals the number of Gold Crowns that you win before the rogue suspects something is wrong and ends the game.',
       'With gold in your purse once more, you return to the bar and hand over 1 Gold Crown for a room.')).toEqual([{ kind: 'gold', delta: -1, optional: true }]);
+  });
+});
+
+describe('bribes', () => {
+  it('knows a choice that bribes with money (Book 2, §307)', () => {
+    expect(offersBribe('If you decide to offer them a bribe, turn to 57.')).toBe(true);
+    expect(offersBribe('If you want to try to bribe the guard, turn to 68.')).toBe(true);
+    expect(offersBribe('If you wish to bribe them with Gold Crowns, turn to 319.')).toBe(true);
+    expect(offersBribe('If you choose not to offer him a bribe, turn to 31.')).toBe(false);
+    expect(offersBribe('If you wish to bribe these soldiers with Lune, turn to 253.')).toBe(false);
+    expect(offersBribe('If you possess a Medal and wish to offer that as a bribe, turn to 269.')).toBe(false);
+  });
+  it('charges the bribe the guards name (Book 6, §9)', () => {
+    const fee = feeIn('‘Ten Gold Crowns will make you a welcome guest in our town, stranger,’ whispers the shorter of the two men.');
+    expect(fee).toBe(10);
+    expect(choiceEffects('If you wish to pay the bribe, turn to 332.', fee)).toEqual([{ kind: 'gold', delta: -10, optional: false }]);
+    expect(choiceEffects('If you do not wish to pay so large a sum and wish to try to ride past them, turn to 261.', fee)).toEqual([]);
   });
 });
