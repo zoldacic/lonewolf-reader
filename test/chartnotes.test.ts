@@ -388,3 +388,14 @@ describe('discarding what you have', () => {
     expect(isApplied(c, { kind: 'remove', item: 'Chainmail Waistcoat', optional: false })).toBe(true);
   });
 });
+
+describe('things lost in a storm', () => {
+  it('empties Weapons and Backpack but keeps Gold and Special Items', () => {
+    const fx = effects('The only possessions that you have saved are your Gold Crowns, your Backpack, and any Special Items that you did not discard in the storm. Any Weapons and Backpack Items that you possessed before the storm have been lost. Make the necessary adjustment to your Action Chart.');
+    expect(fx).toEqual([{ kind: 'clear', slot: 'weapons', optional: false }, { kind: 'clear', slot: 'backpack', optional: false, itemsOnly: true }]);
+    expect(fx.map(describeEffect)).toEqual(['all Weapons lost', 'all Backpack Items lost']);
+    let c = { ...newCharacter('kai', 15, 25), weapons: ['Sword'], backpack: ['Rope'], meals: 2, gold: 7, specialItems: ['Seal of Hammerdal'] };
+    for (const e of fx) c = applyEffect(c, e);
+    expect(c).toMatchObject({ weapons: [], backpack: [], meals: 0, gold: 7, specialItems: ['Seal of Hammerdal'] });
+  });
+});

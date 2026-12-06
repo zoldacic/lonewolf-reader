@@ -20,7 +20,8 @@ export type ChartEffect =
    */
   | { kind: 'endurance'; delta: number; optional: boolean; cond?: ChoiceCondition }
   /** "You have lost your Backpack and everything it contained", "erase all your Gold Crowns". */
-  | { kind: 'clear'; slot: 'gold' | 'backpack' | 'weapons'; optional: boolean }
+  /** `itemsOnly`: the Backpack is kept, just emptied ("Any Weapons and Backpack Items ... have been lost"). */
+  | { kind: 'clear'; slot: 'gold' | 'backpack' | 'weapons'; optional: boolean; itemsOnly?: boolean }
   /** "Erase the first item on your list of Backpack Items" (`at`), or `count` of the reader's choosing. */
   | { kind: 'drop'; slot: 'backpack' | 'weapons' | 'specialItems'; count: number; at?: number; optional: boolean }
   /** "You must now eat a Meal or lose 3 ENDURANCE points": the reader picks. `hunting`: Hunting may stand in. */
@@ -416,6 +417,13 @@ function lossEffects(sentence: string, prev = ''): ChartEffect[] {
   if (/\b(?:lost|lose) your weapons?(?:\(s\))?\b|\b(?:lost|lose) your Backpack and (?:your )?weapons?\b|\berase all (?:of )?your Weapons\b|\berase all Weapons\b/i.test(s)) {
     out.push({ kind: 'clear', slot: 'weapons', optional });
   }
+  // "Any Weapons and Backpack Items that you possessed before the storm have been lost."
+  const lostKinds = /\b(?:any|all)(?: (?:of )?your)? (Weapons|Backpack Items)(?: and (?:your |all |any )?(Weapons|Backpack Items))?\b[^.;]*?\b(?:have been|has been|are|were) lost\b/i.exec(s);
+  if (lostKinds && !out.length) {
+    for (const k of [lostKinds[1], lostKinds[2]].filter(Boolean)) {
+      out.push(/^Weapons$/i.test(k) ? { kind: 'clear', slot: 'weapons', optional } : { kind: 'clear', slot: 'backpack', optional, itemsOnly: true });
+    }
+  }
   const at = new RegExp(`\\b(?:erase|delete|stolen|steals?|lose|lost|remove)\\b[^.;]*?\\bthe (first|second|third|fourth|fifth|last) (?:item|one)\\b[^.;]*?\\b(?:list of|your) (Backpack Items|Special Items|Weapons)`, 'i').exec(s);
   if (at) out.push({ kind: 'drop', slot: LIST_SLOT(at[2]), count: 1, at: ORDINAL[at[1].toLowerCase()], optional });
   // "lose 1 Special Item and 1 Backpack Item of your choice", "Erase any two Backpack Items", "any Weapon of your choice".
@@ -498,7 +506,7 @@ const SLOT_LABEL: Record<Slot, string> = { weapons: 'Weapon', backpack: 'Backpac
 const LIST_NAME = { backpack: 'Backpack Item', weapons: 'Weapon', specialItems: 'Special Item' } as const;
 
 export function describe(e: ChartEffect): string {
-  if (e.kind === 'clear') return e.slot === 'gold' ? 'all Gold Crowns lost' : e.slot === 'backpack' ? 'Backpack lost, with everything in it' : 'all Weapons lost';
+  if (e.kind === 'clear') return e.slot === 'gold' ? 'all Gold Crowns lost' : e.slot === 'backpack' ? (e.itemsOnly ? 'all Backpack Items lost' : 'Backpack lost, with everything in it') : 'all Weapons lost';
   if (e.kind === 'drop') {
     const what = LIST_NAME[e.slot];
     return e.at !== undefined ? `− the ${['first', 'second', 'third', 'fourth', 'fifth'][e.at] ?? 'last'} ${what}` : `− ${e.count} ${what}${e.count > 1 ? 's' : ''} of your choice`;
