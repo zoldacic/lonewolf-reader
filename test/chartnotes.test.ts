@@ -304,3 +304,10 @@ describe('losing things', () => {
       .toEqual([{ kind: 'gold', delta: -30, optional: false }, { kind: 'add', item: 'Ring', slot: 'backpack', optional: false }]);
   });
 });
+
+describe('gold paid after a pick decides your winnings (Book 2, §116)', () => {
+  it('waits for the pick: a button, not done on arrival', () => {
+    expect(effects('Pick a number from the Random Number Table and add 5 to it. This equals the number of Gold Crowns that you win before the rogue suspects something is wrong and ends the game.',
+      'With gold in your purse once more, you return to the bar and hand over 1 Gold Crown for a room.')).toEqual([{ kind: 'gold', delta: -1, optional: true }]);
+  });
+});

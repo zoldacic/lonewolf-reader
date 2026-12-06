@@ -22,7 +22,7 @@ import { CombatScreen } from './CombatScreen';
 import { enemyArt } from '../lib/enemyart';
 import { RandomNumber } from './RandomNumber';
 import { RandomPickBox } from './RandomPickBox';
-import { modifierApplies, pickTotal, randomPick, type RandomPick } from '../lib/randompick';
+import { goldFor, modifierApplies, pickTotal, randomPick, type RandomPick } from '../lib/randompick';
 import { diceGame, wheelGame } from '../lib/portholes';
 import { bans, huntingBan } from '../lib/hunting';
 import { footnoteRules, ruleApplies } from '../lib/footnotes';
@@ -235,10 +235,19 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
     const applied = pick.outcomes.filter((o) => o.range.test(total)).reduce((sum, o) => sum + o.endurance, 0);
     const before = s.picks?.[id]?.applied ?? 0;
     const c = s.character;
-    const character = c && applied !== before
+    let character = c && applied !== before
       ? { ...c, endurance: Math.max(0, Math.min(c.maxEndurance, c.endurance + applied - before)) }
       : c;
-    return { ...s, character, picks: { ...s.picks, [id]: { ...state, applied } } };
+    // "how much gold you have lost": no more than you have; winnings no more than the Belt Pouch holds.
+    const goldBefore = s.picks?.[id]?.gold ?? 0;
+    let gold = goldBefore;
+    if (character && pick.gold) {
+      const had = character.gold - goldBefore;
+      const want = goldFor(pick, state.roll);
+      gold = want < 0 ? -Math.min(-want, had) : Math.min(want, Math.max(0, RULES[character.series].maxGold - had));
+      character = { ...character, gold: had + gold };
+    }
+    return { ...s, character, picks: { ...s.picks, [id]: { ...state, applied, ...(pick.gold ? { gold } : {}) } } };
   });
 
   if (error) {

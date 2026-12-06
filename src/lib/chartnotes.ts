@@ -4,6 +4,7 @@
 // may decline ("If you wish to take this Silver Rod, mark it...") are offered as a button.
 import type { Character } from './character';
 import { checkChoice, choiceCondition, hasItem, itemWords, type ChoiceCheck, type ChoiceCondition } from './choices';
+import { goldAmount } from './randompick';
 import { RULES } from './rules';
 
 export type Slot = 'weapons' | 'backpack' | 'specialItems' | 'meals';
@@ -280,6 +281,12 @@ export function chartEffects(section: Element): ParagraphEffects[] {
     // "If the number picked is 7–9, ... Lose 3 ENDURANCE points": the whole paragraph is one outcome of several.
     if (/^(if|unless)\b/i.test(sentences[0] ?? '') && conditionOf(sentences[0]) === null) {
       effects.forEach((e) => { if (e.kind === 'endurance' && !e.cond) e.optional = true; });
+    }
+    // "Pick a number ... This equals the number of Gold Crowns that you win ... you hand over 1 Gold Crown":
+    // paid out of the winnings, so it waits for the pick (a button) rather than happening on arrival.
+    const upTo = [...previous, ...sentences];
+    if (upTo.some((x, k) => /Random Number Table/i.test(x) && !!goldAmount(upTo.slice(k).join(' ')))) {
+      effects.forEach((e) => { if (e.kind === 'gold') e.optional = true; });
     }
     // A price paid by the text itself ("pay him 5 Gold Crowns and mark the Rope"): not charged twice.
     if (effects.some((e) => e.kind === 'gold' && e.delta < 0)) effects.forEach((e, k) => { if (e.kind === 'add' && e.price) { const { price: _, ...rest } = e; effects[k] = rest; } });

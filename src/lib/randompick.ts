@@ -30,6 +30,33 @@ export interface RandomPick {
   ranges: (NumberRange | undefined)[];
   /** What happens for which number, told in the text rather than by choices. */
   outcomes: Outcome[];
+  /** The number is a sum of gold: "to determine how much gold you have lost", "add 5 to it. This equals the number of Gold Crowns that you win". */
+  gold?: GoldAmount;
+}
+
+export interface GoldAmount {
+  /** −1: lost or given away; +1: won or found. */
+  sign: 1 | -1;
+  /** "add 5 to it". */
+  add: number;
+}
+
+const GOLD_LOST = /\bhow much gold you have lost\b|\bequal to the number of Gold Crowns (?:that )?you (?:give|lose|pay|hand)\b/i;
+const GOLD_WON = /\b(?:equals|is equal to) the number of Gold Crowns (?:that )?(?:you (?:win|find|receive)|inside|in (?:the|his|her))\b/i;
+const ADD_TO_IT = /\badd (\d+) to it\b/i;
+
+/** The sum of gold a pick decides, if that's what it decides. */
+export function goldAmount(text: string): GoldAmount | undefined {
+  const sign = GOLD_LOST.test(text) ? -1 : GOLD_WON.test(text) ? 1 : 0;
+  if (!sign) return undefined;
+  return { sign, add: Number(ADD_TO_IT.exec(text)?.[1] ?? 0) };
+}
+
+/** The Gold Crowns a roll gives (+) or takes (−), before what you have or can carry limits it. */
+export function goldFor(pick: RandomPick, roll: number): number {
+  if (!pick.gold) return 0;
+  const n = (roll === 0 && pick.zeroIsTen ? 10 : roll) + pick.gold.add;
+  return pick.gold.sign * n;
 }
 
 /** "If the number is 6–9, then you have been hit in the back and lose a further 4 ENDURANCE points." */
@@ -128,12 +155,13 @@ export function randomPick(section: Element): RandomPick | undefined {
   if (!paragraph) return undefined;
   const after = text.slice(text.indexOf(paragraph));
   const outcomes = outcomesIn(after);
-  if (ranges.filter(Boolean).length < 2 && !outcomes.length) return undefined;
+  const gold = goldAmount(after.map((p) => p.textContent ?? '').join(' ').replace(/\s+/g, ' '));
+  if (ranges.filter(Boolean).length < 2 && !outcomes.length && !gold) return undefined;
   const modifiers: Omit<Modifier, 'applies'>[] = [];
   let zeroIsTen = false;
   for (const p of after) {
     const t = p.textContent ?? '';
-    if (/\(\s*0\s*=\s*10\s*\)|\b0 (?:counts|is counted|is treated) as (?:10|ten)\b|\bzero (?:counts|is counted) as (?:10|ten)\b/i.test(t)) zeroIsTen = true;
+    if (/\(\s*0\s*=\s*10(?:\s+Gold Crowns?)?\s*\)|\b0 (?:counts|is counted|is treated) as (?:10|ten)\b|\bzero (?:counts|is counted) as (?:10|ten)\b/i.test(t)) zeroIsTen = true;
     for (const sentence of sentencesOf(t)) {
       for (const clause of sentence.split(/;\s*/)) {
         const m = ADJUST.exec(clause) ?? (/\b(number|total|score)\b/i.test(sentence) && /\bENDURANCE\b/.test(clause) ? ADJUST_SHORT.exec(clause.replace(/[.,)]+$/, '')) : null);
@@ -143,7 +171,7 @@ export function randomPick(section: Element): RandomPick | undefined {
       }
     }
   }
-  return { paragraph, zeroIsTen, modifiers, ranges, outcomes };
+  return { paragraph, zeroIsTen, modifiers, ranges, outcomes, ...(gold ? { gold } : {}) };
 }
 
 /** Whether an adjustment applies to the character: by discipline, item or ENDURANCE; undefined if unclear. */

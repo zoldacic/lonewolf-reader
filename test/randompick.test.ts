@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { modifierApplies, numberRange, pickTotal, randomPick } from '../src/lib/randompick';
+import { goldFor, modifierApplies, numberRange, pickTotal, randomPick } from '../src/lib/randompick';
 import { newCharacter } from '../src/lib/character';
 
 const section = (paras: string[], choices: string[]) => {
@@ -62,5 +62,27 @@ describe('Random Number Table choices', () => {
       ['Turn to 4.'],
     ))!;
     expect(adjust.outcomes.map((o) => o.range.label)).toEqual(['0–4']);
+  });
+});
+
+describe('a pick that decides a sum of gold', () => {
+  it('loses the number picked (Book 2, §57)', () => {
+    const pick = randomPick(section(['With the back of his gloved hand, the guard knocks the gold from your grasp and it drops into the dark waters of the Rymerift. Pick a number from the Random Number Table to determine how much gold you have lost (0 = 10 Gold Crowns).'], ['Turn to 282.']))!;
+    expect(pick.gold).toEqual({ sign: -1, add: 0 });
+    expect(pick.zeroIsTen).toBe(true);
+    expect(goldFor(pick, 7)).toBe(-7);
+    expect(goldFor(pick, 0)).toBe(-10);
+  });
+  it('wins the number picked plus 5 (Book 2, §116)', () => {
+    const pick = randomPick(section(['Pick a number from the Random Number Table and add 5 to it. This equals the number of Gold Crowns that you win before the rogue suspects something is wrong and ends the game.'], ['Turn to 314.']))!;
+    expect(pick.gold).toEqual({ sign: 1, add: 5 });
+    expect(goldFor(pick, 0)).toBe(5);
+    expect(goldFor(pick, 4)).toBe(9);
+  });
+  it('gives Bayan the number picked (Book 16, §64)', () => {
+    expect(randomPick(section(['Pick a number from the Random Number Table (0=10). The number you have chosen is equal to the number of Gold Crowns you give to Bayan.'], ['Turn to 2.']))?.gold).toEqual({ sign: -1, add: 0 });
+  });
+  it('leaves other picks alone', () => {
+    expect(randomPick(section(['Pick a number from the Random Number Table.'], ['If the number you have picked is 0–4, turn to 2.', 'If it is 5–9, turn to 3.']))?.gold).toBeUndefined();
   });
 });

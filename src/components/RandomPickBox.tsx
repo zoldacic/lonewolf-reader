@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import type { RandomPick } from '../lib/randompick';
-import { pickTotal } from '../lib/randompick';
+import { goldFor, pickTotal } from '../lib/randompick';
 import { randomNumber } from '../lib/random';
 
 interface Props {
   pick: RandomPick;
   /** The number picked and which adjustments are on; undefined before picking. */
-  state?: { roll: number; on: boolean[] };
+  state?: { roll: number; on: boolean[]; gold?: number };
   /** Per adjustment: whether it applies to the character (undefined: can't tell). */
   applies: (boolean | undefined)[];
   onRoll: (roll: number) => void;
@@ -38,6 +38,20 @@ export function RandomPickBox({ pick, state, applies, onRoll, onToggle }: Props)
           {pick.modifiers.length > 0 && <span className="pick-total">Total <b>{total}</b></span>}
         </div>
       )}
+      {state && pick.gold && (() => {
+        const want = goldFor(pick, state.roll);
+        const got = state.gold ?? 0;
+        const crowns = (n: number) => `${n} Gold Crown${n === 1 ? '' : 's'}`;
+        const sum = pick.gold.add ? ` (${state.roll === 0 && pick.zeroIsTen ? 10 : state.roll} + ${pick.gold.add})` : '';
+        return (
+          <p className="pick-outcome">
+            🎲 {want < 0 ? `${crowns(-want)}${sum} lost` : `${crowns(want)}${sum}`}
+            {want < 0 && -got < -want && `, but you had only ${crowns(-got)}: they’re all gone`}
+            {want > 0 && got < want && `, but your Belt Pouch holds only ${crowns(got)} more`}
+            .<small>📜 {got < 0 ? '−' : '+'}{crowns(Math.abs(got))}, done for you (Back undoes it)</small>
+          </p>
+        );
+      })()}
       {state && outcomes.map((o, i) => (
         <p key={i} className="pick-outcome">
           🎲 {o.text}

@@ -50,7 +50,7 @@ export interface BookSave {
   chronicles?: Chronicle[];
 }
 
-export interface PickState { roll: number; on: boolean[]; applied?: number }
+export interface PickState { roll: number; on: boolean[]; applied?: number; /** Gold Crowns the pick gave (+) or took (−). */ gold?: number }
 
 const KEY = (code: string) => `lwr.save.${code}`;
 
