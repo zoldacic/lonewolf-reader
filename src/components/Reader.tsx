@@ -24,6 +24,7 @@ import { RandomNumber } from './RandomNumber';
 import { RandomPickBox } from './RandomPickBox';
 import { modifierApplies, pickTotal, randomPick, type RandomPick } from '../lib/randompick';
 import { diceGame, wheelGame } from '../lib/portholes';
+import { bans, huntingBan } from '../lib/hunting';
 import { footnoteRules, ruleApplies } from '../lib/footnotes';
 import { DiceGameBox } from './DiceGameBox';
 import { WheelGameBox } from './WheelGameBox';
@@ -209,7 +210,8 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
       const section = gb.sections.get(target);
       if (character && costs.length) {
         // "You must eat a Meal or lose 3 ENDURANCE points and turn to 178": Hunting finds food instead.
-        const hunter = huntingDiscipline(character);
+        const discipline = huntingDiscipline(character);
+        const hunter = bans(huntingBan(gb, [...s.history.map((h) => h.section), s.section]), discipline) ? undefined : discipline;
         character = costs.filter((e) => !(e.kind === 'meal' && hunter)).reduce(applyEffect, character);
       }
       // Items and gold the text adds or takes away ("Record this Platinum Amulet as a Special Item").
@@ -255,6 +257,8 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
   // that choice, not as something to take here.
   const storyText = section ? Array.from(section.querySelectorAll('p')).filter((p) => !/\bchoice\b/.test(p.className)).map((p) => p.textContent ?? '').join(' ') : '';
   const goldOffer = choiceParas.some((p) => acceptsOffer(p.textContent ?? '')) ? goldOfferIn(storyText) : undefined;
+  // Hunting can't find food here if an earlier section said so ("on your journey through the Wildlands").
+  const ban = huntingBan(gb, [...save.history.map((h) => h.section), save.section]);
   if (section && save.character && isNumberedId(save.section)) {
     chartEffects(section).forEach(({ paragraph, effects: all }, i) => {
       const found = (pickedParas.has(paragraph) ? all.filter((e) => !(e.kind === 'endurance' && e.optional)) : all)
@@ -266,7 +270,7 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
         : [];
       const effects = [...found, ...offered];
       afterParagraph.set(paragraph, (
-        <ChartNote key={`${save.section}-${i}`} effects={effects} character={save.character!} onChange={setCharacter} onFixChart={() => openTool('chart')} />
+        <ChartNote key={`${save.section}-${i}`} effects={effects} character={save.character!} onChange={setCharacter} onFixChart={() => openTool('chart')} huntingBan={ban} />
       ));
     });
     // Other changes the text asks for ("adjust your Action Chart accordingly"): open the chart to make them.
@@ -277,7 +281,7 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
       if (!chart && !effects.length) continue;
       // Items it names get their own Take button; the chart button covers anything else.
       afterParagraph.set(p, (
-        <ChartNote key={`${save.section}-v${afterParagraph.size}`} effects={effects} character={save.character} onChange={setCharacter} onOpenChart={chart ? () => openTool('chart') : undefined} onFixChart={() => openTool('chart')} />
+        <ChartNote key={`${save.section}-v${afterParagraph.size}`} effects={effects} character={save.character} onChange={setCharacter} onOpenChart={chart ? () => openTool('chart') : undefined} onFixChart={() => openTool('chart')} huntingBan={ban} />
       ));
     }
   }

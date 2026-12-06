@@ -551,3 +551,4 @@ input.small, .stepper input { width: 3.6rem; }
 .wheel-stake { display: inline-flex; align-items: center; gap: 0.4rem; }
 .wheel-stake b { min-width: 1.6rem; text-align: center; font-size: 1.1rem; }
 .eat-food { margin: 0.2rem 0 0.6rem; }
+.hunting-ban { flex-basis: 100%; margin: 0 0 0.3rem; font-size: 0.85rem; opacity: 0.85; }

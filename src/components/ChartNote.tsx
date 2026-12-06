@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { eatFood, healingFoods } from '../lib/food';
 import type { Character } from '../lib/character';
 import { applyEffect, describe, enduranceCheck, huntingDiscipline, isApplied, type ChartEffect } from '../lib/chartnotes';
+import { bans, type HuntingBan } from '../lib/hunting';
 import { RULES } from '../lib/rules';
 import { backpackCount } from '../lib/character';
 
@@ -13,6 +14,8 @@ interface Props {
   onOpenChart?: () => void;
   /** Opens the Action Chart from the warning when you carry too many Weapons. */
   onFixChart?: () => void;
+  /** A ban on Hunting for food set earlier in the book and not yet lifted. */
+  huntingBan?: HuntingBan;
 }
 
 /** The inverse of an optional change, for taking it back. */
@@ -30,7 +33,7 @@ function undo(c: Character, e: ChartEffect): Character {
 }
 
 /** Under a paragraph that changes the Action Chart: what was done, and buttons for what the reader may choose. */
-export function ChartNote({ effects, character, onChange, onOpenChart, onFixChart }: Props) {
+export function ChartNote({ effects, character, onChange, onOpenChart, onFixChart, huntingBan }: Props) {
   const [taken, setTaken] = useState<Set<number>>(new Set());
   const [takenAs, setTakenAs] = useState<Map<number, 'eat' | 'lose' | 'herb'>>(new Map());
   // The chart before a loss the reader made, for taking it back; and the items chosen to lose.
@@ -48,7 +51,10 @@ export function ChartNote({ effects, character, onChange, onOpenChart, onFixChar
   const meals = effects.flatMap((e, i) => (e.kind === 'meal' ? [[e, i] as const] : []));
   const optional = effects.map((e, i) => [e, i] as const).filter(([e, i]) => e.kind !== 'meal' && !(e.kind === 'drop' && e.at === undefined) && (e.optional || offered.has(i)));
   const choices = effects.flatMap((e, i) => (e.kind === 'drop' && e.at === undefined ? [[e, i] as const] : []));
-  const hunter = huntingDiscipline(character);
+  const discipline = huntingDiscipline(character);
+  // "...on your journey through the Wildlands": still in force from an earlier section.
+  const banned = bans(huntingBan, discipline);
+  const hunter = banned ? undefined : discipline;
   const maxWeapons = RULES[character.series].maxWeapons;
   const tooMany = character.weapons.length > maxWeapons && effects.some((e) => e.kind === 'add' && e.slot === 'weapons' && isApplied(character, e));
   // Backpack Items and Meals share the Backpack's space.
@@ -105,6 +111,9 @@ export function ChartNote({ effects, character, onChange, onOpenChart, onFixChar
         const canEat = character.meals >= e.count;
         return (
           <div key={i} className="chart-offers meal-offer">
+            {e.hunting && banned && huntingBan && (
+              <p className="hunting-ban" title={huntingBan.text}>🏹 No {discipline} here: since section {huntingBan.section.replace(/^sect/, '')}, “{huntingBan.text.replace(/,\s+(?:as|for|since|because)\b.*$/, '').replace(/\.$/, '')}”.</p>
+            )}
             {(food || herbEaten) && (
               <button type="button" className={herbEaten ? 'done' : ''} disabled={taken.has(i) && !herbEaten} onClick={chooseHerb} title={herbEaten ? 'Tap to take it back' : 'Counts as your Meal and restores ENDURANCE'}>
                 {herbEaten ? `✓ Ate ${ateHerb?.item}` : `🌿 Eat ${food!.item}`} <small>(+{herbEaten ? ateHerb?.healed : food!.heal} ENDURANCE)</small>
