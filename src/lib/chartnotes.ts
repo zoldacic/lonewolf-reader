@@ -713,6 +713,9 @@ export function acceptsFee(choice: string): boolean {
 export function choiceEffects(text: string, fee?: number): ChartEffect[] {
   const t = clean(text);
   const out: ChartEffect[] = [];
+  // "If you wish to give him your Magic Spear ..., or if you do not possess a Magic Spear": it goes, if you have it.
+  const given = new RegExp(`\\bwish to (?:give|hand over|hand) (?:him|her|them) (?:your|the) (${NAME})`, 'u').exec(t);
+  if (given && !GENERIC.test(given[1])) return [{ kind: 'remove', item: given[1].trim(), optional: false }];
   // Declining ("if you choose not to pay") costs nothing, except a Meal it still asks for: "If you do not want
   // to eat this food, you must eat a Meal or lose 3 ENDURANCE points and turn to 178".
   if (/\b(not|unable|cannot|can['’]t|refuse|decline|without)\b/i.test(t.split(/\bturn(?:ing)? to\b/i)[0])) {

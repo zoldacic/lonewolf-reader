@@ -146,3 +146,10 @@ describe('no money', () => {
     expect(choiceCondition('If you have no money, turn to 205.')).toEqual({ kind: 'gold', max: 0 });
   });
 });
+
+describe('having it but declining', () => {
+  it('needs the item even when the choice declines to use it', () => {
+    expect(choiceCondition('If you possess a Magic Spear but do not wish to give it to Rhygar, turn to 102.')).toEqual({ kind: 'item', names: ['Magic Spear'], all: false, negated: false });
+    expect(choiceCondition('If you wish to give him your Magic Spear so that he can defend the tunnel entrance, or if you do not possess a Magic Spear, turn to 118.')).toBeUndefined();
+  });
+});

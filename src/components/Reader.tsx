@@ -5,7 +5,7 @@ import type { Character } from '../lib/character';
 import { healOnArrival } from '../lib/healing';
 import { RULES } from '../lib/rules';
 import { checkChoice, sectionConditions, type ChoiceCheck } from '../lib/choices';
-import { acceptsFee, acceptsOffer, declinesFee, offersBribe, listOffers, applyEffect, goldOfferIn, arrivalEffects, chartEffects, choiceEffects, describe, feeIn, huntingDiscipline, OFFER, offeredItems, type ChartEffect } from '../lib/chartnotes';
+import { acceptsFee, acceptsOffer, declinesFee, offersBribe, listOffers, applyEffect, goldOfferIn, arrivalEffects, chartEffects, choiceEffects, describe, feeIn, isApplied, huntingDiscipline, OFFER, offeredItems, type ChartEffect } from '../lib/chartnotes';
 import { ChartNote } from './ChartNote';
 import { bookEquipment } from '../lib/equipment';
 import {
@@ -331,7 +331,8 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
     // A price named in the story ("for a fee of 2 Gold Crowns") for choices that just accept it.
     const fee = section ? feeIn(Array.from(section.querySelectorAll('p')).filter((p) => !/\bchoice\b/.test(p.className)).map((p) => p.textContent ?? '').join(' ')) : undefined;
     for (const p of choiceParas) {
-      const effects = choiceEffects(p.textContent ?? '', fee);
+      // Giving away something you don't have costs nothing.
+      const effects = choiceEffects(p.textContent ?? '', fee).filter((e) => e.kind !== 'remove' || !isApplied(save.character!, e));
       if (goldOffer && acceptsOffer(p.textContent ?? '') && !effects.some((e) => e.kind === 'gold')) effects.push({ kind: 'gold', delta: goldOffer, optional: false });
       if (!effects.length) continue;
       // "You must eat a Meal or lose 3 ENDURANCE points": with a Meal to eat (and no Hunting to find food),

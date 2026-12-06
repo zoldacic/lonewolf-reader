@@ -520,3 +520,10 @@ describe('a Meal at an inn', () => {
     expect(choiceEffects('If you can afford the 1 Gold Crown for the room, turn to 280.')).toEqual([{ kind: 'gold', delta: -1, optional: false }]);
   });
 });
+
+describe('giving an item away', () => {
+  it('removes what you hand over', () => {
+    expect(choiceEffects('If you wish to give him your Magic Spear so that he can defend the tunnel entrance, or if you do not possess a Magic Spear, turn to 118.')).toEqual([{ kind: 'remove', item: 'Magic Spear', optional: false }]);
+    expect(choiceEffects('If you possess a Magic Spear but do not wish to give it to Rhygar, turn to 102.')).toEqual([]);
+  });
+});

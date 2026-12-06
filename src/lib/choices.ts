@@ -118,6 +118,12 @@ export function choiceCondition(text: string, earlier: { last: string[]; seen: s
   // "...you will have to risk showing him the Seal of Hammerdal if you possess it": only with it, whatever comes first.
   const named = IF_YOU_HAVE_IT.exec(cond);
   if (named && !NOT_ITEM.test(named[1])) return { kind: 'item', names: [named[1]], all: false, negated: false };
+  // "If you possess a Magic Spear but do not wish to give it to Rhygar": only with it, though declining.
+  const but = /^(.*?)\bbut\b(.*)$/i.exec(cond);
+  if (but && /\b(choose|chose|wish|want) not to\b|\bdo not (wish|want)\b|\bdon['’]t (wish|want)\b/i.test(but[2])) {
+    const have = itemCondition(but[1]);
+    if (have && !have.negated) return have;
+  }
   // "...or choose not to use them" is open to everyone.
   if (/\b(choose|chose|wish|want) not to\b|\bdo not wish\b|\bdon['’]t wish\b|\bnot wish\b|\brefuse\b/i.test(cond)) return undefined;
   const gold = goldCondition(cond, earlier.goldMin);
