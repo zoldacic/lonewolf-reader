@@ -92,3 +92,16 @@ describe('going forward another way', () => {
     expect(goForward(back, 'sect2', '[eat]')).toBeUndefined();
   });
 });
+
+describe('buttons pressed under the text', () => {
+  it('come back with the section, Back and forward', () => {
+    const c = newCharacter('kai', 15, 25);
+    let s: BookSave = { ...emptySave('x'), section: 'sect1', character: c, notes: { 'sect1-0': { taken: [0] } } };
+    s = goTo(s, 'sect2', { ...c, endurance: 22 });
+    expect(s.notes).toBeUndefined();
+    s = { ...s, notes: { 'sect2-0': { taken: [1], as: [[1, 'lose']] } } };
+    const back = goBack(s);
+    expect(back.notes).toEqual({ 'sect1-0': { taken: [0] } });
+    expect(goForward(back, 'sect2')?.notes).toEqual({ 'sect2-0': { taken: [1], as: [[1, 'lose']] } });
+  });
+});

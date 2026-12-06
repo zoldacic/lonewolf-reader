@@ -13,7 +13,7 @@ import {
   type Enemy, type Gamebook,
 } from '../lib/gamebook';
 import { goForward,
-  addBookmark, emptySave, loadSettings, writeSettings, type PickState, type Settings, exploredOf, goBack, goTo, loadSave, restartSave, removeBookmark, restoreBookmark, writeSave, type BookSave,
+  addBookmark, emptySave, loadSettings, writeSettings, type PickState, type Settings, type NoteState, exploredOf, goBack, goTo, loadSave, restartSave, removeBookmark, restoreBookmark, writeSave, type BookSave,
 } from '../lib/storage';
 import { ActionChart } from './ActionChart';
 import { CharacterSetup } from './CharacterSetup';
@@ -236,6 +236,8 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
   }, [gb]);
 
   const setCharacter = (c: Character) => setSave((s) => ({ ...s, character: c }));
+  // The buttons pressed under the text, kept with the section for Back and forward again.
+  const noteProps = (key: string) => ({ saved: save.notes?.[key], onSave: (st: NoteState) => setSave((s) => ({ ...s, notes: { ...s.notes, [key]: st } })) });
   // A number picked in the text, and the ENDURANCE the outcome it lands on costs (changing the
   // adjustments moves it to another outcome, so the difference is made up).
   const setPick = (pick: RandomPick, id: string, state: PickState) => setSave((s) => {
@@ -283,7 +285,7 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
     listOffers(section).forEach(({ list, effects }, i) => {
       for (const p of [list.previousElementSibling, list.nextElementSibling]) if (p?.tagName === 'P') listed.add(p);
       afterParagraph.set(list, (
-        <ChartNote key={`${save.section}-list-${i}`} effects={effects} character={save.character!} onChange={setCharacter} onFixChart={() => openTool('chart')} huntingBan={ban} />
+        <ChartNote key={`${save.section}-list-${i}`} {...noteProps(`${save.section}-list-${i}`)} effects={effects} character={save.character!} onChange={setCharacter} onFixChart={() => openTool('chart')} huntingBan={ban} />
       ));
     });
     // "the boy will sell the papers to you for however many you have, including 0 Crowns" (a footnote).
@@ -299,7 +301,7 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
         : [];
       const effects = [...found, ...offered];
       afterParagraph.set(paragraph, (
-        <ChartNote key={`${save.section}-${i}`} effects={effects} character={save.character!} onChange={setCharacter} onFixChart={() => openTool('chart')} huntingBan={ban} />
+        <ChartNote key={`${save.section}-${i}`} {...noteProps(`${save.section}-${i}`)} effects={effects} character={save.character!} onChange={setCharacter} onFixChart={() => openTool('chart')} huntingBan={ban} />
       ));
     });
     // Other changes the text asks for ("adjust your Action Chart accordingly"): open the chart to make them.
@@ -310,7 +312,7 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
       if (!chart && !effects.length) continue;
       // Items it names get their own Take button; the chart button covers anything else.
       afterParagraph.set(p, (
-        <ChartNote key={`${save.section}-v${afterParagraph.size}`} effects={effects} character={save.character} onChange={setCharacter} onOpenChart={chart ? () => openTool('chart') : undefined} onFixChart={() => openTool('chart')} huntingBan={ban} />
+        <ChartNote key={`${save.section}-v${afterParagraph.size}`} {...noteProps(`${save.section}-v${afterParagraph.size}`)} effects={effects} character={save.character} onChange={setCharacter} onOpenChart={chart ? () => openTool('chart') : undefined} onFixChart={() => openTool('chart')} huntingBan={ban} />
       ));
     }
   }

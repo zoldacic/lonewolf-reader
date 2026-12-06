@@ -1,10 +1,11 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { eatFood, healingFoods } from '../lib/food';
 import type { Character } from '../lib/character';
 import { applyEffect, describe, enduranceCheck, huntingDiscipline, isApplied, needsBackpack, type ChartEffect } from '../lib/chartnotes';
 import { bans, type HuntingBan } from '../lib/hunting';
 import { RULES } from '../lib/rules';
 import { backpackCount } from '../lib/character';
+import type { NoteState } from '../lib/storage';
 
 interface Props {
   effects: ChartEffect[];
@@ -16,6 +17,9 @@ interface Props {
   onFixChart?: () => void;
   /** A ban on Hunting for food set earlier in the book and not yet lifted. */
   huntingBan?: HuntingBan;
+  /** The buttons pressed when this section was last left, restored on coming Back or forward to it. */
+  saved?: NoteState;
+  onSave?: (state: NoteState) => void;
 }
 
 /** The inverse of an optional change, for taking it back. */
@@ -34,14 +38,22 @@ function undo(c: Character, e: ChartEffect): Character {
 }
 
 /** Under a paragraph that changes the Action Chart: what was done, and buttons for what the reader may choose. */
-export function ChartNote({ effects, character, onChange, onOpenChart, onFixChart, huntingBan }: Props) {
-  const [taken, setTaken] = useState<Set<number>>(new Set());
-  const [takenAs, setTakenAs] = useState<Map<number, 'eat' | 'lose' | 'herb'>>(new Map());
+export function ChartNote({ effects, character, onChange, onOpenChart, onFixChart, huntingBan, saved, onSave }: Props) {
+  const [taken, setTaken] = useState<Set<number>>(() => new Set(saved?.taken));
+  const [takenAs, setTakenAs] = useState<Map<number, 'eat' | 'lose' | 'herb'>>(() => new Map((saved?.as ?? []) as [number, 'eat' | 'lose' | 'herb'][]));
   // The chart before a loss the reader made, for taking it back; and the items chosen to lose.
-  const before = useRef(new Map<number, Character>());
-  const [dropped, setDropped] = useState<Map<number, string[]>>(new Map());
+  const before = useRef(new Map<number, Character>(saved?.before));
+  const [dropped, setDropped] = useState<Map<number, string[]>>(() => new Map(saved?.dropped));
   // Laumspur eaten for a Meal: which entry, and the ENDURANCE it gave (to take back).
-  const [herbs, setHerbs] = useState<Map<number, { item: string; healed: number }>>(new Map());
+  const [herbs, setHerbs] = useState<Map<number, { item: string; healed: number }>>(() => new Map(saved?.herbs));
+  // Kept with the section, so Back and forward again show what was done (and don't offer it twice).
+  useEffect(() => {
+    if (!onSave) return;
+    const state: NoteState = { taken: [...taken], as: [...takenAs], before: [...before.current], dropped: [...dropped], herbs: [...herbs] };
+    const empty = !state.taken.length && !state.dropped!.length && !state.herbs!.length;
+    if (empty && !saved) return;
+    if (JSON.stringify(state) !== JSON.stringify(saved)) onSave(state);
+  }, [taken, takenAs, dropped, herbs]); // eslint-disable-line react-hooks/exhaustive-deps
   // A change made on arrival that isn't on the chart (e.g. the page was opened from a bookmark) is offered instead.
   const missing = (e: ChartEffect) => (e.kind === 'remove' || (e.kind === 'add' && e.slot !== 'meals')) && !isApplied(character, e);
   // A conditional ENDURANCE change ("Unless you possess Healing, lose 2") was applied on arrival if the

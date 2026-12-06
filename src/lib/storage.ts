@@ -2,9 +2,25 @@ import type { Character } from './character';
 import type { Chronicle, RunStats } from './chronicle';
 import type { HealNote } from './healing';
 
+/** What a Take/Lose/Eat button under the text did, so going Back or forward again shows it as done. */
+export interface NoteState {
+  /** The buttons pressed, by their place in the note. */
+  taken: number[];
+  /** How a Meal was dealt with: 'eat', 'lose' or 'herb'. */
+  as?: [number, string][];
+  /** The character before a button that is undone by putting things back as they were. */
+  before?: [number, Character][];
+  /** Items chosen to lose ("Erase any two Backpack Items"). */
+  dropped?: [number, string[]][];
+  /** A healing herb eaten as the Meal. */
+  herbs?: [number, { item: string; healed: number }][];
+}
+
 export interface Snapshot {
   section: string;
   character?: Character;
+  /** The buttons under the section's text, by note. */
+  notes?: Record<string, NoteState>;
 }
 
 export interface AheadSnapshot extends Snapshot {
@@ -62,6 +78,8 @@ export interface BookSave {
   ahead?: AheadSnapshot[];
   /** How the current section was reached: the costs of the choice taken, if any. */
   via?: string;
+  /** The buttons pressed under the current section's text. */
+  notes?: Record<string, NoteState>;
   /** Chronicles of finished runs through this book. */
   chronicles?: Chronicle[];
 }
@@ -97,9 +115,10 @@ export function goTo(save: BookSave, section: string, character = save.character
   if (section === save.section) return save;
   return {
     ...save,
-    history: [...save.history, { section: save.section, character: save.character }].slice(-500),
+    history: [...save.history, { section: save.section, character: save.character, ...(save.notes ? { notes: save.notes } : {}) }].slice(-500),
     section,
     character,
+    notes: undefined,
     visited: save.visited.includes(section) ? save.visited : [...save.visited, section],
     explored: exploredOf(save).includes(section) ? save.explored : [...exploredOf(save), section],
     playedAt: new Date().toISOString(),
@@ -119,8 +138,8 @@ export function restartSave(save: BookSave, startSection: string): BookSave {
 export function goBack(save: BookSave): BookSave {
   const prev = save.history[save.history.length - 1];
   if (!prev) return save;
-  const left: AheadSnapshot = { section: save.section, character: save.character, backTo: prev.character, healed: save.healed, heal: save.heal, via: save.via };
-  return { ...save, via: undefined, history: save.history.slice(0, -1), section: prev.section, character: prev.character, ahead: [...(save.ahead ?? []), left].slice(-50) };
+  const left: AheadSnapshot = { section: save.section, character: save.character, backTo: prev.character, healed: save.healed, heal: save.heal, via: save.via, notes: save.notes };
+  return { ...save, via: undefined, notes: prev.notes, history: save.history.slice(0, -1), section: prev.section, character: prev.character, ahead: [...(save.ahead ?? []), left].slice(-50) };
 }
 
 /**
@@ -131,7 +150,7 @@ export function goForward(save: BookSave, section: string, via?: string): BookSa
   const next = save.ahead?.at(-1);
   if (!next || next.section !== section || section === save.section || next.via !== via) return undefined;
   if (JSON.stringify(next.backTo) !== JSON.stringify(save.character)) return undefined;
-  return { ...goTo(save, section, next.character), ahead: save.ahead!.slice(0, -1), healed: next.healed, heal: next.heal, via };
+  return { ...goTo(save, section, next.character), ahead: save.ahead!.slice(0, -1), healed: next.healed, heal: next.heal, via, notes: next.notes };
 }
 
 export function addBookmark(save: BookSave, label: string, now = new Date()): BookSave {
@@ -139,7 +158,7 @@ export function addBookmark(save: BookSave, label: string, now = new Date()): Bo
     id: `${now.getTime()}-${Math.random().toString(36).slice(2, 7)}`,
     label,
     savedAt: now.toISOString(),
-    snapshot: { section: save.section, character: save.character },
+    snapshot: { section: save.section, character: save.character, ...(save.notes ? { notes: save.notes } : {}) },
     history: save.history,
   };
   return { ...save, bookmarks: [...save.bookmarks, bm] };
@@ -148,7 +167,7 @@ export function addBookmark(save: BookSave, label: string, now = new Date()): Bo
 export function restoreBookmark(save: BookSave, id: string): BookSave {
   const bm = save.bookmarks.find((b) => b.id === id);
   if (!bm) return save;
-  return { ...save, section: bm.snapshot.section, character: bm.snapshot.character, history: bm.history, ahead: undefined };
+  return { ...save, section: bm.snapshot.section, character: bm.snapshot.character, notes: bm.snapshot.notes, history: bm.history, ahead: undefined };
 }
 
 export function removeBookmark(save: BookSave, id: string): BookSave {
