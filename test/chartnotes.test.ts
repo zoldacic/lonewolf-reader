@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { acceptsFee, acceptsOffer, declinesFee, feeIn, goldOfferIn, applyEffect, arrivalEffects, chartEffects, choiceEffects, enduranceDeltaIn, huntingDiscipline, isApplied, offeredItems } from '../src/lib/chartnotes';
+import { acceptsFee, acceptsOffer, declinesFee, feeIn, goldOfferIn, applyEffect, arrivalEffects, chartEffects, choiceEffects, describe as describeEffect, enduranceDeltaIn, huntingDiscipline, isApplied, offeredItems } from '../src/lib/chartnotes';
 import { newCharacter } from '../src/lib/character';
 
 const section = (...paras: string[]) => {
@@ -216,6 +216,17 @@ describe('what choices cost', () => {
     // Open to anyone who'd rather not.
     expect(declinesFee('If you cannot afford the charge, or if you choose not to pay it, turn instead to 234.')).toBe(false);
     expect(declinesFee('If you wish to leave, turn to 2.')).toBe(false);
+  });
+
+  it('puts the price on a thing you may buy (Book 2, §55)', () => {
+    const [buy] = effects('He bids you good evening and offers you the Broadsword. ‘ ’Tis a fine blade, wrought of Durenese steel. It can be yours for only 12 Gold Crowns.’',
+      'If you wish to purchase this Broadsword, mark it on your Action Chart.');
+    expect(buy).toEqual({ kind: 'add', item: 'Broadsword', slot: 'weapons', optional: true, price: 12 });
+    expect(describeEffect(buy)).toBe('+ Broadsword (Weapon) · −12 Gold Crowns');
+    const c = { ...newCharacter('kai', 15, 25), gold: 20, weapons: ['Axe'] };
+    expect(applyEffect(c, buy)).toMatchObject({ gold: 8, weapons: ['Axe', 'Broadsword'] });
+    // Paid by the text itself: not charged twice.
+    expect(effects('You pay the merchant 5 Gold Crowns for the Rope, which costs 5 Gold Crowns. You buy the Rope (mark it on your Action Chart).').some((e) => e.kind === 'add' && e.price)).toBe(false);
   });
 
   it('charges the price when you need the Crowns to buy something (Book 2, §136)', () => {

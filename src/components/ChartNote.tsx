@@ -23,7 +23,8 @@ function undo(c: Character, e: ChartEffect): Character {
     if (e.slot === 'meals') return { ...c, meals: Math.max(0, c.meals - (e.count ?? 1)) };
     let out = c;
     for (let i = 0; i < (e.count ?? 1); i++) out = applyEffect(out, { kind: 'remove', item: e.item, optional: true });
-    return out;
+    // A bought thing given back: the price too.
+    return e.price ? { ...out, gold: out.gold + e.price } : out;
   }
   return c;
 }
@@ -149,18 +150,21 @@ export function ChartNote({ effects, character, onChange, onOpenChart, onFixChar
         <div className="chart-offers">
           {optional.map(([e, i]) => {
             const done = taken.has(i) || (e.kind === 'remove' || (e.kind === 'add' && e.slot !== 'meals')) && isApplied(character, e);
-            const label = e.kind === 'add' ? (e.slot === 'meals' ? `${done ? 'Took' : 'Take'} ${(e.count ?? 1) > 1 ? `${e.count} Meals` : 'a Meal'}` : `${done ? 'Took' : 'Take'} ${e.count && e.count > 1 ? `${e.count} × ` : ''}${e.item}`)
+            const label = e.kind === 'add' ? (e.slot === 'meals' ? `${done ? 'Took' : 'Take'} ${(e.count ?? 1) > 1 ? `${e.count} Meals` : 'a Meal'}` : `${e.price ? (done ? 'Bought' : 'Buy') : done ? 'Took' : 'Take'} ${e.count && e.count > 1 ? `${e.count} × ` : ''}${e.item}`)
               : e.kind === 'remove' ? `${done ? 'Erased' : 'Erase'} ${e.item}`
               : e.kind === 'endurance' ? `${e.delta > 0 ? (done ? 'Restored' : 'Restore') : (done ? 'Lost' : 'Lose')} ${describe(e).slice(1).replace(/^ENDURANCE restored to full$/, 'all ENDURANCE')}`
               : e.kind === 'meal' ? ''
               : e.kind === 'clear' ? `${done ? 'Lost' : 'Lose'} ${e.slot === 'gold' ? 'all your Gold Crowns' : e.slot === 'backpack' ? 'your Backpack and everything in it' : 'all your Weapons'}`
               : e.kind === 'drop' ? `${done ? 'Lost' : 'Lose'} ${describe(e).replace(/^− /, '')}`
               : `${e.delta > 0 ? (done ? 'Took' : 'Take') : (done ? 'Paid' : 'Pay')} ${describe(e).slice(1)}`;
+            // Can't buy it without the price.
+            const short = !done && e.kind === 'add' && !!e.price && character.gold < e.price;
             return (
               <button
                 key={i}
                 type="button"
                 className={done ? 'done' : ''}
+                disabled={short}
                 onClick={() => {
                   if (done && !taken.has(i)) return;
                   if (e.kind === 'clear' || e.kind === 'drop') {
@@ -173,7 +177,7 @@ export function ChartNote({ effects, character, onChange, onOpenChart, onFixChar
                   } else onChange(done ? undo(character, e) : applyEffect(character, e));
                   setTaken((t) => { const n = new Set(t); if (done) n.delete(i); else n.add(i); return n; });
                 }}
-                title={done ? (taken.has(i) ? 'Tap to take it back' : 'Already on your Action Chart') : describe(e)}
+                title={done ? (taken.has(i) ? 'Tap to take it back' : 'Already on your Action Chart') : short ? `You have only ${character.gold} Gold Crowns` : describe(e)}
               >
                 {done ? '✓ ' : e.kind === 'remove' || e.kind === 'clear' || e.kind === 'drop' || ((e.kind === 'gold' || e.kind === 'endurance') && e.delta < 0) ? '− ' : '+ '}{label}
                 {e.kind === 'add' && e.slot !== 'meals' && <small> {describe(e).replace(/^.*\(/, '(')}</small>}

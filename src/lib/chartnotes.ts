@@ -10,7 +10,7 @@ export type Slot = 'weapons' | 'backpack' | 'specialItems' | 'meals';
 
 export type ChartEffect =
   /** `count`: several of it, e.g. Laumspur "enough for two such Meals" is two entries. */
-  | { kind: 'add'; item: string; slot: Slot; optional: boolean; count?: number }
+  | { kind: 'add'; item: string; slot: Slot; optional: boolean; count?: number; /** Gold Crowns it costs: "It can be yours for only 12 Gold Crowns". */ price?: number }
   | { kind: 'remove'; item: string; optional: boolean }
   | { kind: 'gold'; delta: number; optional: boolean }
   /**
@@ -176,6 +176,16 @@ function packEffects(s: string, at: number, before: string[], optional: boolean)
 }
 
 /** "6 Gold Crowns", "five gold coins", "3 Crowns". */
+const BUY = /\b(?:buy|purchase|bought|purchased)\b/i;
+const PRICE = new RegExp(`\\b(?:yours for|sells? (?:it |them )?for|costs?|price (?:of|is)|for)\\s+(?:only |just |a mere |merely )?(${NUM})\\s+Gold Crowns?\\b`, 'gi');
+/** The price named last before (or in) the sentence that buys: "It can be yours for only 12 Gold Crowns." */
+export function priceIn(sentences: string[]): number | undefined {
+  for (const s of [...sentences].reverse()) {
+    const m = [...s.matchAll(PRICE)].at(-1);
+    if (m) return toNumber(m[1]);
+  }
+  return undefined;
+}
 const GOLD_SUM = new RegExp(`\\b(${NUM})\\s+(?:Gold Crowns?|gold coins?|Crowns)\\b`, "i");
 /** Picking money up: "reveals", "nets you", "you scoop up", "pocketing", "help yourself to". */
 const TAKE_GOLD = /\b(reveal(s|ed|ing)?|nets? you|yields?|earn(s|ed)? you|scoop(s|ed|ing)? up|pocket(s|ed|ing)?|pick(s|ed|ing)? up|collect(s|ed|ing)?|gather(s|ed|ing)?|grab(s|bed|bing)?|help yourself|discover(s|ed)?|uncover(s|ed)?|finds?|found|takes? (it|them|the)|(you|and) take)\b/i;
@@ -252,7 +262,8 @@ export function chartEffects(section: Element): ParagraphEffects[] {
       if (gold.length) counted.add(s);
       const repeat = goldBefore && !GOLD_SUM.test(s);
       goldBefore = gold.length > 0;
-      const items = itemEffects(s, before, optionalContext);
+      const price = BUY.test(s) ? priceIn([...before, s]) : undefined;
+      const items = itemEffects(s, before, optionalContext).map((e) => (price && e.kind === 'add' && e.slot !== 'meals' ? { ...e, price } : e));
       // Stowing it is only a fallback for when the text doesn't also say to mark it on the chart.
       if (PACK.test(s) && !CHART.test(s)) packed.push(...items);
       else effects.push(...items);
@@ -270,6 +281,8 @@ export function chartEffects(section: Element): ParagraphEffects[] {
     if (/^(if|unless)\b/i.test(sentences[0] ?? '') && conditionOf(sentences[0]) === null) {
       effects.forEach((e) => { if (e.kind === 'endurance' && !e.cond) e.optional = true; });
     }
+    // A price paid by the text itself ("pay him 5 Gold Crowns and mark the Rope"): not charged twice.
+    if (effects.some((e) => e.kind === 'gold' && e.delta < 0)) effects.forEach((e, k) => { if (e.kind === 'add' && e.price) { const { price: _, ...rest } = e; effects[k] = rest; } });
     if (effects.length) out.push({ paragraph: p, effects });
     previous = sentences;
   }
@@ -443,7 +456,8 @@ export function applyEffect(c: Character, e: ChartEffect): Character {
   if (e.kind === 'add') {
     if (e.slot === 'meals') return { ...c, meals: Math.max(0, c.meals + (e.count ?? 1)) };
     if (carries(inventory(c), e.item)) return c;
-    return { ...c, [e.slot]: [...c[e.slot], ...Array.from({ length: e.count ?? 1 }, () => e.item)] };
+    const gold = e.price ? Math.max(0, c.gold - e.price) : c.gold;
+    return { ...c, gold, [e.slot]: [...c[e.slot], ...Array.from({ length: e.count ?? 1 }, () => e.item)] };
   }
   // Remove the first entry that is this item, from wherever it is: the same name first, then a looser match.
   const same = (x: string) => itemWords(x).join(' ') === itemWords(e.item).join(' ');
@@ -470,7 +484,7 @@ export function describe(e: ChartEffect): string {
   if (e.kind === 'meal') return `Eat ${e.count > 1 ? `${e.count} Meals` : 'a Meal'} or −${e.loss} ENDURANCE`;
   if (e.kind === 'gold') return `${e.delta > 0 ? '+' : '−'}${Math.abs(e.delta)} Gold Crown${Math.abs(e.delta) === 1 ? '' : 's'}`;
   if (e.kind === 'remove') return `− ${e.item}`;
-  return e.slot === 'meals' ? `${(e.count ?? 1) < 0 ? '−' : '+'}${Math.abs(e.count ?? 1)} Meal${Math.abs(e.count ?? 1) > 1 ? 's' : ''}` : `+ ${e.count && e.count > 1 ? `${e.count} × ` : ''}${e.item} (${SLOT_LABEL[e.slot]})`;
+  return e.slot === 'meals' ? `${(e.count ?? 1) < 0 ? '−' : '+'}${Math.abs(e.count ?? 1)} Meal${Math.abs(e.count ?? 1) > 1 ? 's' : ''}` : `+ ${e.count && e.count > 1 ? `${e.count} × ` : ''}${e.item} (${SLOT_LABEL[e.slot]})${e.price ? ` · −${e.price} Gold Crown${e.price === 1 ? '' : 's'}` : ''}`;
 }
 
 /** The changes to make on arriving at a section: the ones the text doesn't leave to the reader. */
