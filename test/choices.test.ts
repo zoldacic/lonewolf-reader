@@ -80,6 +80,21 @@ describe('item conditions', () => {
     expect(choiceCondition('If you possess a musical instrument, turn to 12.')).toBeUndefined();
     expect(choiceCondition('If you wish to tell them that you do not have a pass, turn to 12.')).toBeUndefined();
   });
+  it('needs the thing a choice has you show, hand over or use (Book 2, §232)', () => {
+    const seal = { ...kai, specialItems: ['Seal of Hammerdal'] };
+    const none = { ...kai, specialItems: ['Ticket'] };
+    const show = 'If you want to show him the Seal of Hammerdal (if you still have it), turn to 223.';
+    expect(choiceCondition(show)).toEqual({ kind: 'item', names: ['Seal of Hammerdal'], all: false, negated: false });
+    expect(checkChoice(choiceCondition(show), seal)?.met).toBe(true);
+    expect(checkChoice(choiceCondition(show), none)).toEqual({ met: false, label: "Requires Seal of Hammerdal, which isn't on your Action Chart" });
+    expect(checkChoice(choiceCondition('If you wish to show him the Seal, turn to 15.'), seal)?.met).toBe(true);
+    expect(choiceCondition('If you wish to give the elder the Iron Skull, turn to 264.')).toMatchObject({ names: ['Iron Skull'] });
+    expect(choiceCondition('If you wish to use your Crystal Explosive to destroy the giant ironclad, turn to 69.')).toMatchObject({ names: ['Crystal Explosive'] });
+    // Not things you carry.
+    expect(choiceCondition('If you wish to offer the Knight Bachelor a bribe in the hope that he will allow you to go on your way, turn to 2.')).toBeUndefined();
+    expect(choiceCondition('If you wish to use your Kai skills to try to hide from the approaching Vazhag, turn to 82.')).toBeUndefined();
+    expect(choiceCondition('If you do not have the Seal or do not wish to show it, turn to 189.')).toBeUndefined();
+  });
   it('matches item names loosely', () => {
     expect(hasItem(['Gaoler’s Keys'], "Gaoler's Key")).toBe(true);
     expect(hasItem(['2 Potions of Laumspur'], 'Potion of Laumspur')).toBe(true);

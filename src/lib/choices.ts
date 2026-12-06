@@ -67,11 +67,24 @@ function lowercaseItem(cond: string): ItemCondition | undefined {
   return { kind: 'item', names: [m[2][0].toUpperCase() + m[2].slice(1)], all: false, negated: !!m[1] };
 }
 
+/**
+ * A thing the choice has you show, hand over or use, which you must have: "If you want to show him the Seal of
+ * Hammerdal (if you still have it)", "If you wish to use your Crystal Explosive".
+ */
+const USED = new RegExp(`\\b(?:wish|want|choose|decide|prefer)\\s+to\\s+(?:show|reveal|offer|give|hand(?:\\s+over)?|use|present)\\s+(?:(?:him|her|them|it|the\\s+[a-z]+)\\s+)?(?:the|your)\\s+(${NAME})`, 'u');
+function usedItem(cond: string): ItemCondition | undefined {
+  const m = USED.exec(cond);
+  if (!m || NEGATION.test(cond.slice(0, m.index)) || NOT_ITEM.test(m[1]) || /\bSpell\b/.test(m[1])) return undefined;
+  // "offer the Knight Bachelor a bribe": who you give it to, not the thing.
+  if (/^\s+(?:a|an|the|some)\b/.test(cond.slice(m.index + m[0].length))) return undefined;
+  return { kind: 'item', names: [m[1]], all: false, negated: false };
+}
+
 /** "If you possess a Rope or a Grappling Hook", "If you have no Arrows". */
 function itemCondition(cond: string): ItemCondition | undefined {
   if (!/\b(if|unless)\b/i.test(cond) || /\bor if\b|\brank\b/i.test(cond)) return undefined;
   const m = ITEM.exec(cond);
-  if (!m) return lowercaseItem(cond);
+  if (!m) return lowercaseItem(cond) ?? usedItem(cond);
   const names = m[2].split(/\s*(?:,|\bor\b|\band\b|\bnor\b)\s*/).map((n) => n.replace(/^(a|an|the|some|any)\s+/i, '').trim()).filter(Boolean);
   if (!names.length || names.some((n) => NOT_ITEM.test(n))) return undefined;
   // A name followed by "and" plus another condition ("a Bow and wish to use it") is fine: the split only keeps names.
