@@ -168,7 +168,11 @@ export function ChartNote({ effects, character, onChange, onOpenChart, onFixChar
         <div className="chart-offers">
           {optional.map(([e, i]) => {
             // One of several alike ("2 Spears") is only done once this button took it.
-            const done = taken.has(i) || (e.kind === 'remove' || (e.kind === 'add' && e.slot !== 'meals' && !e.each)) && isApplied(character, e);
+            // A second Sword or Rope is yours to take: only Special Items (and the Backpack itself) are one of a kind.
+            const another = e.kind === 'add' && (e.slot === 'weapons' || e.slot === 'backpack') && e.item !== 'Backpack' && !e.each;
+            const apply: ChartEffect = another && e.kind === 'add' ? { ...e, each: [1, 1] } : e;
+            const done = taken.has(i) || (e.kind === 'remove' || (e.kind === 'add' && e.slot !== 'meals' && !e.each && !another)) && isApplied(character, e);
+            const haveOne = another && !done && isApplied(character, e);
             const label = e.kind === 'add' ? (e.slot === 'meals' ? `${done ? 'Took' : 'Take'} ${(e.count ?? 1) > 1 ? `${e.count} Meals` : 'a Meal'}` : `${e.price ? (done ? (taken.has(i) ? 'Bought' : 'Have') : 'Buy') : done ? 'Took' : 'Take'} ${e.count && e.count > 1 ? `${e.count} × ` : ''}${e.item}${e.each ? ` · ${e.each[0]} of ${e.each[1]}` : ''}`)
               : e.kind === 'remove' ? `${done ? 'Erased' : 'Erase'} ${e.item}`
               : e.kind === 'endurance' ? `${e.delta > 0 ? (done ? 'Restored' : 'Restore') : (done ? 'Lost' : 'Lose')} ${describe(e).slice(1).replace(/^ENDURANCE restored to full$/, 'all ENDURANCE')}`
@@ -205,7 +209,7 @@ export function ChartNote({ effects, character, onChange, onOpenChart, onFixChar
                     // Paid what you had (it may be less than the price): give back just that.
                     const was = before.current.get(i);
                     if (done) onChange({ ...undo(character, { ...e, price: undefined }), gold: was ? was.gold : character.gold + e.price });
-                    else { before.current.set(i, character); onChange(applyEffect(character, e)); }
+                    else { before.current.set(i, character); onChange(applyEffect(character, apply)); }
                   } else if (e.kind === 'sell') {
                     // Bought back: the item into the list it was sold from, and its price out of the Belt Pouch.
                     const was = before.current.get(i);
@@ -217,13 +221,13 @@ export function ChartNote({ effects, character, onChange, onOpenChart, onFixChar
                     const was = before.current.get(i);
                     if (done) onChange({ ...character, endurance: was ? was.endurance : character.endurance });
                     else { before.current.set(i, character); onChange(applyEffect(character, e)); }
-                  } else onChange(done ? undo(character, e) : applyEffect(character, e));
+                  } else onChange(done ? undo(character, e) : applyEffect(character, apply));
                   setTaken((t) => { const n = new Set(t); if (done) n.delete(i); else n.add(i); return n; });
                 }}
                 title={owned ? 'You already have one' : cantBuyBack ? `Undoing the sale needs ${e.kind === 'sell' ? e.price : 0} Gold Crowns, and you have ${character.gold}` : done ? (taken.has(i) ? 'Tap to take it back' : 'Already on your Action Chart') : noneToSell ? `You have no ${e.kind === 'sell' ? e.item : ''} to sell` : noPack ? 'You have no Backpack to put it in' : short ? `You have only ${character.gold} Gold Crowns` : describe(e)}
               >
                 {done ? '✓ ' : e.kind === 'remove' || e.kind === 'sell' || e.kind === 'clear' || e.kind === 'drop' || ((e.kind === 'gold' || e.kind === 'endurance') && e.delta < 0) ? '− ' : '+ '}{label}
-                {e.kind === 'add' && e.slot !== 'meals' && <small> {describe(e).replace(/^.*\(/, '(')}</small>}
+                {e.kind === 'add' && e.slot !== 'meals' && <small> {describe(e).replace(/^.*\(/, '(')}{haveOne && ' · you already have one'}</small>}
                 {e.kind === 'sell' && <small> · +{e.price} Gold Crown{e.price === 1 ? '' : 's'}</small>}
               </button>
             );
