@@ -28,7 +28,8 @@ export type ChartEffect =
   /** "The weaponsmith will also buy any Weapons that you may already have for 1 Gold Crown less": one of it, for `price`. */
   | { kind: 'sell'; item: string; price: number; optional: boolean }
   /** "You must now eat a Meal or lose 3 ENDURANCE points": the reader picks. `hunting`: Hunting may stand in. */
-  | { kind: 'meal'; count: number; loss: number; hunting: boolean; optional: true };
+  /** `price`: no Meal of your own means paying for one ("which will cost you 1 Gold Crown unless you have a Meal"), not `loss`. */
+  | { kind: 'meal'; count: number; loss: number; hunting: boolean; optional: true; price?: number };
 
 export interface ParagraphEffects {
   paragraph: Element;
@@ -344,6 +345,8 @@ const MEAL = new RegExp(`\\beat\\s+(${NUM})\\s+Meals?\\b[^.;]*?\\bor\\s+(?:you (
 /** "Unless you eat a Meal now you must lose 3 ENDURANCE points." */
 // "Unless you have food in your Backpack, the poor meal leaves you hungry and you lose 2 ENDURANCE points."
 const UNLESS_MEAL = new RegExp(`\\bunless you (?:eat\\s+(${NUM})\\s+Meals?|have (?:a Meal|food) in your Backpack)\\b[^.;]*?\\b(?:lose|deduct)\\s+(${NUM})\\s+${EP}`, 'i');
+/** "You must eat a Meal here which will cost you 1 Gold Crown unless you have a Meal in your Backpack". */
+const PAID_MEAL = new RegExp(`\\bmust\\s+(?:\\w+\\s+)?eat\\s+(${NUM})\\s+Meals?\\b[^.;]*?\\bcosts?\\s+(?:you\\s+)?(${NUM})\\s+Gold Crowns?\\b[^.;]*?\\bunless you have (?:a Meal|food|Meals?)\\b`, 'i');
 const MUST_EAT = new RegExp(`\\bmust\\s+(?:now\\s+|soon\\s+|also\\s+)?eat\\s+(${NUM})\\s+Meals?\\b`, 'i');
 /** What going without a Meal costs when you are told to eat one. */
 const MEAL_LOSS = 3;
@@ -355,6 +358,8 @@ function enduranceEffects(sentence: string, effects: ChartEffect[], sentences: s
   // Food from the Backpack only: Hunting doesn't stand in.
   const hunting = !sentences.some((x) => NO_HUNTING.test(x)) && !(meal && /\bin your Backpack\b/i.test(meal[0]));
   if (meal) return [{ kind: 'meal', count: (meal[1] && toNumber(meal[1])) || 1, loss: toNumber(meal[2]) ?? 0, hunting, optional: true }];
+  const paid = PAID_MEAL.exec(sentence);
+  if (paid) return [{ kind: 'meal', count: toNumber(paid[1]) ?? 1, loss: 0, price: toNumber(paid[2]) ?? 1, hunting: false, optional: true }];
   // "You are hungry and must eat a Meal during your ride": without food, the rules take 3 ENDURANCE points.
   // (Not a meal you pay for: "You must eat a Meal here which will cost you 1 Gold Crown".)
   const must = MUST_EAT.exec(sentence);
@@ -511,6 +516,7 @@ export function applyEffect(c: Character, e: ChartEffect): Character {
     if (!carries(c.weapons, e.item) && !carries(c.backpack, e.item) && !carries(c.specialItems, e.item)) return c;
     return { ...applyEffect(c, { kind: 'remove', item: e.item, optional: true }), gold: Math.min(MAX_GOLD, c.gold + e.price) };
   }
+  if (e.kind === 'meal' && e.price) return c.meals >= e.count ? { ...c, meals: c.meals - e.count } : { ...c, gold: Math.max(0, c.gold - e.price) };
   if (e.kind === 'meal') return c.meals >= e.count ? { ...c, meals: c.meals - e.count } : applyEffect(c, { kind: 'endurance', delta: -e.loss, optional: true });
   if (e.kind === 'gold') return { ...c, gold: Math.max(0, Math.min(MAX_GOLD, c.gold + e.delta)) };
   if (e.kind === 'add') {
@@ -545,7 +551,7 @@ export function describe(e: ChartEffect): string {
   }
   if (e.kind === 'endurance' && e.half) return '+ half of lost ENDURANCE';
   if (e.kind === 'endurance') return e.delta >= FULL_ENDURANCE ? 'ENDURANCE restored to full' : `${e.delta > 0 ? '+' : '−'}${Math.abs(e.delta)} ENDURANCE`;
-  if (e.kind === 'meal') return `Eat ${e.count > 1 ? `${e.count} Meals` : 'a Meal'} or −${e.loss} ENDURANCE`;
+  if (e.kind === 'meal') return `Eat ${e.count > 1 ? `${e.count} Meals` : 'a Meal'} or ${e.price ? `pay ${e.price} Gold Crown${e.price === 1 ? '' : 's'}` : `−${e.loss} ENDURANCE`}`;
   if (e.kind === 'gold') return `${e.delta > 0 ? '+' : '−'}${Math.abs(e.delta)} Gold Crown${Math.abs(e.delta) === 1 ? '' : 's'}`;
   if (e.kind === 'sell') return `Sell ${e.item} · +${e.price} Gold Crown${e.price === 1 ? '' : 's'}`;
   if (e.kind === 'remove') return `− ${e.item}`;
@@ -716,7 +722,7 @@ export function choiceEffects(text: string, fee?: number): ChartEffect[] {
   // "If you accept the offer": the fee named earlier in the section.
   if (fee && acceptsFee(t)) out.push({ kind: 'gold', delta: -fee, optional: false });
   // "If you have 20 Gold Crowns and wish to purchase a ticket": the sum you need is the price.
-  const pay = new RegExp(`\\b(?:pay|give|hand over|hand|spend|erase|offer)\\b[^.;]*?\\b(${NUM})\\s+Gold Crowns?\\b`, 'i').exec(t)
+  const pay = new RegExp(`\\b(?:pay|give|hand over|hand|spend|erase|offer|afford)\\b[^.;]*?\\b(${NUM})\\s+Gold Crowns?\\b`, 'i').exec(t)
     ?? new RegExp(`\\b(?:have|possess)\\s+(${NUM})\\s+Gold Crowns?\\s+and\\s+(?:wish|want|choose|decide)\\s+to\\s+(?:buy|purchase)\\b`, 'i').exec(t);
   // "If you give them less than three Gold Crowns", "deduct the appropriate amount": not a set price.
   if (out.length) { /* the fee */ } else if (pay && !/=|\b(less than|more than|or more|or less|appropriate|any)\b/i.test(t)) out.push({ kind: 'gold', delta: -(toNumber(pay[1]) ?? 0), optional: false });

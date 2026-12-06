@@ -80,7 +80,8 @@ export function ChartNote({ effects, character, onChange, onOpenChart, onFixChar
         const lost = taken.has(i) && takenAs.get(i) === 'lose';
         const herbEaten = taken.has(i) && takenAs.get(i) === 'herb';
         const choose = (how: 'eat' | 'lose') => {
-          const change: ChartEffect = { kind: 'endurance', delta: -e.loss, optional: true };
+          // Paying for a Meal ("which will cost you 1 Gold Crown") or going hungry.
+          const change: ChartEffect = e.price ? { kind: 'gold', delta: -e.price, optional: true } : { kind: 'endurance', delta: -e.loss, optional: true };
           if (taken.has(i)) {
             if (takenAs.get(i) !== how) return;
             onChange(how === 'eat' ? { ...character, meals: character.meals + e.count } : undo(character, change));
@@ -125,9 +126,16 @@ export function ChartNote({ effects, character, onChange, onOpenChart, onFixChar
                 {eaten ? '✓ Ate' : '🍞 Eat'} {e.count > 1 ? `${e.count} Meals` : 'a Meal'} <small>({character.meals} left)</small>
               </button>
             )}
-            <button type="button" className={lost ? 'done' : ''} disabled={eaten || herbEaten} onClick={() => choose('lose')} title={lost ? 'Tap to take it back' : undefined}>
-              {lost ? '✓ Lost' : '− Lose'} {e.loss} ENDURANCE{!canEat && !eaten && <small> (no {e.count > 1 ? `${e.count} Meals` : 'Meal'} to eat)</small>}
-            </button>
+            {e.price ? (
+              <button type="button" className={lost ? 'done' : ''} disabled={eaten || herbEaten || (!lost && character.gold < e.price)} onClick={() => choose('lose')}
+                title={lost ? 'Tap to take it back' : character.gold < e.price ? `You have only ${character.gold} Gold Crowns` : undefined}>
+                {lost ? '✓ Paid' : '− Pay'} {e.price} Gold Crown{e.price === 1 ? '' : 's'} for a Meal{!canEat && !eaten && <small> (no {e.count > 1 ? `${e.count} Meals` : 'Meal'} of your own)</small>}
+              </button>
+            ) : (
+              <button type="button" className={lost ? 'done' : ''} disabled={eaten || herbEaten} onClick={() => choose('lose')} title={lost ? 'Tap to take it back' : undefined}>
+                {lost ? '✓ Lost' : '− Lose'} {e.loss} ENDURANCE{!canEat && !eaten && <small> (no {e.count > 1 ? `${e.count} Meals` : 'Meal'} to eat)</small>}
+              </button>
+            )}
           </div>
         );
       })}

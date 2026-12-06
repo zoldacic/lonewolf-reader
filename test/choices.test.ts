@@ -140,3 +140,9 @@ describe('leaving a gambling table', () => {
     expect(choiceCondition('If you have winnings to collect, or if you wish to withdraw with what money you have left, leave the building and turn to 186.')).toEqual({ kind: 'gold', min: 1 });
   });
 });
+
+describe('no money', () => {
+  it('is no Gold Crowns', () => {
+    expect(choiceCondition('If you have no money, turn to 205.')).toEqual({ kind: 'gold', max: 0 });
+  });
+});

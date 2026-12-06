@@ -506,3 +506,17 @@ describe('a thing named among things found', () => {
     expect(OFFER.test(p.textContent!)).toBe(true);
   });
 });
+
+describe('a Meal at an inn', () => {
+  it('eat your own or pay for one', () => {
+    const fx = effects('The inn is warm but poorly furnished. You must eat a Meal here which will cost you 1 Gold Crown unless you have a Meal in your Backpack.');
+    expect(fx).toEqual([{ kind: 'meal', count: 1, loss: 0, price: 1, hunting: false, optional: true }]);
+    expect(describeEffect(fx[0])).toBe('Eat a Meal or pay 1 Gold Crown');
+    const c = { ...newCharacter('kai', 15, 25), gold: 4, meals: 0 };
+    expect(applyEffect(c, fx[0])).toMatchObject({ gold: 3, meals: 0 });
+    expect(applyEffect({ ...c, meals: 1 }, fx[0])).toMatchObject({ gold: 4, meals: 0 });
+  });
+  it('the room you can afford is paid for', () => {
+    expect(choiceEffects('If you can afford the 1 Gold Crown for the room, turn to 280.')).toEqual([{ kind: 'gold', delta: -1, optional: false }]);
+  });
+});

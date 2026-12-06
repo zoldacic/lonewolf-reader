@@ -36,7 +36,7 @@ function goldCondition(cond: string, earlierMin?: number): GoldCondition | undef
   if (/\bif you have winnings to collect\b|\bwithdraw with (?:what|the) money you have left\b/i.test(cond)) return { kind: 'gold', min: 1 };
   // "If you do not, or if you do not have sufficient Gold Crowns" is also open to those who simply decline.
   if (/\bor if\b|\bless than\b/i.test(cond)) return undefined;
-  if (/\bif you have no Gold Crowns\b/i.test(cond)) return { kind: 'gold', max: 0 };
+  if (/\bif you have no (?:Gold Crowns|money)\b/i.test(cond)) return { kind: 'gold', max: 0 };
   const m = /\b(\d+|a|an|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|forty|fifty)\s+Gold Crowns?\b(.*)/i.exec(cond);
   if (m) {
     const n = toNumber(m[1]);
