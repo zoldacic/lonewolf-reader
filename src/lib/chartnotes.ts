@@ -460,11 +460,20 @@ function carries(list: string[], name: string): boolean {
   });
 }
 
+/** The Backpack itself, bought or found: "Backpack—1 Gold Crown". */
+const isBackpack = (e: ChartEffect) => e.kind === 'add' && e.item === 'Backpack';
+
+/** Whether this would put something in a Backpack you no longer have. */
+export function needsBackpack(c: Character, e: ChartEffect): boolean {
+  return !!c.noBackpack && e.kind === 'add' && !isBackpack(e) && (e.slot === 'backpack' || (e.slot === 'meals' && (e.count ?? 1) > 0));
+}
+
 const inventory = (c: Character) => [...c.weapons, ...c.backpack, ...c.specialItems];
 
 /** Whether the effect is already reflected on the chart (an item is there or gone). */
 export function isApplied(c: Character, e: ChartEffect): boolean {
   // Anywhere on the chart: "stow the Tome in your Backpack" when it's already a Special Item.
+  if (isBackpack(e)) return !c.noBackpack;
   if (e.kind === 'add') return e.slot === 'meals' ? false : carries(inventory(c), e.item);
   if (e.kind === 'remove') return !hasItem(inventory(c), e.item);
   return false;
@@ -474,7 +483,7 @@ export function applyEffect(c: Character, e: ChartEffect): Character {
   if (e.kind === 'endurance') return { ...c, endurance: Math.max(0, Math.min(c.maxEndurance, c.endurance + e.delta)) };
   if (e.kind === 'clear') {
     if (e.slot === 'gold') return { ...c, gold: 0 };
-    return e.slot === 'backpack' ? { ...c, backpack: [], meals: 0 } : { ...c, weapons: [] };
+    return e.slot === 'backpack' ? { ...c, backpack: [], meals: 0, ...(e.itemsOnly ? {} : { noBackpack: true }) } : { ...c, weapons: [] };
   }
   if (e.kind === 'drop') {
     if (e.at === undefined) return c;
@@ -485,6 +494,8 @@ export function applyEffect(c: Character, e: ChartEffect): Character {
   if (e.kind === 'meal') return c.meals >= e.count ? { ...c, meals: c.meals - e.count } : applyEffect(c, { kind: 'endurance', delta: -e.loss, optional: true });
   if (e.kind === 'gold') return { ...c, gold: Math.max(0, Math.min(MAX_GOLD, c.gold + e.delta)) };
   if (e.kind === 'add') {
+    if (isBackpack(e)) return c.noBackpack ? { ...c, noBackpack: false, gold: e.price ? Math.max(0, c.gold - e.price) : c.gold } : c;
+    if (needsBackpack(c, e)) return c;
     if (e.slot === 'meals') return { ...c, meals: Math.max(0, c.meals + (e.count ?? 1)) };
     if (!e.each && carries(inventory(c), e.item)) return c;
     const gold = e.price ? Math.max(0, c.gold - e.price) : c.gold;
@@ -506,6 +517,7 @@ const SLOT_LABEL: Record<Slot, string> = { weapons: 'Weapon', backpack: 'Backpac
 const LIST_NAME = { backpack: 'Backpack Item', weapons: 'Weapon', specialItems: 'Special Item' } as const;
 
 export function describe(e: ChartEffect): string {
+  if (isBackpack(e) && e.kind === 'add') return `+ Backpack (to carry Backpack Items and Meals)${e.price ? ` · −${e.price} Gold Crown${e.price === 1 ? '' : 's'}` : ''}`;
   if (e.kind === 'clear') return e.slot === 'gold' ? 'all Gold Crowns lost' : e.slot === 'backpack' ? (e.itemsOnly ? 'all Backpack Items lost' : 'Backpack lost, with everything in it') : 'all Weapons lost';
   if (e.kind === 'drop') {
     const what = LIST_NAME[e.slot];
@@ -728,7 +740,8 @@ export function listedEffects(entry: string, allBackpack = false): ChartEffect[]
   if (!m) return [];
   const n = m[1] ? toNumber(m[1]) ?? 1 : 1;
   let item = m[2].trim();
-  if (/^(Backpack|Backpacks)$/.test(item) || GENERIC.test(item)) return [];
+  if (/^Backpacks?$/.test(item)) return [{ kind: 'add', item: 'Backpack', slot: 'backpack', optional: true }];
+  if (GENERIC.test(item)) return [];
   // "2 Spears": one button each.
   if (n > 1) item = singularName(item);
   const s: Slot = slot && slot !== 'meals' ? slot : WEAPONS.test(item) ? 'weapons' : allBackpack ? 'backpack' : 'backpack';

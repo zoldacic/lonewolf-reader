@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { listedEffects, listOffers, acceptsFee, acceptsOffer, declinesFee, offersBribe, feeIn, goldOfferIn, applyEffect, arrivalEffects, chartEffects, choiceEffects, describe as describeEffect, enduranceDeltaIn, huntingDiscipline, isApplied, offeredItems } from '../src/lib/chartnotes';
+import { needsBackpack, listedEffects, listOffers, acceptsFee, acceptsOffer, declinesFee, offersBribe, feeIn, goldOfferIn, applyEffect, arrivalEffects, chartEffects, choiceEffects, describe as describeEffect, enduranceDeltaIn, huntingDiscipline, isApplied, offeredItems } from '../src/lib/chartnotes';
 import { newCharacter } from '../src/lib/character';
 
 const section = (...paras: string[]) => {
@@ -406,11 +406,42 @@ describe('shop price lists', () => {
     expect(listOffers(sec)[0].effects).toEqual([
       { kind: 'add', item: 'Sword', slot: 'weapons', optional: true, price: 4 },
       { kind: 'add', item: 'Fur Blanket', slot: 'backpack', optional: true, price: 3 },
+      { kind: 'add', item: 'Backpack', slot: 'backpack', optional: true, price: 1 },
     ]);
   });
   it('one of a plural sold each', () => {
     const sec = document.createElement('div');
     sec.innerHTML = '<p>A wooden sign displays his prices:</p><ul><li>Swords—5 Gold Crowns each</li><li>Daggers—3 Gold Crowns each</li></ul><p>You may purchase any of the above weapons if you wish.</p>';
     expect(listOffers(sec)[0].effects.map(describeEffect)).toEqual(['+ Sword (Weapon) · −5 Gold Crowns', '+ Dagger (Weapon) · −3 Gold Crowns']);
+  });
+});
+
+describe('the Backpack itself', () => {
+  const base = () => ({ ...newCharacter('kai', 15, 25), backpack: ['Rope'], meals: 2, gold: 5 });
+  it('is gone when lost, and nothing goes in it until you get another', () => {
+    const lost = applyEffect(base(), { kind: 'clear', slot: 'backpack', optional: false });
+    expect(lost).toMatchObject({ backpack: [], meals: 0, noBackpack: true });
+    const blanket = { kind: 'add', item: 'Blanket', slot: 'backpack', optional: true } as const;
+    expect(needsBackpack(lost, blanket)).toBe(true);
+    expect(applyEffect(lost, blanket).backpack).toEqual([]);
+    expect(applyEffect(lost, { kind: 'add', item: 'Meal', slot: 'meals', optional: true, count: 1 }).meals).toBe(0);
+    expect(needsBackpack(lost, { kind: 'add', item: 'Sword', slot: 'weapons', optional: true })).toBe(false);
+  });
+  it('keeps the Backpack when only its contents are lost', () => {
+    expect(applyEffect(base(), { kind: 'clear', slot: 'backpack', optional: false, itemsOnly: true }).noBackpack).toBeUndefined();
+  });
+  it('can be bought only when you have none', () => {
+    const sec = document.createElement('div');
+    sec.innerHTML = '<p>In the window are many useful items, all of which bear a price tag.</p><ul><li>Backpack—1 Gold Crown 7</li></ul><p>You may enter and purchase any of the above items.</p>';
+    const buy = listOffers(sec)[0].effects[0];
+    expect(buy).toEqual({ kind: 'add', item: 'Backpack', slot: 'backpack', optional: true, price: 1 });
+    expect(isApplied(base(), buy)).toBe(true);
+    expect(applyEffect(base(), buy)).toEqual(base());
+    const none = { ...base(), backpack: [], meals: 0, noBackpack: true };
+    expect(isApplied(none, buy)).toBe(false);
+    expect(applyEffect(none, buy)).toMatchObject({ noBackpack: false, gold: 4, backpack: [] });
+  });
+  it('is found in a list', () => {
+    expect(listedEffects('4 Backpacks')).toEqual([{ kind: 'add', item: 'Backpack', slot: 'backpack', optional: true }]);
   });
 });

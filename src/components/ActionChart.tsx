@@ -57,7 +57,14 @@ export function ActionChart({ character: c, onChange, disciplineInfo, bookCode }
               : <>{ws.name}: choose your weapon below</>}
         </p>
       )}
-      <div className="list-head"><span>Backpack (incl. meals)</span><span className={bp > r.maxBackpack ? 'warn' : 'muted'}>{bp}/{r.maxBackpack}</span></div>
+      <div className="list-head">
+        <span>Backpack (incl. meals)</span>
+        <span className={c.noBackpack ? 'warn' : bp > r.maxBackpack ? 'warn' : 'muted'}>{c.noBackpack ? 'No Backpack' : `${bp}/${r.maxBackpack}`}</span>
+      </div>
+      <label className="has-backpack">
+        <input type="checkbox" checked={!c.noBackpack} onChange={(ev) => onChange({ ...c, noBackpack: ev.target.checked ? undefined : true })} />
+        I have a Backpack
+      </label>
       <ListEditor label="Backpack items" items={c.backpack} onChange={(v) => set('backpack', v)} />
       {/* "Laumspur may also be consumed at any other time to restore 3 ENDURANCE points." */}
       {[...new Map(healingFoods(c).map((f) => [f.item, f])).values()].map((f) => (

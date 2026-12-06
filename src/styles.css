@@ -561,3 +561,4 @@ input.small, .stepper input { width: 3.6rem; }
 .section-peek { margin-top: 0.6rem; padding: 0.6rem 0.8rem; border-left: 3px solid var(--accent); background: rgba(0,0,0,0.2); max-height: 50vh; overflow: auto; }
 .section-peek-head { display: flex; justify-content: space-between; align-items: center; }
 .section-peek p { margin: 0.4rem 0; font-size: 0.9rem; }
+.has-backpack { display: flex; align-items: center; gap: 0.4rem; font-size: 0.85rem; color: var(--muted); margin: 0.2rem 0 0.3rem; }

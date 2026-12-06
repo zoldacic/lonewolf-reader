@@ -14,6 +14,8 @@ export interface Character {
   skilledWeapons: string[];
   weapons: string[];
   backpack: string[];
+  /** The Backpack itself is lost: no Backpack Items or Meals until you get another. Absent = you have one. */
+  noBackpack?: boolean;
   meals: number;
   specialItems: string[];
   gold: number;
