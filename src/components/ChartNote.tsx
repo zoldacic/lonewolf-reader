@@ -158,8 +158,9 @@ export function ChartNote({ effects, character, onChange, onOpenChart, onFixChar
       {(optional.length > 0 || onOpenChart) && (
         <div className="chart-offers">
           {optional.map(([e, i]) => {
-            const done = taken.has(i) || (e.kind === 'remove' || (e.kind === 'add' && e.slot !== 'meals')) && isApplied(character, e);
-            const label = e.kind === 'add' ? (e.slot === 'meals' ? `${done ? 'Took' : 'Take'} ${(e.count ?? 1) > 1 ? `${e.count} Meals` : 'a Meal'}` : `${e.price ? (done ? 'Bought' : 'Buy') : done ? 'Took' : 'Take'} ${e.count && e.count > 1 ? `${e.count} × ` : ''}${e.item}`)
+            // One of several alike ("2 Spears") is only done once this button took it.
+            const done = taken.has(i) || (e.kind === 'remove' || (e.kind === 'add' && e.slot !== 'meals' && !e.each)) && isApplied(character, e);
+            const label = e.kind === 'add' ? (e.slot === 'meals' ? `${done ? 'Took' : 'Take'} ${(e.count ?? 1) > 1 ? `${e.count} Meals` : 'a Meal'}` : `${e.price ? (done ? 'Bought' : 'Buy') : done ? 'Took' : 'Take'} ${e.count && e.count > 1 ? `${e.count} × ` : ''}${e.item}${e.each ? ` · ${e.each[0]} of ${e.each[1]}` : ''}`)
               : e.kind === 'remove' ? `${done ? 'Erased' : 'Erase'} ${e.item}`
               : e.kind === 'endurance' ? `${e.delta > 0 ? (done ? 'Restored' : 'Restore') : (done ? 'Lost' : 'Lose')} ${describe(e).slice(1).replace(/^ENDURANCE restored to full$/, 'all ENDURANCE')}`
               : e.kind === 'meal' ? ''

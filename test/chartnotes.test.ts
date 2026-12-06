@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { acceptsFee, acceptsOffer, declinesFee, offersBribe, feeIn, goldOfferIn, applyEffect, arrivalEffects, chartEffects, choiceEffects, describe as describeEffect, enduranceDeltaIn, huntingDiscipline, isApplied, offeredItems } from '../src/lib/chartnotes';
+import { listedEffects, listOffers, acceptsFee, acceptsOffer, declinesFee, offersBribe, feeIn, goldOfferIn, applyEffect, arrivalEffects, chartEffects, choiceEffects, describe as describeEffect, enduranceDeltaIn, huntingDiscipline, isApplied, offeredItems } from '../src/lib/chartnotes';
 import { newCharacter } from '../src/lib/character';
 
 const section = (...paras: string[]) => {
@@ -326,5 +326,40 @@ describe('bribes', () => {
     expect(fee).toBe(10);
     expect(choiceEffects('If you wish to pay the bribe, turn to 332.', fee)).toEqual([{ kind: 'gold', delta: -10, optional: false }]);
     expect(choiceEffects('If you do not wish to pay so large a sum and wish to try to ride past them, turn to 261.', fee)).toEqual([]);
+  });
+});
+
+describe('lists of things found', () => {
+  const html = (h: string) => { const d = document.createElement('div'); d.innerHTML = h; return d; };
+  it('offers each entry (Book 2, §187)', () => {
+    const [offer] = listOffers(html('<p>A quick search of their bodies reveals the following items:</p><ul><li>2 Spears</li><li>2 Swords</li><li>6 Gold Crowns</li></ul><p>If you decide to take any of these, remember to mark them on your Action Chart.</p>'));
+    expect(offer.list.tagName).toBe('UL');
+    expect(offer.effects).toEqual([
+      { kind: 'add', item: 'Spear', slot: 'weapons', optional: true, each: [1, 2] },
+      { kind: 'add', item: 'Spear', slot: 'weapons', optional: true, each: [2, 2] },
+      { kind: 'add', item: 'Sword', slot: 'weapons', optional: true, each: [1, 2] },
+      { kind: 'add', item: 'Sword', slot: 'weapons', optional: true, each: [2, 2] },
+      { kind: 'gold', delta: 6, optional: true },
+    ]);
+  });
+  it('reads the kinds of entry', () => {
+    expect(listedEffects('Enough food for 2 Meals')).toEqual([{ kind: 'add', item: 'Meal', slot: 'meals', optional: true, count: 2 }]);
+    expect(listedEffects('Food (enough for 3 Meals)')).toEqual([{ kind: 'add', item: 'Meal', slot: 'meals', optional: true, count: 3 }]);
+    expect(listedEffects('28 Lune (equivalent to 7 Gold Crowns)')).toEqual([{ kind: 'gold', delta: 7, optional: true }]);
+    expect(listedEffects('Gaoler’s Keys (Special Item)')).toEqual([{ kind: 'add', item: 'Gaoler’s Keys', slot: 'specialItems', optional: true }]);
+    expect(listedEffects('1 Quiver with 4 Arrows (Special Items)')).toEqual([{ kind: 'add', item: 'Quiver (4 Arrows)', slot: 'specialItems', optional: true }]);
+    expect(listedEffects('11 Arrows')).toEqual([{ kind: 'add', item: '11 Arrows', slot: 'backpack', optional: true }]);
+    expect(listedEffects('Potion of Laumspur—Restores 4 ENDURANCE points when swallowed after combat')).toEqual([{ kind: 'add', item: 'Potion of Laumspur', slot: 'backpack', optional: true }]);
+    expect(listedEffects('30 Feet of Rope')).toEqual([{ kind: 'add', item: 'Rope', slot: 'backpack', optional: true }]);
+    expect(listedEffects('2 Axes (Weapons)')[0]).toMatchObject({ item: 'Axe', slot: 'weapons' });
+    expect(listedEffects('Lantern 5')).toEqual([{ kind: 'add', item: 'Lantern', slot: 'backpack', optional: true }]);
+  });
+  it('leaves shops alone', () => {
+    expect(listOffers(html('<p>In the window are many useful items, all of which bear a price tag.</p><ul><li>Sword—4 Gold Crowns</li><li>Dagger—2 Gold Crowns</li></ul>'))).toEqual([]);
+    expect(listOffers(html('<p>Of all his selection, the following four interest you the most:</p><ul><li>Potion of Laumspur: restores 4 ENDURANCE points.</li></ul><p>Each of these potions costs 3 Gold Crowns.</p>'))).toEqual([]);
+  });
+  it('takes a second Spear when you carry one', () => {
+    const c = { ...newCharacter('kai', 15, 25), weapons: ['Spear'] };
+    expect(applyEffect(c, { kind: 'add', item: 'Spear', slot: 'weapons', optional: true, each: [2, 2] }).weapons).toEqual(['Spear', 'Spear']);
   });
 });

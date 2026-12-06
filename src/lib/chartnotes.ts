@@ -11,7 +11,7 @@ export type Slot = 'weapons' | 'backpack' | 'specialItems' | 'meals';
 
 export type ChartEffect =
   /** `count`: several of it, e.g. Laumspur "enough for two such Meals" is two entries. */
-  | { kind: 'add'; item: string; slot: Slot; optional: boolean; count?: number; /** Gold Crowns it costs: "It can be yours for only 12 Gold Crowns". */ price?: number }
+  | { kind: 'add'; item: string; slot: Slot; optional: boolean; count?: number; /** Gold Crowns it costs: "It can be yours for only 12 Gold Crowns". */ price?: number; /** One of several alike ("2 Spears"): the 1st of 2, taken even if you already carry one. */ each?: [number, number] }
   | { kind: 'remove'; item: string; optional: boolean }
   | { kind: 'gold'; delta: number; optional: boolean }
   /**
@@ -42,7 +42,7 @@ const WORD = `\\p{Lu}[\\p{L}\\p{N}’'-]*`;
 const NAME = `${WORD}(?:\\s+(?:of|the|de|from)\\s+${WORD}|\\s+${WORD})*`;
 /** Capitalised phrases that are parts of the Action Chart or rules, not items. */
 const GENERIC = /^(Action Chart|Special Items?|Backpack Items?|Backpacks?|Weapons?(?: List)?|Belt Pouch|Meals?|Gold Crowns?|Crowns?|ENDURANCE|COMBAT SKILL|Kai|Lone Wolf|Random Number Table|Item|Items|Quiver|Arrows?|Lune|Ren|Kika|Nobles?)$/;
-const WEAPONS = /\b(Sword|Broadsword|Short Sword|Axe|Dagger|Spear|Mace|Warhammer|Quarterstaff|Bow|Sabre|Scimitar|Lance|Staff)$/;
+const WEAPONS = /\b(Sword|Broadsword|Short Sword|Axe|Dagger|Spear|Mace|Warhammer|Quarterstaff|Bow|Sabre|Scimitar|Lance|Staff|Halberd)$/;
 /** Words that make the instruction something the reader may decline or that depends on them. */
 const OPTIONAL = /\b(if|may|can|could|wish|want|choose|choice|decide|either|any of|should you|prefer|accept)\b/i;
 
@@ -462,7 +462,7 @@ export function applyEffect(c: Character, e: ChartEffect): Character {
   if (e.kind === 'gold') return { ...c, gold: Math.max(0, Math.min(MAX_GOLD, c.gold + e.delta)) };
   if (e.kind === 'add') {
     if (e.slot === 'meals') return { ...c, meals: Math.max(0, c.meals + (e.count ?? 1)) };
-    if (carries(inventory(c), e.item)) return c;
+    if (!e.each && carries(inventory(c), e.item)) return c;
     const gold = e.price ? Math.max(0, c.gold - e.price) : c.gold;
     return { ...c, gold, [e.slot]: [...c[e.slot], ...Array.from({ length: e.count ?? 1 }, () => e.item)] };
   }
@@ -660,4 +660,69 @@ export function choiceEffects(text: string, fee?: number): ChartEffect[] {
     if (ep) out.push({ kind: 'endurance', delta: ep, optional: false });
   }
   return out.filter((e) => e.kind !== 'gold' || e.delta !== 0);
+}
+
+/** "Short Swords" -> "Short Sword", "Potions of Laumspur" -> "Potion of Laumspur": the head word made singular. */
+function singularName(name: string): string {
+  const one = (w: string) => (/^(Axes|Knives)$/.test(w) ? (w === 'Axes' ? 'Axe' : 'Knife') : /(ch|sh|x|ss)es$/.test(w) ? w.slice(0, -2) : /[^aeiou]ies$/.test(w) ? `${w.slice(0, -3)}y` : /[^s]s$/.test(w) ? w.slice(0, -1) : w);
+  return / of /.test(name) ? name.replace(/^(\p{L}+)/u, one) : name.replace(/(\p{L}+)$/u, one);
+}
+
+const ENTRY_SLOT: [RegExp, Slot][] = [[/\(Weapons?(?: list)?\)/i, 'weapons'], [/\(Special Items?\)/i, 'specialItems'], [/\(Backpack Items?\)/i, 'backpack'], [/\(Meals?\)/i, 'meals']];
+/** Lists that are for sale or priced, not there for the taking. */
+const PRICED = new RegExp(`[—–-]\\s*(?:${NUM})\\s+(?:Gold Crowns?|Lune|Kika|Ren|Nobles?)\\b|\\b(?:${NUM})\\s+(?:Gold Crowns?|Lune)\\s+(?:each|per)\\b`, 'i');
+/** The text around the list says you may take from it. */
+const LIST_OFFER = /\b(take|keep|choose|select|choice of|offers you|rearm|mark (?:them|any)|record them|adjust(?:ments)? (?:to )?your Action Chart|you wish to keep|take your choice|of use|useful|discover|find|found|reveals?|uncovers?|contains?|sift through)\b/i;
+const LIST_NOT = /\b(purchase|buy|costs?|prices?|for sale|sell|merchandise|pay the following)\b/i;
+
+/** One entry of a list of things found: "2 Spears", "6 Gold Crowns", "Enough food for 2 Meals", "Gaoler’s Keys (Special Item)". */
+export function listedEffects(entry: string, allBackpack = false): ChartEffect[] {
+  const t = clean(entry).replace(/\s+\d+$/, '');
+  // "28 Lune (equivalent to 7 Gold Crowns)", "200 Kika (20 Gold Crowns)", "6 Gold Crowns".
+  const gold = new RegExp(`^(?:(?:a\\s+)?Leather Pouch containing\\s+)?(?:(?:${NUM})\\s+(?:Lune|Kika|Ren|Nobles?)\\s*\\((?:equivalent to\\s+)?(${NUM})\\s+Gold Crowns?\\)|(${NUM})\\s+Gold Crowns?\\b)`, 'i').exec(t);
+  if (gold) return [{ kind: 'gold', delta: toNumber(gold[1] ?? gold[2]) ?? 0, optional: true }];
+  if (/^(?:\d+\s+)?(?:Lune|Kika|Ren|Nobles?)\b|^\d+\s+(?:Lune|Kika|Ren|Nobles?)\b/i.test(t)) return [];
+  // "Enough food for 3 Meals", "Enough food for 1–5 Meals", "Enough dried meat for 1 Meal".
+  const meals = new RegExp(`^(?:Enough [\\p{L} ]+? for|Food \\(enough for) (?:up to )?(?:(?:${NUM})\\s*[–-]\\s*)?(${NUM}) Meals?\\b`, 'iu').exec(t);
+  if (meals) return [{ kind: 'add', item: 'Meal', slot: 'meals', optional: true, count: toNumber(meals[1]) ?? 1 }];
+  const slot = ENTRY_SLOT.find(([re]) => re.test(t))?.[1];
+  // "Quiver with 4 Arrows", "Quiver containing 5 Arrows", "Quiver (containing 3 Arrows)", "1 Quiver", "3 Quivers".
+  const quiver = new RegExp(`^(?:(${NUM})\\s+)?Quivers?\\b\\s*(?:\\(?(?:with|containing)\\s+(${NUM})\\s+Arrows?\\)?)?`, 'i').exec(t);
+  if (quiver) {
+    const q = quiver[1] ? toNumber(quiver[1]) ?? 1 : 1;
+    const item = quiver[2] ? `Quiver (${toNumber(quiver[2])} Arrows)` : 'Quiver';
+    return Array.from({ length: q }, (_, k) => ({ kind: 'add', item, slot: slot ?? 'specialItems', optional: true, ...(q > 1 ? { each: [k + 1, q] as [number, number] } : {}) }) as ChartEffect);
+  }
+  // "11 Arrows": one entry, with its count.
+  const arrows = new RegExp(`^(${NUM})\\s+Arrows?\\b`, 'i').exec(t);
+  if (arrows) { const a = toNumber(arrows[1]) ?? 1; return [{ kind: 'add', item: `${a} Arrow${a === 1 ? '' : 's'}`, slot: slot && slot !== 'meals' ? slot : 'backpack', optional: true }]; }
+  // "30 Feet of Rope": one Rope.
+  const length = /^\d+\s+(?:Feet|Foot|ft\.?|Yards?|Metres?)\s+of\s+(.+)$/i.exec(t);
+  if (length) return listedEffects(length[1], allBackpack);
+  // The name: before a note in brackets or after a dash.
+  const m = new RegExp(`^(?:(${NUM})\\s+)?(\\p{Lu}[\\p{L}’'-]*(?:\\s+(?:of|with)\\s+[\\p{L}’'-]+|\\s+[\\p{L}’'-]+)*?)\\s*(?:[(—–:]|$|\\s+(?:Adds|Restores|Increases|containing)\\b)`, 'u').exec(t);
+  if (!m) return [];
+  const n = m[1] ? toNumber(m[1]) ?? 1 : 1;
+  let item = m[2].trim();
+  if (/^(Backpack|Backpacks)$/.test(item) || GENERIC.test(item)) return [];
+  // "2 Spears": one button each.
+  if (n > 1) item = singularName(item);
+  const s: Slot = slot && slot !== 'meals' ? slot : WEAPONS.test(item) ? 'weapons' : allBackpack ? 'backpack' : 'backpack';
+  return Array.from({ length: n }, (_, k) => ({ kind: 'add', item, slot: s, optional: true, ...(n > 1 ? { each: [k + 1, n] as [number, number] } : {}) }) as ChartEffect);
+}
+
+/** Lists of things found ("A quick search of their bodies reveals the following items:"), each entry a Take button. */
+export function listOffers(section: Element): { list: Element; effects: ChartEffect[] }[] {
+  return Array.from(section.querySelectorAll('ul, ol')).flatMap((list) => {
+    const entries = Array.from(list.querySelectorAll('li')).map((li) => clean(li.textContent ?? ''));
+    if (!entries.length || entries.some((e) => PRICED.test(e))) return [];
+    const near = (el: Element | null) => (el && el.tagName === 'P' ? clean(el.textContent ?? '') : '');
+    const before = near(list.previousElementSibling);
+    const after = near(list.nextElementSibling);
+    if (!/:\s*\d*\s*$/.test(before) && !LIST_OFFER.test(after)) return [];
+    if (LIST_NOT.test(before) || LIST_NOT.test(after) || !LIST_OFFER.test(`${before} ${after}`)) return [];
+    const allBackpack = /\ball of which are Backpack Items\b|\bthey are all Backpack Items\b/i.test(before);
+    const effects = entries.flatMap((e) => listedEffects(e, allBackpack));
+    return effects.length ? [{ list, effects }] : [];
+  });
 }

@@ -5,7 +5,7 @@ import type { Character } from '../lib/character';
 import { healOnArrival } from '../lib/healing';
 import { RULES } from '../lib/rules';
 import { checkChoice, sectionConditions, type ChoiceCheck } from '../lib/choices';
-import { acceptsFee, acceptsOffer, declinesFee, offersBribe, applyEffect, goldOfferIn, arrivalEffects, chartEffects, choiceEffects, describe, feeIn, huntingDiscipline, OFFER, offeredItems, type ChartEffect } from '../lib/chartnotes';
+import { acceptsFee, acceptsOffer, declinesFee, offersBribe, listOffers, applyEffect, goldOfferIn, arrivalEffects, chartEffects, choiceEffects, describe, feeIn, huntingDiscipline, OFFER, offeredItems, type ChartEffect } from '../lib/chartnotes';
 import { ChartNote } from './ChartNote';
 import { bookEquipment } from '../lib/equipment';
 import {
@@ -269,6 +269,12 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
   // Hunting can't find food here if an earlier section said so ("on your journey through the Wildlands").
   const ban = huntingBan(gb, [...save.history.map((h) => h.section), save.section]);
   if (section && save.character && isNumberedId(save.section)) {
+    // "A quick search of their bodies reveals the following items:" and a list: a Take button for each.
+    listOffers(section).forEach(({ list, effects }, i) => {
+      afterParagraph.set(list, (
+        <ChartNote key={`${save.section}-list-${i}`} effects={effects} character={save.character!} onChange={setCharacter} onFixChart={() => openTool('chart')} huntingBan={ban} />
+      ));
+    });
     chartEffects(section).forEach(({ paragraph, effects: all }, i) => {
       const found = (pickedParas.has(paragraph) ? all.filter((e) => !(e.kind === 'endurance' && e.optional)) : all)
         .filter((e) => !(goldOffer && e.kind === 'gold' && e.delta === goldOffer && e.optional));
