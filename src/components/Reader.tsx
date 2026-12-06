@@ -12,7 +12,7 @@ import {
   choicesIn, choiceTarget, combatSkillHints, combatsIn, doubleEnemyLoss, immuneTo, disciplineInfo, isDeathSection, isNumberedId, parseGamebook, sectionNumber,
   type Enemy, type Gamebook,
 } from '../lib/gamebook';
-import {
+import { goForward,
   addBookmark, emptySave, loadSettings, writeSettings, type PickState, type Settings, exploredOf, goBack, goTo, loadSave, restartSave, removeBookmark, restoreBookmark, writeSave, type BookSave,
 } from '../lib/storage';
 import { ActionChart } from './ActionChart';
@@ -202,7 +202,11 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
     }
     setFight(undefined);
     setScrollTo(target === idref ? undefined : idref);
-    setSave((s0) => {
+    setSave((s1) => {
+      // Back and then the same way forward again: the section as you left it, fights won and all.
+      const again = goForward(s1, target);
+      if (again) return again;
+      const s0 = s1.ahead ? { ...s1, ahead: undefined } : s1;
       // Arriving again means picking a number again, and fighting again.
       let s = s0.picks?.[target] ? { ...s0, picks: Object.fromEntries(Object.entries(s0.picks).filter(([k]) => k !== target)) } : s0;
       if (target !== s.section && s.won?.some((k) => k.startsWith(`${target}|`))) s = { ...s, won: s.won.filter((k) => !k.startsWith(`${target}|`)) };

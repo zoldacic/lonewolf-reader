@@ -7,6 +7,13 @@ export interface Snapshot {
   character?: Character;
 }
 
+export interface AheadSnapshot extends Snapshot {
+  /** The character right after going Back: if it has changed since, going forward arrives afresh. */
+  backTo?: Character;
+  healed?: number;
+  heal?: HealNote;
+}
+
 export interface Bookmark {
   id: string;
   label: string;
@@ -46,6 +53,11 @@ export interface BookSave {
   deaths?: string[];
   /** This attempt's numbers so far, for the chronicle. */
   run?: RunStats;
+  /**
+   * Sections left with Back, most recent last, as they were: going forward to the same one again picks up
+   * where you left it (fights won, ENDURANCE lost) instead of arriving afresh.
+   */
+  ahead?: AheadSnapshot[];
   /** Chronicles of finished runs through this book. */
   chronicles?: Chronicle[];
 }
@@ -103,7 +115,19 @@ export function restartSave(save: BookSave, startSection: string): BookSave {
 export function goBack(save: BookSave): BookSave {
   const prev = save.history[save.history.length - 1];
   if (!prev) return save;
-  return { ...save, history: save.history.slice(0, -1), section: prev.section, character: prev.character };
+  const left: AheadSnapshot = { section: save.section, character: save.character, backTo: prev.character, healed: save.healed, heal: save.heal };
+  return { ...save, history: save.history.slice(0, -1), section: prev.section, character: prev.character, ahead: [...(save.ahead ?? []), left].slice(-50) };
+}
+
+/**
+ * Going forward to the section just left with Back, with nothing changed since: as it was left. Otherwise
+ * undefined, and the sections ahead are forgotten.
+ */
+export function goForward(save: BookSave, section: string): BookSave | undefined {
+  const next = save.ahead?.at(-1);
+  if (!next || next.section !== section || section === save.section) return undefined;
+  if (JSON.stringify(next.backTo) !== JSON.stringify(save.character)) return undefined;
+  return { ...goTo(save, section, next.character), ahead: save.ahead!.slice(0, -1), healed: next.healed, heal: next.heal };
 }
 
 export function addBookmark(save: BookSave, label: string, now = new Date()): BookSave {
@@ -120,7 +144,7 @@ export function addBookmark(save: BookSave, label: string, now = new Date()): Bo
 export function restoreBookmark(save: BookSave, id: string): BookSave {
   const bm = save.bookmarks.find((b) => b.id === id);
   if (!bm) return save;
-  return { ...save, section: bm.snapshot.section, character: bm.snapshot.character, history: bm.history };
+  return { ...save, section: bm.snapshot.section, character: bm.snapshot.character, history: bm.history, ahead: undefined };
 }
 
 export function removeBookmark(save: BookSave, id: string): BookSave {

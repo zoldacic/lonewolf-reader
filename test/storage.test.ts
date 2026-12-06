@@ -1,5 +1,5 @@
 import { newCharacter } from '../src/lib/character';
-import { addBookmark, type BookSave, emptySave, exploredOf, goBack, goTo, loadSave, restartSave, restoreBookmark, writeSave } from '../src/lib/storage';
+import { addBookmark, type BookSave, emptySave, exploredOf, goBack, goForward, goTo, loadSave, restartSave, restoreBookmark, writeSave } from '../src/lib/storage';
 
 describe('storage', () => {
   it('goTo/goBack restore the earlier section and character', () => {
@@ -57,5 +57,27 @@ describe('deaths across attempts', () => {
     const { restartSave: restart, emptySave: empty } = await import('../src/lib/storage');
     const s = { ...empty('01fftd', 'sect108'), deaths: ['sect108'] };
     expect(restart(s, 'title').deaths).toEqual(['sect108']);
+  });
+});
+
+describe('Back, then forward the same way', () => {
+  const c = newCharacter('kai', 15, 25);
+  const start: BookSave = { ...emptySave('01fftd', 'sect1'), character: c };
+  // At sect2 a fight was won and cost 6 ENDURANCE.
+  const fought = { ...goTo(start, 'sect2'), character: { ...c, endurance: 19 }, won: ['sect2|Giak|12'] };
+  it('picks up the section as it was left', () => {
+    const back = goBack(fought);
+    expect(back.character?.endurance).toBe(25);
+    const again = goForward(back, 'sect2')!;
+    expect(again.section).toBe('sect2');
+    expect(again.character?.endurance).toBe(19);
+    expect(again.won).toEqual(['sect2|Giak|12']);
+    expect(again.ahead).toEqual([]);
+    expect(again.history.map((h) => h.section)).toEqual(['sect1']);
+  });
+  it('arrives afresh elsewhere, or once the chart was changed after going back', () => {
+    const back = goBack(fought);
+    expect(goForward(back, 'sect3')).toBeUndefined();
+    expect(goForward({ ...back, character: { ...c, gold: 5 } }, 'sect2')).toBeUndefined();
   });
 });
