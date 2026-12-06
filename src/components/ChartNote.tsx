@@ -161,22 +161,29 @@ export function ChartNote({ effects, character, onChange, onOpenChart, onFixChar
           {optional.map(([e, i]) => {
             // One of several alike ("2 Spears") is only done once this button took it.
             const done = taken.has(i) || (e.kind === 'remove' || (e.kind === 'add' && e.slot !== 'meals' && !e.each)) && isApplied(character, e);
-            const label = e.kind === 'add' ? (e.slot === 'meals' ? `${done ? 'Took' : 'Take'} ${(e.count ?? 1) > 1 ? `${e.count} Meals` : 'a Meal'}` : `${e.price ? (done ? 'Bought' : 'Buy') : done ? 'Took' : 'Take'} ${e.count && e.count > 1 ? `${e.count} × ` : ''}${e.item}${e.each ? ` · ${e.each[0]} of ${e.each[1]}` : ''}`)
+            const label = e.kind === 'add' ? (e.slot === 'meals' ? `${done ? 'Took' : 'Take'} ${(e.count ?? 1) > 1 ? `${e.count} Meals` : 'a Meal'}` : `${e.price ? (done ? (taken.has(i) ? 'Bought' : 'Have') : 'Buy') : done ? 'Took' : 'Take'} ${e.count && e.count > 1 ? `${e.count} × ` : ''}${e.item}${e.each ? ` · ${e.each[0]} of ${e.each[1]}` : ''}`)
               : e.kind === 'remove' ? `${done ? 'Erased' : 'Erase'} ${e.item}`
               : e.kind === 'endurance' ? `${e.delta > 0 ? (done ? 'Restored' : 'Restore') : (done ? 'Lost' : 'Lose')} ${describe(e).slice(1).replace(/^ENDURANCE restored to full$/, 'all ENDURANCE')}`
               : e.kind === 'meal' ? ''
               : e.kind === 'clear' ? `${done ? 'Lost' : 'Lose'} ${e.slot === 'gold' ? 'all your Gold Crowns' : e.slot === 'backpack' ? 'your Backpack and everything in it' : 'all your Weapons'}`
               : e.kind === 'drop' ? `${done ? 'Lost' : 'Lose'} ${describe(e).replace(/^− /, '')}`
+              : e.kind === 'sell' ? `${done ? 'Sold' : 'Sell'} ${e.item}`
               : `${e.delta > 0 ? (done ? 'Took' : 'Take') : (done ? 'Paid' : 'Pay')} ${describe(e).slice(1)}`;
             // Can't buy it without the price.
             const short = !done && e.kind === 'add' && !!e.price && !e.priceUpTo && character.gold < e.price;
             const noPack = !done && needsBackpack(character, e);
+            // Only what you have can be sold.
+            const noneToSell = !done && e.kind === 'sell' && applyEffect(character, e) === character;
+            // Undoing a sale pays the price back.
+            const cantBuyBack = done && e.kind === 'sell' && character.gold < e.price;
+            // On sale, but already yours: nothing was bought here, so nothing to undo.
+            const owned = done && !taken.has(i) && e.kind === 'add' && !!e.price;
             return (
               <button
                 key={i}
                 type="button"
                 className={done ? 'done' : ''}
-                disabled={short || noPack}
+                disabled={short || noPack || noneToSell || cantBuyBack || owned}
                 onClick={() => {
                   if (done && !taken.has(i)) return;
                   if (e.kind === 'clear' || e.kind === 'drop') {
@@ -191,6 +198,12 @@ export function ChartNote({ effects, character, onChange, onOpenChart, onFixChar
                     const was = before.current.get(i);
                     if (done) onChange({ ...undo(character, { ...e, price: undefined }), gold: was ? was.gold : character.gold + e.price });
                     else { before.current.set(i, character); onChange(applyEffect(character, e)); }
+                  } else if (e.kind === 'sell') {
+                    // Bought back: the item into the list it was sold from, and its price out of the Belt Pouch.
+                    const was = before.current.get(i);
+                    const slot = (['weapons', 'backpack', 'specialItems'] as const).find((k) => was?.[k].includes(e.item)) ?? 'weapons';
+                    if (done) onChange({ ...character, gold: Math.max(0, character.gold - e.price), [slot]: [...character[slot], e.item] });
+                    else { before.current.set(i, character); onChange(applyEffect(character, e)); }
                   } else if (e.kind === 'endurance' && e.half) {
                     // Half of what was missing then: put back the ENDURANCE as it was.
                     const was = before.current.get(i);
@@ -199,10 +212,11 @@ export function ChartNote({ effects, character, onChange, onOpenChart, onFixChar
                   } else onChange(done ? undo(character, e) : applyEffect(character, e));
                   setTaken((t) => { const n = new Set(t); if (done) n.delete(i); else n.add(i); return n; });
                 }}
-                title={done ? (taken.has(i) ? 'Tap to take it back' : 'Already on your Action Chart') : noPack ? 'You have no Backpack to put it in' : short ? `You have only ${character.gold} Gold Crowns` : describe(e)}
+                title={owned ? 'You already have one' : cantBuyBack ? `Undoing the sale needs ${e.kind === 'sell' ? e.price : 0} Gold Crowns, and you have ${character.gold}` : done ? (taken.has(i) ? 'Tap to take it back' : 'Already on your Action Chart') : noneToSell ? `You have no ${e.kind === 'sell' ? e.item : ''} to sell` : noPack ? 'You have no Backpack to put it in' : short ? `You have only ${character.gold} Gold Crowns` : describe(e)}
               >
-                {done ? '✓ ' : e.kind === 'remove' || e.kind === 'clear' || e.kind === 'drop' || ((e.kind === 'gold' || e.kind === 'endurance') && e.delta < 0) ? '− ' : '+ '}{label}
+                {done ? '✓ ' : e.kind === 'remove' || e.kind === 'sell' || e.kind === 'clear' || e.kind === 'drop' || ((e.kind === 'gold' || e.kind === 'endurance') && e.delta < 0) ? '− ' : '+ '}{label}
                 {e.kind === 'add' && e.slot !== 'meals' && <small> {describe(e).replace(/^.*\(/, '(')}</small>}
+                {e.kind === 'sell' && <small> · +{e.price} Gold Crown{e.price === 1 ? '' : 's'}</small>}
               </button>
             );
           })}

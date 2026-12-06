@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FULL_ENDURANCE, needsBackpack, listedEffects, listOffers, acceptsFee, acceptsOffer, declinesFee, offersBribe, feeIn, goldOfferIn, applyEffect, arrivalEffects, chartEffects, choiceEffects, describe as describeEffect, enduranceDeltaIn, huntingDiscipline, isApplied, offeredItems } from '../src/lib/chartnotes';
+import { shopEffects, FULL_ENDURANCE, needsBackpack, listedEffects, listOffers, acceptsFee, acceptsOffer, declinesFee, offersBribe, feeIn, goldOfferIn, applyEffect, arrivalEffects, chartEffects, choiceEffects, describe as describeEffect, enduranceDeltaIn, huntingDiscipline, isApplied, offeredItems } from '../src/lib/chartnotes';
 import { newCharacter } from '../src/lib/character';
 
 const section = (...paras: string[]) => {
@@ -466,5 +466,34 @@ describe('ENDURANCE restored after a voyage', () => {
     expect(arrivalEffects(section(text), healer).reduce(applyEffect, healer).endurance).toBe(25);
     expect(arrivalEffects(section(text), other).reduce(applyEffect, other).endurance).toBe(17);
     expect(describeEffect(fx[1])).toBe('+ half of lost ENDURANCE');
+  });
+});
+
+describe('a weaponsmith that buys and sells', () => {
+  const after = 'You may purchase any of the above weapons if you have enough money to do so. The weaponsmith will also buy any Weapons that you may already have for 1 Gold Crown less than the price shown on his wooden board.';
+  it('Buy and Sell buttons from a board without dashes', () => {
+    const sec = section('The prices of his weapons are displayed on a wooden board above the counter:', after);
+    sec.insertBefore(Object.assign(document.createElement('ul'), { innerHTML: '<li>Swords 4 Gold Crowns each</li><li>Quarterstaves 3 Gold Crowns each</li><li>Daggers 1 Gold Crown each</li>' }), sec.lastElementChild);
+    expect(listOffers(sec)[0].effects.map(describeEffect)).toEqual([
+      '+ Sword (Weapon) · −4 Gold Crowns', '+ Quarterstaff (Weapon) · −3 Gold Crowns', '+ Dagger (Weapon) · −1 Gold Crown',
+      'Sell Sword · +3 Gold Crowns', 'Sell Quarterstaff · +2 Gold Crowns',
+    ]);
+  });
+  it('a signpost of prices', () => {
+    const sec = section('Their prices are chalked on a circular slate that hangs above the counter.', 'You may purchase any of the above weapons if you have enough money to do so. The shop owner will also buy any weapons that you may already have for 1 Gold Crown less than the price shown on the slate.');
+    sec.insertBefore(Object.assign(document.createElement('div'), { className: 'signpost', innerHTML: 'Broadswords—7 Gold Crowns<br/>Arrows—2 for 1 Gold Crown' }), sec.lastElementChild);
+    expect(listOffers(sec)[0].effects.map(describeEffect)).toEqual(['+ Broadsword (Weapon) · −7 Gold Crowns', 'Sell Broadsword · +6 Gold Crowns']);
+  });
+  it('selling takes the weapon and pays for it', () => {
+    const c = { ...newCharacter('kai', 15, 25), weapons: ['Sword', 'Axe'], gold: 2 };
+    expect(applyEffect(c, { kind: 'sell', item: 'Sword', price: 3, optional: true })).toMatchObject({ weapons: ['Axe'], gold: 5 });
+    expect(applyEffect(c, { kind: 'sell', item: 'Mace', price: 3, optional: true })).toBe(c);
+  });
+});
+
+describe('food in a price list', () => {
+  it('is a Meal', () => {
+    expect(shopEffects(['Fine Foods 2 Gold Crowns per Meal'], 'If you have enough money, you may purchase any of the above items.'))
+      .toEqual([{ kind: 'add', item: 'Meal', slot: 'meals', optional: true, count: 1, price: 2 }]);
   });
 });

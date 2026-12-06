@@ -25,6 +25,8 @@ export type ChartEffect =
   | { kind: 'clear'; slot: 'gold' | 'backpack' | 'weapons'; optional: boolean; itemsOnly?: boolean }
   /** "Erase the first item on your list of Backpack Items" (`at`), or `count` of the reader's choosing. */
   | { kind: 'drop'; slot: 'backpack' | 'weapons' | 'specialItems'; count: number; at?: number; optional: boolean }
+  /** "The weaponsmith will also buy any Weapons that you may already have for 1 Gold Crown less": one of it, for `price`. */
+  | { kind: 'sell'; item: string; price: number; optional: boolean }
   /** "You must now eat a Meal or lose 3 ENDURANCE points": the reader picks. `hunting`: Hunting may stand in. */
   | { kind: 'meal'; count: number; loss: number; hunting: boolean; optional: true };
 
@@ -505,6 +507,10 @@ export function applyEffect(c: Character, e: ChartEffect): Character {
     const i = e.at < 0 ? list.length - 1 : e.at;
     return i >= 0 && i < list.length ? { ...c, [e.slot]: list.filter((_, j) => j !== i) } : c;
   }
+  if (e.kind === 'sell') {
+    if (!carries(c.weapons, e.item) && !carries(c.backpack, e.item) && !carries(c.specialItems, e.item)) return c;
+    return { ...applyEffect(c, { kind: 'remove', item: e.item, optional: true }), gold: Math.min(MAX_GOLD, c.gold + e.price) };
+  }
   if (e.kind === 'meal') return c.meals >= e.count ? { ...c, meals: c.meals - e.count } : applyEffect(c, { kind: 'endurance', delta: -e.loss, optional: true });
   if (e.kind === 'gold') return { ...c, gold: Math.max(0, Math.min(MAX_GOLD, c.gold + e.delta)) };
   if (e.kind === 'add') {
@@ -541,6 +547,7 @@ export function describe(e: ChartEffect): string {
   if (e.kind === 'endurance') return e.delta >= FULL_ENDURANCE ? 'ENDURANCE restored to full' : `${e.delta > 0 ? '+' : '−'}${Math.abs(e.delta)} ENDURANCE`;
   if (e.kind === 'meal') return `Eat ${e.count > 1 ? `${e.count} Meals` : 'a Meal'} or −${e.loss} ENDURANCE`;
   if (e.kind === 'gold') return `${e.delta > 0 ? '+' : '−'}${Math.abs(e.delta)} Gold Crown${Math.abs(e.delta) === 1 ? '' : 's'}`;
+  if (e.kind === 'sell') return `Sell ${e.item} · +${e.price} Gold Crown${e.price === 1 ? '' : 's'}`;
   if (e.kind === 'remove') return `− ${e.item}`;
   return e.slot === 'meals' ? `${(e.count ?? 1) < 0 ? '−' : '+'}${Math.abs(e.count ?? 1)} Meal${Math.abs(e.count ?? 1) > 1 ? 's' : ''}` : `+ ${e.count && e.count > 1 ? `${e.count} × ` : ''}${e.item} (${SLOT_LABEL[e.slot]})${e.price ? ` · −${e.price} Gold Crown${e.price === 1 ? '' : 's'}` : ''}`;
 }
@@ -719,7 +726,7 @@ export function choiceEffects(text: string, fee?: number): ChartEffect[] {
 
 /** "Short Swords" -> "Short Sword", "Potions of Laumspur" -> "Potion of Laumspur": the head word made singular. */
 function singularName(name: string): string {
-  const one = (w: string) => (/^(Axes|Knives)$/.test(w) ? (w === 'Axes' ? 'Axe' : 'Knife') : /(ch|sh|x|ss)es$/.test(w) ? w.slice(0, -2) : /[^aeiou]ies$/.test(w) ? `${w.slice(0, -3)}y` : /[^s]s$/.test(w) ? w.slice(0, -1) : w);
+  const one = (w: string) => (/^Quarterstaves$/.test(w) ? 'Quarterstaff' : /^(Axes|Knives)$/.test(w) ? (w === 'Axes' ? 'Axe' : 'Knife') : /(ch|sh|x|ss)es$/.test(w) ? w.slice(0, -2) : /[^aeiou]ies$/.test(w) ? `${w.slice(0, -3)}y` : /[^s]s$/.test(w) ? w.slice(0, -1) : w);
   return / of /.test(name) ? name.replace(/^(\p{L}+)/u, one) : name.replace(/(\p{L}+)$/u, one);
 }
 
@@ -767,7 +774,9 @@ export function listedEffects(entry: string, allBackpack = false): ChartEffect[]
   return Array.from({ length: n }, (_, k) => ({ kind: 'add', item, slot: s, optional: true, ...(n > 1 ? { each: [k + 1, n] as [number, number] } : {}) }) as ChartEffect);
 }
 
-const SHOP_ENTRY = new RegExp(`^(.+?)\\s*[—–-]\\s*(${NUM})\\s+Gold Crowns?\\b\\s*(each|per\\b[^,;]*)?`, 'i');
+const SHOP_ENTRY = new RegExp(`^(.+?)(?:\\s*[—–:-]\\s*|\\s+)(${NUM})\\s+Gold Crowns?\\b\\s*(each|per\\b[^,;]*)?`, 'i');
+/** "will also buy any Weapons that you may already have for 1 Gold Crown less than the price shown". */
+const BUYS_BACK = new RegExp(`\\bwill (?:also )?buy (?:any|your) (Weapons?|items?)\\b[^.]*?\\bfor (${NUM}) Gold Crowns? less than\\b`, 'i');
 const SHOP = /\b(purchase|buy|for sale|price tags?|priced|sells?|merchandise|costs?)\b/i;
 
 /**
@@ -782,24 +791,41 @@ export function shopEffects(entries: string[], context: string): ChartEffect[] {
     const price = toNumber(m[2]);
     if (!price) return [];
     // "Swords—5 Gold Crowns each": one Sword.
-    const name = m[3] ? singularName(m[1].trim()) : m[1].trim();
-    if (/^Meals?\b/i.test(name) || /^(?:Food|Provisions|Rations?)\b/i.test(name)) return [{ kind: 'add', item: 'Meal', slot: 'meals', optional: true, count: 1, price } as ChartEffect];
+    // "Broadswords—7 Gold Crowns" on a weaponsmith's slate is the price of one, too.
+    const raw = m[1].trim();
+    const name = m[3] || (raw !== singularName(raw) && WEAPONS.test(singularName(raw))) ? singularName(raw) : raw;
+    if (/^Meals?\b/i.test(name) || /\b(?:Foods?|Provisions|Rations?)$/i.test(name) || /\bper Meal\b/i.test(m[3] ?? '')) return [{ kind: 'add', item: 'Meal', slot: 'meals', optional: true, count: 1, price } as ChartEffect];
     return listedEffects(name).filter((e) => e.kind === 'add').slice(0, 1).map((e) => { const { each: _each, ...rest } = e as Extract<ChartEffect, { kind: 'add' }>; return { ...rest, price } as ChartEffect; });
   });
 }
 
+/** What a shop buys back from you: "for 1 Gold Crown less than the price shown". */
+export function sellEffects(buys: ChartEffect[], context: string): ChartEffect[] {
+  const m = BUYS_BACK.exec(context);
+  if (!m) return [];
+  const less = toNumber(m[2]) ?? 0;
+  const weaponsOnly = /^Weapons?$/i.test(m[1]);
+  return buys.flatMap((e) => (e.kind === 'add' && e.price && e.price > less && (!weaponsOnly || e.slot === 'weapons')
+    ? [{ kind: 'sell', item: e.item, price: e.price - less, optional: true } as ChartEffect] : []));
+}
+
 /** Lists of things found ("A quick search of their bodies reveals the following items:"), each entry a Take button. */
 export function listOffers(section: Element): { list: Element; effects: ChartEffect[] }[] {
-  return Array.from(section.querySelectorAll('ul, ol')).flatMap((list) => {
-    const entries = Array.from(list.querySelectorAll('li')).map((li) => clean(li.textContent ?? ''));
+  return Array.from(section.querySelectorAll('ul, ol, div.signpost')).flatMap((list) => {
+    // A signpost's lines are split by <br>: "Broadswords—7 Gold Crowns<br/>Daggers—2 Gold Crowns".
+    const entries = list.tagName === 'DIV'
+      ? (list.innerHTML.split(/<br\s*\/?>/i).map((h) => { const d = list.ownerDocument.createElement('div'); d.innerHTML = h; return clean(d.textContent ?? ''); }).filter(Boolean))
+      : Array.from(list.querySelectorAll('li')).map((li) => clean(li.textContent ?? ''));
     if (!entries.length) return [];
     const near = (el: Element | null) => (el && el.tagName === 'P' ? clean(el.textContent ?? '') : '');
     const before = near(list.previousElementSibling);
     const after = near(list.nextElementSibling);
     if (entries.some((e) => PRICED.test(e))) {
-      const effects = shopEffects(entries, `${before} ${after}`);
+      const buys = shopEffects(entries, `${before} ${after}`);
+      const effects = [...buys, ...sellEffects(buys, `${before} ${after}`)];
       return effects.length ? [{ list, effects }] : [];
     }
+    if (list.tagName === 'DIV') return [];
     if (!/:\s*\d*\s*$/.test(before) && !LIST_OFFER.test(after)) return [];
     if (LIST_NOT.test(before) || LIST_NOT.test(after) || !LIST_OFFER.test(`${before} ${after}`)) return [];
     const allBackpack = /\ball of which are Backpack Items\b|\bthey are all Backpack Items\b/i.test(before);
