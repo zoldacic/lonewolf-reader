@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { shopEffects, FULL_ENDURANCE, needsBackpack, listedEffects, listOffers, acceptsFee, acceptsOffer, declinesFee, offersBribe, feeIn, goldOfferIn, applyEffect, arrivalEffects, chartEffects, choiceEffects, describe as describeEffect, enduranceDeltaIn, huntingDiscipline, isApplied, offeredItems } from '../src/lib/chartnotes';
+import { OFFER, shopEffects, FULL_ENDURANCE, needsBackpack, listedEffects, listOffers, acceptsFee, acceptsOffer, declinesFee, offersBribe, feeIn, goldOfferIn, applyEffect, arrivalEffects, chartEffects, choiceEffects, describe as describeEffect, enduranceDeltaIn, huntingDiscipline, isApplied, offeredItems } from '../src/lib/chartnotes';
 import { newCharacter } from '../src/lib/character';
 
 const section = (...paras: string[]) => {
@@ -495,5 +495,14 @@ describe('food in a price list', () => {
   it('is a Meal', () => {
     expect(shopEffects(['Fine Foods 2 Gold Crowns per Meal'], 'If you have enough money, you may purchase any of the above items.'))
       .toEqual([{ kind: 'add', item: 'Meal', slot: 'meals', optional: true, count: 1, price: 2 }]);
+  });
+});
+
+describe('a thing named among things found', () => {
+  it('the Seal of Hammerdal on his finger', () => {
+    const p = section('You roll him over with your foot and search him. You discover 5 Gold Crowns, a Dagger, and to your great relief the Seal of Hammerdal on his finger. Mark on your Action Chart those items you take with you and continue.').querySelector('p')!;
+    expect(offeredItems(p).map(describeEffect)).toEqual(['+ Dagger (Weapon)', '+ Seal of Hammerdal (Special Item)']);
+    expect(effects(p.textContent!)).toEqual([{ kind: 'gold', delta: 5, optional: true }]);
+    expect(OFFER.test(p.textContent!)).toBe(true);
   });
 });

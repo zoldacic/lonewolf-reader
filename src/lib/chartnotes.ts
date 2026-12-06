@@ -275,7 +275,7 @@ export function chartEffects(section: Element): ParagraphEffects[] {
       // "(erase these from your Action Chart)" right after the sum was already counted.
       // "...8 Gold Crowns and a Brass Whistle. You may take these if you wish."
       const next = sentences[i + 1] ?? '';
-      const offeredAfter = /\b(you may|if you wish|take what)\b/i.test(next) && /\b(these|them|any|what you|Crowns|Gold)\b/.test(next);
+      const offeredAfter = (/\b(you may|if you wish|take what)\b/i.test(next) && /\b(these|them|any|what you|Crowns|Gold)\b/.test(next)) || /\b(?:those|the|any) items (?:that )?you (?:take|keep)\b/i.test(next);
       // "If you wish to buy the documents, pay the boy 6 Gold Crowns": something bought, not just gold paid.
       const bought = boughtThing(s);
       if (bought) { effects.push(bought); counted.add(s); goldBefore = false; return; }
@@ -567,7 +567,7 @@ const NOT_THING = /^(Lord|Lady|King|Queen|Prince|Princess|Captain|Sergeant|Maste
  * "some" or a number.
  */
 /** The text leaves it to you to take what's there: "You may take these items", "Take what you wish". */
-export const OFFER = /\b(you may (also )?(take|keep|pick up)|take what(ever)? you (wish|want)|take any\b|if you (wish|want|decide) to (take|keep)|you can take)/i;
+export const OFFER = /\b(you may (also )?(take|keep|pick up)|take what(ever)? you (wish|want)|take any\b|if you (wish|want|decide) to (take|keep)|you can take|(?:those|the|any) items (?:that )?you (?:take|keep|wish to (?:take|keep)))/i;
 
 export function offeredItems(paragraph: Element): ChartEffect[] {
   const text = clean(paragraph.textContent ?? '');
@@ -592,8 +592,23 @@ export function offeredItems(paragraph: Element): ChartEffect[] {
     const slot: Slot = /^Meals?$/.test(item) ? 'meals' : WEAPONS.test(item.replace(/s$/, '')) ? 'weapons' : special ? 'specialItems' : 'backpack';
     out.push({ kind: 'add', item: slot === 'meals' ? 'Meal' : item, slot, optional: true, ...(n > 1 ? { count: n } : {}) });
   }
-  // "You may take both the Dagger and the Crowns", "take either the Dagger or a Spear": named with "the".
   const sentences = sentencesOf(text);
+  // "You discover 5 Gold Crowns, a Dagger, and to your great relief the Seal of Hammerdal on his finger": a
+  // thing named with "the" among things counted.
+  for (const sentence of sentences) {
+    const found = /\byou (?:\w+ )?(?:discover|find|found|uncover)\b(.*)$/i.exec(sentence);
+    if (!found || /\b(no|not|nor|never|fail\w*)\b|n['’]t\b/i.test(sentence) || !new RegExp(`\\b(?:${COUNT})\\s+${NAME}`, 'u').test(found[1])) continue;
+    for (const part of found[1].split(/\s*,\s*(?:and\s+)?|\s+and\s+/)) {
+      if (new RegExp(`^(?:${COUNT})\\s`, 'u').test(part.trim())) continue;
+      const m = new RegExp(`\\bthe\\s+(${NAME})`, 'u').exec(part);
+      if (!m) continue;
+      const item = m[1].trim();
+      if (GENERIC.test(item) || (NOT_THING.test(item) && !WEAPONS.test(item)) || /^Gold\b|Crowns?$/.test(item) || out.some((e) => e.kind === 'add' && e.item === item)) continue;
+      const worn = /\bon (?:his|her|its|their|your) (?:finger|wrist|head)|\b(?:a)?round (?:his|her|its|their|your) (?:neck|wrist|waist)/i.test(part) || /\b(Seal|Ring|Amulet|Medallion|Talisman|Pendant|Brooch)\b/.test(item);
+      out.push({ kind: 'add', item, slot: WEAPONS.test(item) ? 'weapons' : worn || special ? 'specialItems' : 'backpack', optional: true });
+    }
+  }
+  // "You may take both the Dagger and the Crowns", "take either the Dagger or a Spear": named with "the".
   for (const [si, sentence] of sentences.entries()) {
     if (!/\b(may|wish|can|if you)\b/i.test(sentence)) continue;
     // "The Prince’s Sword lies at your feet. You may pick up and use this weapon if you wish."
