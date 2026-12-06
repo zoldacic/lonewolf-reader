@@ -95,6 +95,12 @@ describe('item conditions', () => {
     expect(choiceCondition('If you wish to use your Kai skills to try to hide from the approaching Vazhag, turn to 82.')).toBeUndefined();
     expect(choiceCondition('If you do not have the Seal or do not wish to show it, turn to 189.')).toBeUndefined();
   });
+  it('needs the thing "if you possess it", whatever the choice says first (Book 2, §62)', () => {
+    const t = 'If you do not have the documents he requires or do not wish to show them to him, you will have to risk showing him the Seal of Hammerdal if you possess it. Turn to 263.';
+    expect(choiceCondition(t)).toEqual({ kind: 'item', names: ['Seal of Hammerdal'], all: false, negated: false });
+    expect(checkChoice(choiceCondition(t), { ...kai, specialItems: ['Ticket'] })?.met).toBe(false);
+    expect(checkChoice(choiceCondition(t), { ...kai, specialItems: ['Seal of Hammerdal'] })?.met).toBe(true);
+  });
   it('matches item names loosely', () => {
     expect(hasItem(['Gaoler’s Keys'], "Gaoler's Key")).toBe(true);
     expect(hasItem(['2 Potions of Laumspur'], 'Potion of Laumspur')).toBe(true);

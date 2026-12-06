@@ -80,6 +80,9 @@ function usedItem(cond: string): ItemCondition | undefined {
   return { kind: 'item', names: [m[1]], all: false, negated: false };
 }
 
+/** "the Seal of Hammerdal if you possess it", "the Seal of Hammerdal (if you still have it)". */
+const IF_YOU_HAVE_IT = new RegExp(`\\b(?:the|your)\\s+(${NAME})\\s*\\(?\\s*if you (?:still )?(?:possess|have|carry) (?:it|one|them)\\b`, 'u');
+
 /** "If you possess a Rope or a Grappling Hook", "If you have no Arrows". */
 function itemCondition(cond: string): ItemCondition | undefined {
   if (!/\b(if|unless)\b/i.test(cond) || /\bor if\b|\brank\b/i.test(cond)) return undefined;
@@ -104,6 +107,9 @@ export function choiceCondition(text: string, earlier: { last: string[]; seen: s
   const t = text.replace(/\s+/g, ' ');
   // The condition is what comes before "turn to".
   const cond = t.split(/\bturn(?:ing)? to\b/i)[0];
+  // "...you will have to risk showing him the Seal of Hammerdal if you possess it": only with it, whatever comes first.
+  const named = IF_YOU_HAVE_IT.exec(cond);
+  if (named && !NOT_ITEM.test(named[1])) return { kind: 'item', names: [named[1]], all: false, negated: false };
   // "...or choose not to use them" is open to everyone.
   if (/\b(choose|chose|wish|want) not to\b|\bdo not wish\b|\bdon['’]t wish\b|\bnot wish\b|\brefuse\b/i.test(cond)) return undefined;
   const gold = goldCondition(cond, earlier.goldMin);
