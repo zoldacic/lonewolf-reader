@@ -153,3 +153,15 @@ describe('having it but declining', () => {
     expect(choiceCondition('If you wish to give him your Magic Spear so that he can defend the tunnel entrance, or if you do not possess a Magic Spear, turn to 118.')).toBeUndefined();
   });
 });
+
+describe('ever been given', () => {
+  it('counts an item had at any point, even if it is gone now', () => {
+    const c = choiceCondition('If you have ever been given a Crystal Star Pendant, turn immediately to 113.');
+    expect(c).toEqual({ kind: 'item', names: ['Crystal Star Pendant'], all: false, negated: false, ever: true });
+    const now = { ...newCharacter('kai', 15, 25), specialItems: ['Crystal Star Pendant'] };
+    expect(checkChoice(c, now)?.met).toBe(true);
+    const gone = newCharacter('kai', 15, 25);
+    expect(checkChoice(c, gone, ['Crystal Star Pendant'])).toEqual({ met: true, label: 'You were given Crystal Star Pendant earlier' });
+    expect(checkChoice(c, gone, ['Rope'])?.met).toBe(false);
+  });
+});

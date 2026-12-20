@@ -14,7 +14,7 @@ import {
 } from '../lib/gamebook';
 import { goForward,
   addBookmark, emptySave, loadSettings, writeSettings, type PickState, type Settings, type NoteState, exploredOf, goBack, goTo, loadSave, restartSave, removeBookmark, restoreBookmark, writeSave, type BookSave,
-  savePoints,
+  savePoints, itemsEverHeld,
 } from '../lib/storage';
 import { ActionChart } from './ActionChart';
 import { CharacterSetup } from './CharacterSetup';
@@ -350,7 +350,7 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
     }
   }
   sectionConditions(choiceParas.map((p) => p.textContent ?? '')).forEach((c, i) => {
-    const check = checkChoice(c, save.character);
+    const check = checkChoice(c, save.character, c?.kind === 'item' && c.ever ? itemsEverHeld(book.code) : []);
     if (check) choiceChecks.set(choiceParas[i], check);
   });
   // A footnote that sends you elsewhere without an item: "if you no longer possess the Seal of Hammerdal,

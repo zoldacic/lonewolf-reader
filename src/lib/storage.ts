@@ -1,6 +1,7 @@
 import type { Character } from './character';
 import type { Chronicle, RunStats } from './chronicle';
 import type { HealNote } from './healing';
+import { BOOKS, bookByCode } from './books';
 
 /** What a Take/Lose/Eat button under the text did, so going Back or forward again shows it as done. */
 export interface NoteState {
@@ -199,4 +200,18 @@ export function loadSettings(store: Storage = localStorage): Settings {
 
 export function writeSettings(s: Settings, store: Storage = localStorage): void {
   store.setItem(SETTINGS, JSON.stringify(s));
+}
+
+/** Every item on the Action Chart at any point: in this book and the ones before it, now and earlier. */
+export function itemsEverHeld(code: string, store: Storage = localStorage): string[] {
+  const n = bookByCode(code)?.number ?? 0;
+  const out = new Set<string>();
+  for (const b of BOOKS.filter((x) => x.number <= n)) {
+    const save = loadSave(b.code, store);
+    if (!save) continue;
+    for (const c of [save.character, ...save.history.map((h) => h.character)]) {
+      if (c) for (const i of [...c.weapons, ...c.backpack, ...c.specialItems]) out.add(i);
+    }
+  }
+  return [...out];
 }

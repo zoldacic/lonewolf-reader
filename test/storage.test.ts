@@ -1,5 +1,5 @@
 import { newCharacter } from '../src/lib/character';
-import { addBookmark, type BookSave, emptySave, exploredOf, goBack, goForward, goTo, loadSave, restartSave, restoreBookmark, savePoints, writeSave } from '../src/lib/storage';
+import { addBookmark, type BookSave, emptySave, exploredOf, goBack, goForward, goTo, loadSave, restartSave, restoreBookmark, savePoints, itemsEverHeld, writeSave } from '../src/lib/storage';
 
 describe('storage', () => {
   it('goTo/goBack restore the earlier section and character', () => {
@@ -114,5 +114,19 @@ describe('save points', () => {
     s = addBookmark(goTo(s, '40'), 'Harbour');
     expect([...savePoints(s.bookmarks)]).toEqual([['12', ['Before the fight', 'Again']], ['40', ['Harbour']]]);
     expect(savePoints([]).size).toBe(0);
+  });
+});
+
+describe('items ever held', () => {
+  it('collects items from earlier books and earlier points in this one', () => {
+    const store = new Map<string, string>();
+    const fake = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v), removeItem: (k: string) => void store.delete(k) } as unknown as Storage;
+    let one = emptySave('01fftd'); one.character = { ...newCharacter('kai', 15, 25), specialItems: ['Crystal Star Pendant'] };
+    one = goTo(one, '2'); one.character = { ...one.character!, specialItems: [] };
+    writeSave(one, fake);
+    const two = { ...emptySave('02fotw'), character: { ...newCharacter('kai', 15, 25), backpack: ['Rope'] } };
+    writeSave(two, fake);
+    expect(itemsEverHeld('02fotw', fake).sort()).toEqual(['Crystal Star Pendant', 'Rope']);
+    expect(itemsEverHeld('01fftd', fake)).toEqual(['Crystal Star Pendant']);
   });
 });

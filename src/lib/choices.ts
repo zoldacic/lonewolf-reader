@@ -19,7 +19,7 @@ const ALL = [...new Set(Object.values(RULES).flatMap((r) => r.disciplines))].sor
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 export interface DisciplineCondition { kind?: undefined; names: string[]; all: boolean; negated: boolean }
-export interface ItemCondition { kind: 'item'; names: string[]; all: boolean; negated: boolean }
+export interface ItemCondition { kind: 'item'; names: string[]; all: boolean; negated: boolean; /** "If you have ever been given...": had at any point counts. */ ever?: boolean }
 /** Gold Crowns needed: at least `min`, or at most `max`. */
 export interface GoldCondition { kind: 'gold'; min?: number; max?: number }
 export type ChoiceCondition = DisciplineCondition | ItemCondition | GoldCondition;
@@ -115,6 +115,9 @@ export function choiceCondition(text: string, earlier: { last: string[]; seen: s
   const t = text.replace(/\s+/g, ' ');
   // The condition is what comes before "turn to".
   const cond = t.split(/\bturn(?:ing)? to\b/i)[0];
+  // "If you have ever been given a Crystal Star Pendant": had at any time, even if it's gone now.
+  const ever = new RegExp(`\\b[Ii]f you have ever (?:been given|had|possessed|owned|carried) (?:a|an|the) (${NAME})`, 'u').exec(cond);
+  if (ever) return { kind: 'item', names: [ever[1]], all: false, negated: false, ever: true };
   // "...you will have to risk showing him the Seal of Hammerdal if you possess it": only with it, whatever comes first.
   const named = IF_YOU_HAVE_IT.exec(cond);
   if (named && !NOT_ITEM.test(named[1])) return { kind: 'item', names: [named[1]], all: false, negated: false };
@@ -169,9 +172,18 @@ export function sectionConditions(choiceTexts: string[]): (ChoiceCondition | und
 }
 
 /** Whether the character meets a choice's discipline condition; undefined if the choice has none. */
-export function checkChoice(c: ChoiceCondition | undefined, character: Character | undefined): ChoiceCheck | undefined {
+/** `everHeld`: items on the Action Chart at any earlier point, for "if you have ever been given...". */
+export function checkChoice(c: ChoiceCondition | undefined, character: Character | undefined, everHeld: string[] = []): ChoiceCheck | undefined {
   if (!character || !c) return undefined;
   if (c.kind === 'gold') return checkGold(c, character.gold);
+  if (c.kind === 'item' && c.ever) {
+    const now = c.names.filter((n) => hasItem([...character.weapons, ...character.backpack, ...character.specialItems], n));
+    if (now.length) return { met: true, label: `You have ${now.join(' and ')}` };
+    const before = c.names.filter((n) => hasItem(everHeld, n));
+    return before.length
+      ? { met: true, label: `You were given ${before.join(' and ')} earlier` }
+      : { met: false, label: `Requires ${c.names.join(' or ')}, which has never been on your Action Chart` };
+  }
   if (c.kind === 'item') return checkItem(c, character);
   const owned = new Set([...character.disciplines, ...character.previousDisciplines]);
   const has = (d: string) => owned.has(d);
