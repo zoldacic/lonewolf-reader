@@ -109,6 +109,8 @@ function itemEffects(sentence: string, before: string[], optionalContext: boolea
   // "If you are wearing a Chainmail Waistcoat, you must discard this now": gone if you have it, nothing otherwise.
   const ifHave = /^[Ii]f you (?:are wearing|are carrying|carry|wear|possess|have) (?:a |an |the )?([A-Z][\w'’-]*(?: (?:of )?[A-Z][\w'’-]*)*),? you must (?:discard|erase|drop|remove|abandon|throw away) (?:it|this|them)\b/.exec(s);
   if (ifHave) return [{ kind: 'remove', item: ifHave[1], optional: false }];
+  // "You sheathe the Sommerswerd in its jewelled scabbard": the sword the King gave you is yours now.
+  if (/\byou sheathe the Sommerswerd in its\b/i.test(s)) return [{ kind: 'add', item: 'Sommerswerd', slot: 'specialItems', optional: false }];
   // Removals: "Remember to erase the Sabito Root from your Action Chart."
   if (/\b(erase|delete|remove|cross off|discard)\b/i.test(s) && (CHART.test(s) || /^remember\b/i.test(s))) {
     if (/\bGold\b|\bCrowns?\b|\ball\b|\bany\b|\bfirst\b|\bsecond\b|\bthird\b|\bchoice\b/i.test(s)) return [];

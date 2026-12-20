@@ -68,3 +68,15 @@ describe('series rules', () => {
     expect(effectiveCombatSkill(kai, defaultModifiers(kai))).toBe(11);
   });
 });
+
+describe('the Sommerswerd', () => {
+  it('adds 8 COMBAT SKILL in combat when carried, 10 with Weaponskill in swords', () => {
+    const c = { ...newCharacter('kai', 15, 25), specialItems: ['Sommerswerd'] };
+    const m = defaultModifiers(c);
+    expect(m.sommerswerd).toBe(true);
+    expect(effectiveCombatSkill(c, m)).toBe(23);
+    const ws = { ...c, disciplines: ['Weaponskill'], skilledWeapons: ['Sword'] };
+    expect(effectiveCombatSkill(ws, defaultModifiers(ws))).toBe(25);
+    expect(defaultModifiers(newCharacter('kai', 15, 25)).sommerswerd).toBeUndefined();
+  });
+});

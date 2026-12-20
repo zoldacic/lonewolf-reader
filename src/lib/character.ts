@@ -92,6 +92,16 @@ export interface CombatModifiers {
   weaponskill: boolean;
   unarmed: boolean;
   extra: number;
+  /** Fighting with the Sommerswerd: +8 COMBAT SKILL. */
+  sommerswerd?: boolean;
+}
+
+/** What the Sommerswerd adds to COMBAT SKILL when used in combat. */
+export const SOMMERSWERD_BONUS = 8;
+
+/** Carries the Sommerswerd (a Special Item, or written under Weapons). */
+export function hasSommerswerd(c: Character): boolean {
+  return [...c.specialItems, ...c.weapons].some((i) => /\bSommerswerd\b/i.test(i));
 }
 
 /** Default modifiers for a fight, from the character's disciplines and weapons. */
@@ -126,6 +136,7 @@ export function defaultModifiers(c: Character): CombatModifiers {
       !!skilledWeaponIn(c),
     unarmed: r.unarmedPenalty > 0 && !isArmed(c),
     extra: 0,
+    ...(hasSommerswerd(c) ? { sommerswerd: true } : {}),
   };
 }
 
@@ -135,6 +146,7 @@ export function effectiveCombatSkill(c: Character, m: CombatModifiers): number {
   if (m.mindblast && r.mindblast) cs += r.mindblast.bonus;
   if (m.weaponskill && r.weaponskill) cs += r.weaponskill.bonus;
   if (m.unarmed) cs -= r.unarmedPenalty;
+  if (m.sommerswerd) cs += SOMMERSWERD_BONUS;
   return cs;
 }
 

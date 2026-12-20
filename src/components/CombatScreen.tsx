@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { Character, CombatModifiers } from '../lib/character';
-import { defaultModifiers, effectiveCombatSkill, hasDiscipline, isArmed, skilledWeaponIn } from '../lib/character';
+import { defaultModifiers, effectiveCombatSkill, hasDiscipline, hasSommerswerd, isArmed, skilledWeaponIn, SOMMERSWERD_BONUS } from '../lib/character';
 import { CRT_COLUMNS, fightRound, ratioColumn, type Loss, type RoundResult } from '../lib/combat';
 import type { EnemyArt } from '../lib/enemyart';
 import { checkChoice, choiceCondition, hasItem } from '../lib/choices';
@@ -93,7 +93,7 @@ export function CombatScreen({ character, enemy, hints: textHints = [], immune =
     setApplied((a) => a.map((x, j) => (j === i ? on : x)));
     setMods((m) => applyHint(m, hints[i], on, r.unarmedPenalty));
   };
-  const toggle = (k: 'mindblast' | 'weaponskill' | 'unarmed') => setMods((m) => ({ ...m, [k]: !m[k] }));
+  const toggle = (k: 'mindblast' | 'weaponskill' | 'unarmed' | 'sommerswerd') => setMods((m) => ({ ...m, [k]: !m[k] }));
 
   const fight = () => {
     const pick = manual === '' ? randomNumber() : Number(manual);
@@ -118,6 +118,7 @@ export function CombatScreen({ character, enemy, hints: textHints = [], immune =
   const summary = [
     mods.mindblast && r.mindblast && `${r.mindblast.name} +${r.mindblast.bonus}`,
     mods.weaponskill && r.weaponskill && `${wsLabel} +${r.weaponskill.bonus}`,
+    mods.sommerswerd && `Sommerswerd +${SOMMERSWERD_BONUS}`,
     mods.unarmed && r.unarmedPenalty > 0 && `No weapon −${r.unarmedPenalty}`,
     textSum !== 0 && `From the text ${signed(textSum)}`,
     mods.extra - fixedSum !== 0 && `Other ${signed(mods.extra - fixedSum)}`,
@@ -127,6 +128,7 @@ export function CombatScreen({ character, enemy, hints: textHints = [], immune =
   const terms: [string, number][] = ([
     [r.mindblast?.name ?? 'Mindblast', mods.mindblast && r.mindblast ? r.mindblast.bonus : 0],
     [wsLabel, mods.weaponskill && r.weaponskill ? r.weaponskill.bonus : 0],
+    ['Sommerswerd', mods.sommerswerd ? SOMMERSWERD_BONUS : 0],
     ['No weapon', mods.unarmed ? -r.unarmedPenalty : 0],
     ['From the text', textSum],
     ['Other', mods.extra - fixedSum],
@@ -221,6 +223,9 @@ export function CombatScreen({ character, enemy, hints: textHints = [], immune =
           {r.weaponskill && hasDiscipline(character, r.weaponskill.name) && (
             <label><input type="checkbox" checked={mods.weaponskill} onChange={() => toggle('weaponskill')} />
               {wsLabel} +{r.weaponskill.bonus}{!skilledWeapon && <small> (none of your weapons)</small>}</label>
+          )}
+          {hasSommerswerd(character) && (
+            <label><input type="checkbox" checked={!!mods.sommerswerd} onChange={() => toggle('sommerswerd')} /> Sommerswerd +{SOMMERSWERD_BONUS}</label>
           )}
           {/* Only when you have no weapon, or the text says you fight without one. */}
           {r.unarmedPenalty > 0 && (!isArmed(character) || mods.unarmed) && (

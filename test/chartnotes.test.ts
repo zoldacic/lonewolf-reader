@@ -582,3 +582,9 @@ describe('a healer’s visit', () => {
     ]);
   });
 });
+
+describe('the Sommerswerd', () => {
+  it('is yours once you sheathe it', () => {
+    expect(effects('You sheathe the Sommerswerd in its jewelled scabbard and follow Lord Axim as he turns and leaves the King’s chamber.')).toEqual([{ kind: 'add', item: 'Sommerswerd', slot: 'specialItems', optional: false }]);
+  });
+});
