@@ -92,6 +92,8 @@ function slotOf(s: string, item: string, context = ''): Slot {
   if (/\bWeapons?\b/.test(s)) return 'weapons';
   if (/\bMeals?\b/.test(s)) return 'meals';
   if (WEAPONS.test(item)) return 'weapons';
+  // "a White Pass", "a Red Pass": Special Items.
+  if (/\bPass$/.test(item)) return 'specialItems';
   // Things you wear are Special Items: "place the chain around your neck".
   if (/\b(around|round) your (neck|wrist|waist)|on your (finger|wrist|head)|\byou (wear|put on|don)\b/i.test(`${context} ${s}`)) return 'specialItems';
   return 'backpack';
@@ -704,7 +706,9 @@ export function declinesFee(choice: string): boolean {
 
 /** A choice that takes up that offer without naming the sum: "If you accept the offer", "pay the toll", "If you can pay for the room". */
 export function acceptsFee(choice: string): boolean {
-  return /\baccept (?:[\p{L}’']+ ){0,3}offer\b|\bpay (?:the |this |that |his |her )?(?:fee|toll|price|charge|fare|bribe)\b|\bpay (?:him|her|them)\b|\b(?:pay|afford) (?:for )?(?:the|a|your) (?:room|bed|meal|passage|ride|seat|fare)\b/iu.test(choice)
+  return (/\baccept (?:[\p{L}’']+ ){0,3}offer\b|\bpay (?:the |this |that |his |her )?(?:fee|toll|price|charge|fare|bribe)\b|\bpay (?:him|her|them)\b|\b(?:pay|afford) (?:for )?(?:the|a|your) (?:room|bed|meal|passage|ride|seat|fare)\b/iu.test(choice)
+    // "If you wish to sign the forms and purchase a White Pass": the thing that fee is for.
+    || /\b(?:[Pp]urchase|[Bb]uy) (?:a|an|the) \p{Lu}/u.test(choice))
     && !/\bGold Crowns?\b/i.test(choice);
 }
 

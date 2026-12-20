@@ -378,6 +378,15 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
       if (check) choiceChecks.set(p, check);
     }
   }
+  // "If you wish to purchase a White Pass" when you already have one: nothing to buy.
+  if (save.character) {
+    for (const p of choiceParas) {
+      const effects = choiceCosts.get(p)?.effects ?? [];
+      if (!effects.some((e) => e.kind === 'gold' && e.delta < 0)) continue;
+      const owned = effects.find((e) => e.kind === 'add' && e.slot !== 'meals' && isApplied(save.character!, e));
+      if (owned?.kind === 'add') choiceChecks.set(p, { met: false, label: `You already have a ${owned.item}` });
+    }
+  }
   // "If you decide to offer them a bribe": not without money.
   for (const p of choiceParas) {
     if (choiceChecks.has(p) || !offersBribe(p.textContent ?? '')) continue;

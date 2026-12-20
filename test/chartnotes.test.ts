@@ -534,3 +534,12 @@ describe('giving an item away', () => {
     expect(choiceEffects('If you possess a Magic Spear but do not wish to give it to Rhygar, turn to 102.')).toEqual([]);
   });
 });
+
+describe('buying with the fee named earlier', () => {
+  it('pays the fee and adds the thing bought', () => {
+    const choice = 'If you wish to sign the forms and purchase a White Pass, mark it on your Action Chart and turn to 142.';
+    expect(acceptsFee(choice)).toBe(true);
+    expect(choiceEffects(choice, 10)).toEqual([{ kind: 'gold', delta: -10, optional: false }, { kind: 'add', item: 'White Pass', slot: 'specialItems', optional: false }]);
+    expect(acceptsFee('If you wish to buy a meal, turn to 3.')).toBe(false);
+  });
+});
