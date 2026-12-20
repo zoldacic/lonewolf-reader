@@ -139,6 +139,8 @@ function itemEffects(sentence: string, before: string[], optionalContext: boolea
   const joined = /^\(/.test(s) ? `${before.at(-1) ?? ''} ${s}` : /^[^(]*\)/.test(s) ? `${before.at(-1) ?? ''} (${s}` : s;
   const just = /\b(?:the|a|an)\s+((?:[a-z][a-z-]*\s+){0,2}[a-z][a-z-]*)\s*\(\s*(?:mark|record|note)\s+(?:this|it)\b/.exec(joined)?.[1];
   if (!item && just) item = just.replace(/\b[a-z]/g, (c) => c.toUpperCase());
+  // "...they have stolen all your gold! You will have to mark this": a loss, not a thing to add.
+  if (!item && /\b(stolen|stole|steal|lost|lose|taken|took)\b/i.test(before.at(-1) ?? '')) return [];
   if (!item && /\b(it|this)\b/i.test(s)) item = lastNamed(before);
   if (!item) return [];
   // "the Crystal Star", named in full earlier as "a small Crystal Star Pendant".
@@ -295,6 +297,11 @@ export function chartEffects(section: Element): ParagraphEffects[] {
       effects.push(...enduranceEffects(s, [...out.flatMap((o) => o.effects), ...effects], sentences, sentences[i - 1]));
       effects.push(...lossEffects(s, sentences[i - 1]));
     });
+    // "...offers you some food for your journey ahead. There is enough for two Meals.": a gift of Meals.
+    const fed = new RegExp(`\\b(?:offers?|gives?|hands?) you (?:some |a little |a parcel of |a bag of )?(?:food|provisions|rations)\\b[^.!?]*[.!?]\\s+There is enough (?:food )?for (${NUM}) Meals?\\b`, 'iu').exec(p.textContent ?? '');
+    if (fed && !effects.some((e) => e.kind === 'add' && e.slot === 'meals')) {
+      effects.push(...Array.from({ length: toNumber(fed[1]) ?? 1 }, () => ({ kind: 'add', item: 'Meal', slot: 'meals', optional: true }) as ChartEffect));
+    }
     if (!effects.some((e) => e.kind === 'add')) {
       // "...and you have gathered enough for two such Meals": one entry per Meal of it.
       const servings = new RegExp(`\\benough for (${NUM}) (?:such )?Meals\\b`, 'i').exec(p.textContent ?? '');
@@ -430,7 +437,7 @@ function lossEffects(sentence: string, prev = ''): ChartEffect[] {
   // "If the number is 5–9, he has stolen..." (and "It the number...", a misprint) depends on the pick.
   const optional = /^\s*(?:if|should)\b/i.test(s) || /\bthe number\b/i.test(s) || (/^[^(]*\)/.test(s) && /\bif\b/i.test(prev));
   const out: ChartEffect[] = [];
-  if (/\b(?:lose|lost|erase|delete|stolen|steals?|takes?|took)\b[^.;]*\ball (?:of )?(?:your|the) Gold Crowns\b|\byour Belt Pouch (?:is|has been) (?:stolen|lost|empty)/i.test(s)) {
+  if (/\b(?:lose|lost|erase|delete|stolen|steals?|takes?|took)\b[^.;]*\ball (?:of )?(?:(?:your|the) Gold Crowns|your (?:gold|money))\b|\byour Belt Pouch (?:is|has been) (?:stolen|lost|empty)/i.test(s)) {
     out.push({ kind: 'clear', slot: 'gold', optional });
   }
   if (/\b(?:lost|lose) your Backpack\b|\bripped away your Backpack\b|\berase (?:everything|all the items) in your Backpack\b|\berase all (?:of )?your Backpack Items\b|\berase all (?:your )?Weapons and Backpack Items\b|\b(?:lost|lose) your weapons?(?:\(s\))? and (?:your )?Backpack\b|\byour Backpack (?:is|has been) (?:lost|stolen|destroyed)\b/i.test(s)) {

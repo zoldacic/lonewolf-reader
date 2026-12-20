@@ -543,3 +543,19 @@ describe('buying with the fee named earlier', () => {
     expect(acceptsFee('If you wish to buy a meal, turn to 3.')).toBe(false);
   });
 });
+
+describe('the Noodnics', () => {
+  it('gives the Meals offered and takes the gold they stole', () => {
+    const fx = chartEffects(section(
+      'Before you leave, a pretty female Noodnic offers you some food for your journey ahead. There is enough for two Meals. You thank her for her generosity.',
+      'You are thinking how kind the Noodnics were when you discover that they have stolen all your gold! You will have to mark this on your Action Chart.',
+    )).map((p) => p.effects);
+    expect(fx).toEqual([
+      [{ kind: 'add', item: 'Meal', slot: 'meals', optional: true }, { kind: 'add', item: 'Meal', slot: 'meals', optional: true }],
+      [{ kind: 'clear', slot: 'gold', optional: false }],
+    ]);
+  });
+  it('leaves other people’s money alone', () => {
+    expect(chartEffects(section('If he makes the slightest mistake the men will lose their lives and all the money the regiment has wagered.'))).toEqual([]);
+  });
+});
