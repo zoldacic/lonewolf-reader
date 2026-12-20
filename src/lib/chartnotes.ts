@@ -583,12 +583,14 @@ export function offeredItems(paragraph: Element): ChartEffect[] {
   if (/\b(erase|delete|discard|hand (it )?over|confiscat|stake|gamble|neither)\w*|\blose (all|your|the|it|them|this|these|one|a|an)\b/i.test(text)) return [];
   const special = /\bas (a )?Special Items?\b/.test(text);
   const onlyOne = /\b(keep|take|choose|select) (only |just )?(one|either)\b/i.test(text);
-  for (const m of text.matchAll(new RegExp(`\\b(${COUNT})\\s+(${NAME})`, 'gu'))) {
+  // "a fine Sword": one describing word may come first, before a weapon.
+  for (const m of text.matchAll(new RegExp(`\\b(${COUNT})\\s+(?:([a-z][\\p{L}-]*)\\s+)?(${NAME})`, 'gu'))) {
+    if (m[2] && !WEAPONS.test(m[3].replace(/s$/, ''))) continue;
     // "five Torches" -> 5 × Torch, "2 Potions of Laumspur" -> 2 × Potion of Laumspur.
     // "...three Swords. You may keep one if you wish": only one of them.
     const said = /^\d+$/.test(m[1]) ? Number(m[1]) : WORDS[m[1].toLowerCase()] ?? 1;
     const n = onlyOne ? 1 : said;
-    let item = m[2].replace(/\s+\d+$/, '');
+    let item = m[3].replace(/\s+\d+$/, '');
     if (said > 1 && !/^Meals?$/.test(item)) item = singular(item);
     // "a Durenese herbwarden", "a V-shaped joint": a describing word, not a thing.
     const next = /^\s+([a-z][\p{L}-]*)/u.exec(text.slice(m.index! + m[0].length))?.[1];

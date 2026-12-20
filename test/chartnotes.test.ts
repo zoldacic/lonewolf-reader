@@ -73,6 +73,13 @@ describe('Action Chart changes in the text', () => {
 });
 
 describe('items a paragraph offers', () => {
+  it('offers a weapon with a describing word, but not other things', () => {
+    const p = document.createElement('p');
+    p.textContent = 'As you prepare to continue your journey to Durenor, one of the men offers you a fine Sword as a token of his thanks. If you wish to accept this gift, remember to mark it on your Action Chart.';
+    expect(offeredItems(p)).toEqual([{ kind: 'add', item: 'Sword', slot: 'weapons', optional: true }]);
+    p.textContent = 'You discover a curious Triangle of Blue Stone. Mark it on your Action Chart.';
+    expect(offeredItems(p)).toEqual([]);
+  });
   it('offers things named with "the" that you may take', () => {
     const p = document.createElement('p');
     p.textContent = 'What you grabbed was a leather strap with a small pouch and a sheathed Dagger halfway along it. You break open the clasp to find it contains 20 Gold Crowns. You may take both the Dagger and the Crowns if you are able to.';
