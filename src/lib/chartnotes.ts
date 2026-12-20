@@ -139,6 +139,9 @@ function itemEffects(sentence: string, before: string[], optionalContext: boolea
   const joined = /^\(/.test(s) ? `${before.at(-1) ?? ''} ${s}` : /^[^(]*\)/.test(s) ? `${before.at(-1) ?? ''} (${s}` : s;
   const just = /\b(?:the|a|an)\s+((?:[a-z][a-z-]*\s+){0,2}[a-z][a-z-]*)\s*\(\s*(?:mark|record|note)\s+(?:this|it)\b/.exec(joined)?.[1];
   if (!item && just) item = just.replace(/\b[a-z]/g, (c) => c.toUpperCase());
+  // "...a potent Laumspur potion that will restore 5 ENDURANCE points. (Mark this under Backpack Items...)"
+  const potion = /\b(?:a|an|the)\s+(?:[a-z]+\s+)?(\p{Lu}[\p{L}’'-]*)\s+(potion|elixir|tincture|draught)\b/u.exec(/\b(it|this)\b/i.test(s) ? `${before.at(-1) ?? ''} ${s}` : s);
+  if (!item && potion && !GENERIC.test(potion[1])) item = `${potion[2][0].toUpperCase()}${potion[2].slice(1)} of ${potion[1]}`;
   // "...they have stolen all your gold! You will have to mark this": a loss, not a thing to add.
   if (!item && /\b(stolen|stole|steal|lost|lose|taken|took)\b/i.test(before.at(-1) ?? '')) return [];
   if (!item && /\b(it|this)\b/i.test(s)) item = lastNamed(before);
@@ -377,8 +380,10 @@ function enduranceEffects(sentence: string, effects: ChartEffect[], sentences: s
   }
   // "If you have the Kai Discipline of Healing, any ENDURANCE points that you may have lost on your adventure so
   // far are restored ... If you do not possess the skill, restore half of any points you have lost in combat."
-  if (/\bENDURANCE points?\b[^.;]*\blost\b[^.;]*\b(?:are|is) restored\b/i.test(sentence)) {
-    const cond = conditionOf(sentence);
+  // "He restores all the ENDURANCE points you may have lost so far on your adventure", too.
+  if (/\bENDURANCE points?\b[^.;]*\blost\b[^.;]*\b(?:are|is) restored\b|\b(?:restores?|heals?) (?:all|any) (?:of )?(?:the |your )?ENDURANCE points (?:that )?you (?:may )?have lost\b/i.test(sentence)) {
+    // "..., and he gives you a potion that will restore 5 ENDURANCE points if swallowed": another matter.
+    const cond = conditionOf(sentence.split(/,\s+and\s+(?:he|she|they|it)\s+gives?\b/i)[0]);
     return [cond ? { kind: 'endurance', delta: FULL_ENDURANCE, optional: false, cond } : { kind: 'endurance', delta: FULL_ENDURANCE, optional: cond === null }];
   }
   if (/\brestore half (?:of )?(?:any |all )?(?:(?:your|the) )?(?:ENDURANCE )?points (?:that )?you have lost\b/i.test(sentence)) {

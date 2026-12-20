@@ -573,3 +573,12 @@ describe('erasing a Special Item named in full', () => {
     expect(effects('Then, Lord Axim removes the Seal of Hammerdal from your finger and walks over to the King’s side. (Remember to erase the Seal of Hammerdal from your Action Chart.) For nearly an hour they talk.')).toEqual([remove]);
   });
 });
+
+describe('a healer’s visit', () => {
+  it('restores ENDURANCE in full and offers the Laumspur potion he gives', () => {
+    expect(effects('He restores all the ENDURANCE points you may have lost so far on your adventure, and he gives you a potent Laumspur potion that will restore 5 ENDURANCE points if swallowed after combat. (Mark this under Backpack Items on your Action Chart.)')).toEqual([
+      { kind: 'endurance', delta: FULL_ENDURANCE, optional: false },
+      { kind: 'add', item: 'Potion of Laumspur', slot: 'backpack', optional: true },
+    ]);
+  });
+});
