@@ -559,3 +559,17 @@ describe('the Noodnics', () => {
     expect(chartEffects(section('If he makes the slightest mistake the men will lose their lives and all the money the regiment has wagered.'))).toEqual([]);
   });
 });
+
+describe('erasing a Special Item named in full', () => {
+  it('removes it under its full name, or a shorter name for it', () => {
+    const remove = { kind: 'remove', item: 'Seal of Hammerdal', optional: false } as const;
+    const c = { ...newCharacter('kai', 15, 25), specialItems: ['Map of Sommerlund', 'Seal of Hammerdal'] };
+    expect(applyEffect(c, remove).specialItems).toEqual(['Map of Sommerlund']);
+    const short = { ...newCharacter('kai', 15, 25), specialItems: ['Seal'] };
+    expect(isApplied(short, remove)).toBe(false);
+    expect(applyEffect(short, remove).specialItems).toEqual([]);
+    // Not a different thing that only shares a word.
+    expect(applyEffect({ ...newCharacter('kai', 15, 25), specialItems: ['Hammerdal Map'] }, remove).specialItems).toEqual(['Hammerdal Map']);
+    expect(effects('Then, Lord Axim removes the Seal of Hammerdal from your finger and walks over to the King’s side. (Remember to erase the Seal of Hammerdal from your Action Chart.) For nearly an hour they talk.')).toEqual([remove]);
+  });
+});

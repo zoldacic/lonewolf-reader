@@ -504,7 +504,7 @@ export function isApplied(c: Character, e: ChartEffect): boolean {
   // Anywhere on the chart: "stow the Tome in your Backpack" when it's already a Special Item.
   if (isBackpack(e)) return !c.noBackpack;
   if (e.kind === 'add') return e.slot === 'meals' ? false : carries(inventory(c), e.item);
-  if (e.kind === 'remove') return !hasItem(inventory(c), e.item);
+  if (e.kind === 'remove') return !hasItem(inventory(c), e.item) && !c.specialItems.some((x) => shortName(x, e.item));
   return false;
 }
 
@@ -544,7 +544,17 @@ export function applyEffect(c: Character, e: ChartEffect): Character {
       if (i >= 0) return { ...c, [slot]: c[slot].filter((_, j) => j !== i) };
     }
   }
+  // A shorter name for it among the Special Items: "Seal" for the Seal of Hammerdal.
+  const i = c.specialItems.findIndex((x) => shortName(x, e.item));
+  if (i >= 0) return { ...c, specialItems: c.specialItems.filter((_, j) => j !== i) };
   return c;
+}
+
+/** "Seal" is a shorter name for the "Seal of Hammerdal": its words all come from the full name, head word first. */
+function shortName(entry: string, full: string): boolean {
+  const have = itemWords(entry);
+  const want = itemWords(full);
+  return have.length > 0 && have.length < want.length && have[0] === want[0] && have.every((w) => want.includes(w));
 }
 
 const SLOT_LABEL: Record<Slot, string> = { weapons: 'Weapon', backpack: 'Backpack Item', specialItems: 'Special Item', meals: 'Meal' };
