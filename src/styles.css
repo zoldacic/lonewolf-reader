@@ -566,3 +566,4 @@ input.small, .stepper input { width: 3.6rem; }
 .choice-instead { display: block; width: 100%; margin-top: 0.35rem; text-align: left; padding: 0.45rem 0.8rem; font-family: system-ui, sans-serif; font-size: 0.85rem; background: transparent; border: 1px dashed #8a7552; border-radius: 8px; color: inherit; cursor: pointer; }
 .choice-instead:hover { background: #e6d6b0; }
 .choice-instead.locked { opacity: 0.55; }
+.book-map img { width: 100%; height: auto; background: #f1e9d8; border-radius: 6px; }

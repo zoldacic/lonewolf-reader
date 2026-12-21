@@ -13,6 +13,9 @@ export const bookUrl = (code: string) => `${BASE}aon/book/${code}.htm`;
 /** Project Aon's own page for a book's single-page edition (for downloading by hand). */
 export const aonBookPage = (code: string) => `https://www.projectaon.org/en/xhtml-simple/lw/${code}.htm`;
 /** Illustrations load straight from Project Aon: images need no CORS. */
+/** The book's map ("Map of the Lastlands", "The Icy Wastes of Kalte"): the simple edition leaves it out. */
+export const mapImageUrl = (code: string) => `https://www.projectaon.org/en/xhtml/lw/${code}/map.png`;
+export const mapPageUrl = (code: string) => `https://www.projectaon.org/en/xhtml/lw/${code}/map.htm`;
 export const illustrationUrl = (code: string, n: number) => `https://www.projectaon.org/en/xhtml/lw/${code}/ill${n}.png`;
 
 async function openCache(): Promise<Cache | undefined> {

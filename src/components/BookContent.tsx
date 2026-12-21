@@ -1,6 +1,6 @@
-import { Fragment, type ReactNode } from 'react';
+import { Fragment, useState, type ReactNode } from 'react';
 import { choiceLink, parseCombatText, type Enemy } from '../lib/gamebook';
-import { illustrationUrl } from '../lib/aon';
+import { illustrationUrl, mapImageUrl, mapPageUrl } from '../lib/aon';
 import type { ChoiceCheck } from '../lib/choices';
 import type { ChartEffect } from '../lib/chartnotes';
 
@@ -179,6 +179,22 @@ export function renderNode(node: Node, ctx: RenderContext, key: number | string)
   return <span key={key} id={id}>{children(el, ctx)}</span>;
 }
 
+/** The book's map, which the single-page edition only names: the picture from Project Aon, or a link to it. */
+function BookMap({ code }: { code: string }) {
+  const [failed, setFailed] = useState(false);
+  return failed
+    ? <p className="hint"><a href={mapPageUrl(code)} target="_blank" rel="noreferrer">Open the map on Project Aon</a> (it couldn’t be loaded here).</p>
+    : (
+      <figure className="illustration book-map">
+        <a href={mapImageUrl(code)} target="_blank" rel="noreferrer" title="Open the map full size">
+          <img src={mapImageUrl(code)} alt="Map" onError={() => setFailed(true)} />
+        </a>
+      </figure>
+    );
+}
+
 export function BookContent({ section, ctx }: { section: Element; ctx: RenderContext }) {
-  return <>{children(section, ctx)}</>;
+  // The map page: just a heading in this edition.
+  const isMap = section.getAttribute('data-section') === 'map';
+  return <>{children(section, ctx)}{isMap && !ctx.inertLinks && <BookMap code={ctx.bookCode} />}</>;
 }
