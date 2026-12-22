@@ -1,3 +1,4 @@
+import type { RoundOutcome } from './oneround';
 import type { Character } from './character';
 import type { Chronicle, RunStats } from './chronicle';
 import type { HealNote } from './healing';
@@ -58,6 +59,8 @@ export interface BookSave {
   heal?: HealNote;
   /** Enemies beaten since arriving at a section, as "section|name|COMBAT SKILL" (arriving again clears them). */
   won?: string[];
+  /** One-round fights fought, by section: what each side lost (arriving again clears it). */
+  rounds?: Record<string, RoundOutcome>;
   /** The last recap Claude wrote, kept so reopening it doesn't ask (and pay) again. */
   aiRecap?: { key: string; text: string; model: string };
   /** Every section reached in any attempt at this book; kept when the book is restarted (for the map). */
@@ -168,7 +171,7 @@ export function addBookmark(save: BookSave, label: string, now = new Date()): Bo
 export function restoreBookmark(save: BookSave, id: string): BookSave {
   const bm = save.bookmarks.find((b) => b.id === id);
   if (!bm) return save;
-  return { ...save, section: bm.snapshot.section, character: bm.snapshot.character, notes: bm.snapshot.notes, history: bm.history, ahead: undefined };
+  return { ...save, section: bm.snapshot.section, character: bm.snapshot.character, notes: bm.snapshot.notes, history: bm.history, ahead: undefined, rounds: undefined };
 }
 
 /** Save points by section: the names of the bookmarks made there, oldest first. */

@@ -5,6 +5,7 @@ import { CRT_COLUMNS, fightRound, ratioColumn, type Loss, type RoundResult } fro
 import type { EnemyArt } from '../lib/enemyart';
 import { checkChoice, choiceCondition, hasItem } from '../lib/choices';
 import type { CombatSkillHint, DoubleLoss, Enemy } from '../lib/gamebook';
+import { describeRound, type RoundOutcome } from '../lib/oneround';
 import { randomNumber } from '../lib/random';
 import { RULES } from '../lib/rules';
 import { CrtTable } from './CrtTable';
@@ -29,6 +30,8 @@ interface Props {
   onHide?: () => void;
   /** Called once when the enemy is defeated, with the rounds it took. */
   onWin?: (rounds: number) => void;
+  /** The text allows one round only: the fight ends after it, and this is told what each side lost. */
+  onOneRound?: (o: RoundOutcome) => void;
   /** Start the book again, offered when you are killed. */
   onRestart?: () => void;
 }
@@ -45,7 +48,7 @@ const fmt = (l: Loss) => (l === 'K' ? 'K' : l === 0 ? '0' : `−${l}`);
 const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0');
 
 /** Full-screen combat: the enemy's picture, both fighters' Endurance, and one button per round. */
-export function CombatScreen({ character, enemy, hints: textHints = [], immune = false, doubleLoss, art, next, onNext, onCharacterChange, onClose, hidden = false, onHide, onWin, onRestart }: Props) {
+export function CombatScreen({ character, enemy, hints: textHints = [], immune = false, doubleLoss, art, next, onNext, onCharacterChange, onClose, hidden = false, onHide, onWin, onOneRound, onRestart }: Props) {
   const r = RULES[character.series];
   // Leave out the text's bonuses that need a discipline or item you don't have ("If you have Mindblast, add 2...").
   // And apply those whose condition your Action Chart meets ("Unless you have Mindshield, deduct 2…" without it).
@@ -81,8 +84,9 @@ export function CombatScreen({ character, enemy, hints: textHints = [], immune =
   const skilledWeapon = r.weaponskill && hasDiscipline(character, r.weaponskill.name) ? skilledWeaponIn(character) : undefined;
   const wsLabel = `${r.weaponskill?.name ?? 'Weaponskill'}${skilledWeapon ? ` (${skilledWeapon})` : ''}`;
   const ratio = cs - enemy.combatSkill;
-  const over = enemyEp <= 0 ? 'won' : character.endurance <= 0 ? 'lost' : undefined;
+  const over = enemyEp <= 0 ? 'won' : character.endurance <= 0 ? 'lost' : onOneRound && rounds.length ? 'passed' : undefined;
   const last = rounds.at(-1);
+  const [outcome, setOutcome] = useState<RoundOutcome>();
   useEffect(() => {
     if (over === 'won') onWin?.(rounds.length);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -109,6 +113,12 @@ export function CombatScreen({ character, enemy, hints: textHints = [], immune =
     setRounds((rs) => [...rs, { ...res, playerEndurance: playerEp }]);
     setEnemyEp(res.enemyEndurance);
     setManual('');
+    if (onOneRound) {
+      // What the blows took: not the ENDURANCE spent on a psychic attack.
+      const o = { you: character.endurance - res.playerEndurance, enemy: enemyEp - res.enemyEndurance, killed: res.enemyEndurance <= 0 };
+      setOutcome(o);
+      onOneRound(o);
+    }
     onCharacterChange({ ...character, endurance: playerEp });
   };
 
@@ -138,7 +148,7 @@ export function CombatScreen({ character, enemy, hints: textHints = [], immune =
   return (
     <div className={`combat-screen ${over ?? ''}`} hidden={hidden} role="dialog" aria-label={`Combat with ${enemy.name}`}>
       <header className="combat-top">
-        <span className="combat-round">⚔ {over ? 'Combat over' : `Round ${rounds.length + 1}`}</span>
+        <span className="combat-round">⚔ {over ? 'Combat over' : `Round ${rounds.length + 1}${onOneRound ? ' (the only one)' : ''}`}</span>
         <button type="button" className="combat-x" onClick={!over && !rounds.length && onHide ? onHide : onClose}>
           {over ? 'Close' : rounds.length ? 'Evade ✕' : '📖 Read the text'}
         </button>
@@ -202,12 +212,12 @@ export function CombatScreen({ character, enemy, hints: textHints = [], immune =
         </div>
       ) : (
         <div className={`combat-end ${over}`}>
-          <b>{over === 'won' ? 'Victory!' : 'You have been killed.'}</b>
-          <span>{over === 'won' ? `You have defeated ${enemy.name} in ${rounds.length} round${rounds.length > 1 ? 's' : ''}.` : 'Your adventure ends here, unless you go back.'}</span>
+          <b>{over === 'won' ? 'Victory!' : over === 'passed' ? 'The round is over.' : 'You have been killed.'}</b>
+          <span>{over === 'won' ? `You have defeated ${enemy.name} in ${rounds.length} round${rounds.length > 1 ? 's' : ''}.` : over === 'passed' ? `${outcome ? describeRound(outcome) : ''}. Only one round is fought here.` : 'Your adventure ends here, unless you go back.'}</span>
           <div>
             {over === 'won' && next && onNext
               ? <button type="button" className="primary" onClick={onNext}>⚔ Next: {next.name}</button>
-              : <button type="button" className="primary" onClick={onClose}>{over === 'won' ? 'Continue reading' : 'Close'}</button>}
+              : <button type="button" className="primary" onClick={onClose}>{over !== 'lost' ? 'Continue reading' : 'Close'}</button>}
             {over === 'lost' && onRestart && <button type="button" onClick={onRestart}>↺ Restart book</button>}
           </div>
         </div>
