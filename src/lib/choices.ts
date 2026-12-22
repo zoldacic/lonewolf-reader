@@ -93,6 +93,9 @@ const IF_YOU_HAVE_IT = new RegExp(`\\b(?:the|your)\\s+(${NAME})\\s*\\(?\\s*if yo
 
 /** "If you possess a Rope or a Grappling Hook", "If you have no Arrows". */
 function itemCondition(cond: string): ItemCondition | undefined {
+  // "If you have applied Baknar oil to your skin", "Unless you have rubbed Baknar oil into your skin".
+  const applied = /\b(?:have|had)\s+(not\s+)?(?:applied|rubbed|smeared|coated yourself with)\s+(?:some\s+)?(\p{Lu}[\p{L}’'-]*\s+(?:oil|grease|salve|balm|ointment|paste))\b/u.exec(cond);
+  if (applied) return { kind: 'item', names: [applied[2]], all: false, negated: !!applied[1] || /\bunless\b/i.test(cond) };
   if (!/\b(if|unless)\b/i.test(cond) || /\bor if\b|\brank\b/i.test(cond)) return undefined;
   const m = ITEM.exec(cond);
   if (!m) return lowercaseItem(cond) ?? usedItem(cond);
@@ -159,8 +162,14 @@ export function choiceCondition(text: string, earlier: { last: string[]; seen: s
 /** Conditions for a section's choices, in order, resolving "this Discipline" from earlier choices. */
 export function sectionConditions(choiceTexts: string[]): (ChoiceCondition | undefined)[] {
   const earlier = { last: [] as string[], seen: [] as string[], goldMin: undefined as number | undefined };
+  let lastItems: string[] = [];
   return choiceTexts.map((t) => {
-    const c = choiceCondition(t, earlier);
+    let c = choiceCondition(t, earlier);
+    // "If you have not applied this oil to your skin": the Baknar oil of the choice before.
+    const thisOne = /\b(?:have|had)\s+(not\s+)?(?:applied|rubbed|smeared|coated yourself with|used)\s+(?:this|that|the)\s+([\p{Ll}]+)\b/u.exec(t.split(/\bturn(?:ing)? to\b/i)[0]);
+    const named = thisOne && lastItems.find((n) => n.toLowerCase().endsWith(` ${thisOne[2]}`));
+    if (!c && thisOne && named) c = { kind: 'item', names: [named], all: false, negated: !!thisOne[1] || /\bunless\b/i.test(t) };
+    if (c?.kind === 'item') lastItems = c.names;
     if (c?.kind === 'gold') {
       if (c.min) earlier.goldMin = c.min;
     } else if (c && !c.kind && !c.negated) {
@@ -229,7 +238,9 @@ export function hasItem(inventory: string[], name: string): boolean {
 }
 
 function checkItem(c: ItemCondition, character: Character): ChoiceCheck | undefined {
-  const inventory = [...character.weapons, ...character.backpack, ...character.specialItems, ...(character.meals > 0 ? ['Meal'] : [])];
+  // Notes count too: "Applied Baknar oil (this adventure)".
+  const notes = (character.notes ?? '').split('\n').map((l) => l.trim()).filter(Boolean);
+  const inventory = [...character.weapons, ...character.backpack, ...character.specialItems, ...notes, ...(character.meals > 0 ? ['Meal'] : [])];
   // Nothing on the Action Chart: the reader isn't keeping track of items, so don't judge.
   if (!inventory.length) return undefined;
   const owned = c.names.filter((n) => hasItem(inventory, n));

@@ -27,6 +27,8 @@ export type ChartEffect =
   | { kind: 'drop'; slot: 'backpack' | 'weapons' | 'specialItems'; count: number; at?: number; optional: boolean }
   /** "The weaponsmith will also buy any Weapons that you may already have for 1 Gold Crown less": one of it, for `price`. */
   | { kind: 'sell'; item: string; price: number; optional: boolean }
+  /** "Note the fact that you have applied Baknar oil on your Action Chart": a line in the notes, taking no space. */
+  | { kind: 'note'; text: string; optional: boolean }
   /** "You must now eat a Meal or lose 3 ENDURANCE points": the reader picks. `hunting`: Hunting may stand in. */
   /** `price`: no Meal of your own means paying for one ("which will cost you 1 Gold Crown unless you have a Meal"), not `loss`. */
   | { kind: 'meal'; count: number; loss: number; hunting: boolean; optional: true; price?: number };
@@ -111,6 +113,13 @@ function itemEffects(sentence: string, before: string[], optionalContext: boolea
   if (ifHave) return [{ kind: 'remove', item: ifHave[1], optional: false }];
   // "You sheathe the Sommerswerd in its jewelled scabbard": the sword the King gave you is yours now.
   if (/\byou sheathe the Sommerswerd in its\b/i.test(s)) return [{ kind: 'add', item: 'Sommerswerd', slot: 'specialItems', optional: false }];
+  // "Note the fact that you have applied Baknar oil on your Action Chart although it does not take up any space
+  // and only applies for the duration of this adventure": a note, not an item.
+  const fact = /\bNote the fact that you have (.+?) on your Action Chart\b/i.exec(s);
+  if (fact) {
+    const text = `${fact[1][0].toUpperCase()}${fact[1].slice(1)}${/\bduration of this adventure\b/i.test(s) ? ' (this adventure)' : ''}`;
+    return [{ kind: 'note', text, optional: false }];
+  }
   // Removals: "Remember to erase the Sabito Root from your Action Chart."
   if (/\b(erase|delete|remove|cross off|discard)\b/i.test(s) && (CHART.test(s) || /^remember\b/i.test(s))) {
     if (/\bGold\b|\bCrowns?\b|\ball\b|\bany\b|\bfirst\b|\bsecond\b|\bthird\b|\bchoice\b/i.test(s)) return [];
@@ -511,6 +520,7 @@ export function isApplied(c: Character, e: ChartEffect): boolean {
   // Anywhere on the chart: "stow the Tome in your Backpack" when it's already a Special Item.
   if (isBackpack(e)) return !c.noBackpack;
   if (e.kind === 'add') return e.slot === 'meals' ? false : carries(inventory(c), e.item);
+  if (e.kind === 'note') return noteLines(c).includes(e.text);
   if (e.kind === 'remove') return !hasItem(inventory(c), e.item) && !c.specialItems.some((x) => shortName(x, e.item));
   return false;
 }
@@ -535,6 +545,7 @@ export function applyEffect(c: Character, e: ChartEffect): Character {
   if (e.kind === 'meal' && e.price) return c.meals >= e.count ? { ...c, meals: c.meals - e.count } : { ...c, gold: Math.max(0, c.gold - e.price) };
   if (e.kind === 'meal') return c.meals >= e.count ? { ...c, meals: c.meals - e.count } : applyEffect(c, { kind: 'endurance', delta: -e.loss, optional: true });
   if (e.kind === 'gold') return { ...c, gold: Math.max(0, Math.min(MAX_GOLD, c.gold + e.delta)) };
+  if (e.kind === 'note') return noteLines(c).includes(e.text) ? c : { ...c, notes: [c.notes.trim(), e.text].filter(Boolean).join('\n') };
   if (e.kind === 'add') {
     if (isBackpack(e)) return c.noBackpack ? { ...c, noBackpack: false, gold: e.price ? Math.max(0, c.gold - e.price) : c.gold } : c;
     if (needsBackpack(c, e)) return c;
@@ -564,6 +575,9 @@ function shortName(entry: string, full: string): boolean {
   return have.length > 0 && have.length < want.length && have[0] === want[0] && have.every((w) => want.includes(w));
 }
 
+/** The notes on the Action Chart, a line each. */
+export const noteLines = (c: Character) => (c.notes ?? '').split('\n').map((l) => l.trim()).filter(Boolean);
+
 const SLOT_LABEL: Record<Slot, string> = { weapons: 'Weapon', backpack: 'Backpack Item', specialItems: 'Special Item', meals: 'Meal' };
 
 const LIST_NAME = { backpack: 'Backpack Item', weapons: 'Weapon', specialItems: 'Special Item' } as const;
@@ -581,6 +595,7 @@ export function describe(e: ChartEffect): string {
   if (e.kind === 'gold') return `${e.delta > 0 ? '+' : '−'}${Math.abs(e.delta)} Gold Crown${Math.abs(e.delta) === 1 ? '' : 's'}`;
   if (e.kind === 'sell') return `Sell ${e.item} · +${e.price} Gold Crown${e.price === 1 ? '' : 's'}`;
   if (e.kind === 'remove') return `− ${e.item}`;
+  if (e.kind === 'note') return `Note: ${e.text}`;
   return e.slot === 'meals' ? `${(e.count ?? 1) < 0 ? '−' : '+'}${Math.abs(e.count ?? 1)} Meal${Math.abs(e.count ?? 1) > 1 ? 's' : ''}` : `+ ${e.count && e.count > 1 ? `${e.count} × ` : ''}${e.item} (${SLOT_LABEL[e.slot]})${e.price ? ` · −${e.price} Gold Crown${e.price === 1 ? '' : 's'}` : ''}`;
 }
 

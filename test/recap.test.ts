@@ -65,3 +65,11 @@ describe('recap by section', () => {
     expect(subtitleOf(el)).toBe('Port Bax');
   });
 });
+
+describe('other chart changes in the recap', () => {
+  it('shows notes, the Backpack, disciplines and max ENDURANCE', () => {
+    const c = { ...newCharacter('kai', 15, 25), disciplines: ['Healing'] };
+    const to = { ...c, notes: 'Applied Baknar oil (this adventure)', noBackpack: true, disciplines: ['Healing', 'Tracking'], maxEndurance: 27 };
+    expect(chartChanges(c, to)).toEqual(['Max ENDURANCE 25 → 27', '− Backpack', '+ Tracking (Discipline)', '+ Note: Applied Baknar oil (this adventure)']);
+  });
+});

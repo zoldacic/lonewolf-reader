@@ -180,7 +180,8 @@ describe('ENDURANCE changes in the text', () => {
     expect(effects('If the number you have chosen is even (0, 2, 4, 6, 8), deduct 10 ENDURANCE points. If it is odd (1, 3, 5, 7, 9), deduct 6 ENDURANCE points.')
       .every((e) => e.optional)).toBe(true);
     expect(effects('If the number picked is 7–9, you are wounded. Lose 3 ENDURANCE points and run.')).toEqual([{ kind: 'endurance', delta: -3, optional: true }]);
-    expect(effects('Unless you have rubbed Baknar oil into your skin, you lose 2 ENDURANCE points.')).toEqual([{ kind: 'endurance', delta: -2, optional: true }]);
+    // Baknar oil is judged now: it's a note on the chart.
+    expect(effects('Unless you have rubbed Baknar oil into your skin, you lose 2 ENDURANCE points.')).toEqual([{ kind: 'endurance', delta: -2, optional: false, cond: { kind: 'item', names: ['Baknar oil'], all: false, negated: true } }]);
   });
   it('asks for a Meal, which Hunting may stand in for', () => {
     expect(effects('You must now eat a Meal or lose 3 ENDURANCE points.')).toEqual([{ kind: 'meal', count: 1, loss: 3, hunting: true, optional: true }]);
@@ -586,5 +587,21 @@ describe('a healer’s visit', () => {
 describe('the Sommerswerd', () => {
   it('is yours once you sheathe it', () => {
     expect(effects('You sheathe the Sommerswerd in its jewelled scabbard and follow Lord Axim as he turns and leaves the King’s chamber.')).toEqual([{ kind: 'add', item: 'Sommerswerd', slot: 'specialItems', optional: false }]);
+  });
+});
+
+describe('Baknar oil', () => {
+  const oil = 'Note the fact that you have applied Baknar oil on your Action Chart although it does not take up any space and only applies for the duration of this adventure.';
+  it('notes it on the chart, taking no space', () => {
+    const note = { kind: 'note', text: 'Applied Baknar oil (this adventure)', optional: false } as const;
+    expect(effects(`You smear handfuls of the slimy grease inside your jacket. (${oil})`)).toEqual([note]);
+    const c = applyEffect(newCharacter('kai', 15, 25), note);
+    expect(c.notes).toBe('Applied Baknar oil (this adventure)');
+    expect(isApplied(c, note)).toBe(true);
+    expect(applyEffect(c, note)).toBe(c);
+  });
+  it('spares the ENDURANCE loss when applied', () => {
+    const [loss] = effects('Unless you have applied Baknar oil to your skin, you lose 2 ENDURANCE points due to the sudden drop in temperature.');
+    expect(loss).toMatchObject({ kind: 'endurance', delta: -2, cond: { kind: 'item', names: ['Baknar oil'], negated: true } });
   });
 });

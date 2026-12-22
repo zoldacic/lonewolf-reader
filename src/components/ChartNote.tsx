@@ -26,6 +26,7 @@ interface Props {
 function undo(c: Character, e: ChartEffect): Character {
   if (e.kind === 'endurance') return applyEffect(c, { ...e, delta: -e.delta });
   if (e.kind === 'gold') return applyEffect(c, { ...e, delta: -e.delta });
+  if (e.kind === 'note') return { ...c, notes: (c.notes ?? '').split('\n').filter((l) => l.trim() !== e.text).join('\n') };
   if (e.kind === 'add') {
     if (e.item === 'Backpack') return { ...c, noBackpack: true, gold: c.gold + (e.price ?? 0) };
     if (e.slot === 'meals') return { ...c, meals: Math.max(0, c.meals - (e.count ?? 1)) };
@@ -192,6 +193,7 @@ export function ChartNote({ effects, character, onChange, onOpenChart, onFixChar
               : e.kind === 'clear' ? `${done ? 'Lost' : 'Lose'} ${e.slot === 'gold' ? 'all your Gold Crowns' : e.slot === 'backpack' ? 'your Backpack and everything in it' : 'all your Weapons'}`
               : e.kind === 'drop' ? `${done ? 'Lost' : 'Lose'} ${describe(e).replace(/^− /, '')}`
               : e.kind === 'sell' ? `${done ? 'Sold' : 'Sell'} ${e.item}`
+              : e.kind === 'note' ? `${done ? 'Noted' : 'Note'}: ${e.text}`
               : `${e.delta > 0 ? (done ? 'Took' : 'Take') : (done ? 'Paid' : 'Pay')} ${describe(e).slice(1)}`;
             // Can't buy it without the price.
             const short = !done && e.kind === 'add' && !!e.price && !e.priceUpTo && character.gold < e.price;

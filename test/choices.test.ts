@@ -165,3 +165,20 @@ describe('ever been given', () => {
     expect(checkChoice(c, gone, ['Rope'])?.met).toBe(false);
   });
 });
+
+describe('Baknar oil choices', () => {
+  it('checks the note on the chart', () => {
+    const c = choiceCondition('If you have coated yourself with Baknar oil, turn to 209.');
+    const oiled = { ...newCharacter('kai', 15, 25), notes: 'Applied Baknar oil (this adventure)' };
+    expect(checkChoice(c, oiled)?.met).toBe(true);
+    expect(checkChoice(c, { ...newCharacter('kai', 15, 25), backpack: ['Rope'] })?.met).toBe(false);
+    expect(checkChoice(choiceCondition('If you have not applied Baknar oil to your skin, you can avoid the Kalkoth by turning to 284.'), oiled)?.met).toBe(false);
+  });
+});
+
+describe('this oil', () => {
+  it('refers back to the item named in the choice before', () => {
+    expect(sectionConditions(['If you have coated yourself with Baknar oil, turn to 209.', 'If you have not applied this oil to your skin, turn to 339.'])[1])
+      .toEqual({ kind: 'item', names: ['Baknar oil'], all: false, negated: true });
+  });
+});

@@ -148,6 +148,14 @@ export function chartChanges(from: Character | undefined, to: Character | undefi
   if (to.gold !== from.gold) out.push(`Gold Crowns ${from.gold} → ${to.gold}`);
   if (to.endurance !== from.endurance) out.push(`ENDURANCE ${from.endurance} → ${to.endurance}`);
   if (to.combatSkill !== from.combatSkill) out.push(`COMBAT SKILL ${from.combatSkill} → ${to.combatSkill}`);
+  if (to.maxEndurance !== from.maxEndurance) out.push(`Max ENDURANCE ${from.maxEndurance} → ${to.maxEndurance}`);
+  if (!!to.noBackpack !== !!from.noBackpack) out.push(to.noBackpack ? '− Backpack' : '+ Backpack');
+  for (const d of to.disciplines) if (!from.disciplines.includes(d)) out.push(`+ ${d} (Discipline)`);
+  for (const d of from.disciplines) if (!to.disciplines.includes(d)) out.push(`− ${d} (Discipline)`);
+  const lines = (c: Character) => (c.notes ?? '').split('\n').map((l) => l.trim()).filter(Boolean);
+  const [na, nb] = [lines(from), lines(to)];
+  for (const l of nb) if (!na.includes(l)) out.push(`+ Note: ${l}`);
+  for (const l of na) if (!nb.includes(l)) out.push(`− Note: ${l}`);
   return out;
 }
 
