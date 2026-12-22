@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { AI_MODEL, loadApiKey, recapInput, recapKey, writeApiKey } from '../src/lib/airecap';
+import { AI_MODEL, loadApiKey, parseAiRecap, recapInput, recapKey, writeApiKey } from '../src/lib/airecap';
 import { newCharacter } from '../src/lib/character';
 import { parseGamebook } from '../src/lib/gamebook';
 import { emptySave, goTo } from '../src/lib/storage';
@@ -36,5 +36,15 @@ describe('AI recap', () => {
     expect(localStorage.getItem('lwr.settings')).toBeNull();
     writeApiKey('');
     expect(loadApiKey()).toBe('');
+  });
+});
+
+describe('Claude’s recap by section', () => {
+  it('reads one line per section and the Now line', () => {
+    expect(parseAiRecap('§12 | Ambush at the Bridge | You fought off the Giaks.\n**§13 | The Healer | He restored you.**\nNow | At the Gate | You stand before the city.')).toEqual({
+      steps: [{ number: 12, subtitle: 'Ambush at the Bridge', text: 'You fought off the Giaks.' }, { number: 13, subtitle: 'The Healer', text: 'He restored you.' }],
+      now: { subtitle: 'At the Gate', text: 'You stand before the city.' },
+    });
+    expect(parseAiRecap('Previously, you crossed the river.')).toBeUndefined();
   });
 });

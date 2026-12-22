@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { agoText, chartChanges, choiceClause, recapOf, summaryOf } from '../src/lib/recap';
+import { agoText, chartChanges, choiceClause, recapOf, subtitleOf, summaryOf } from '../src/lib/recap';
 import { newCharacter } from '../src/lib/character';
 import { emptySave, goTo } from '../src/lib/storage';
 import type { Gamebook } from '../src/lib/gamebook';
@@ -46,5 +46,22 @@ describe('recap', () => {
     const el = sect('<p>A Giak leaps at you! "Die, Kai dog," it screams. Pick a number from the Random Number Table. You notice a Silver Key glinting on the ground behind it.</p><p class="combat">Giak: COMBAT SKILL 9   ENDURANCE 9</p>');
     expect(summaryOf(el, 'If you wish to pick up the key, turn to 3.'))
       .toBe('A Giak leaps at you! You notice a Silver Key glinting on the ground behind it. You fought the Giak. You chose to pick up the key.');
+  });
+});
+
+describe('recap by section', () => {
+  it('gives each section a subtitle and what changed there', () => {
+    const c = newCharacter('kai', 15, 25);
+    let s = goTo({ ...emptySave('01fftd', 'title'), character: c }, 'sect1');
+    s = goTo(s, 'sect2', { ...c, backpack: ['Rope'] });
+    s = goTo(s, 'sect4', { ...c, backpack: ['Rope'], endurance: 20 });
+    const r = recapOf(gb, s)!;
+    expect(r.steps.map((x) => [x.number, x.subtitle, x.changes])).toEqual([[1, 'Enter', []], [2, 'The Rope', ['+ Rope']]]);
+    expect(r.here.changes).toEqual(['ENDURANCE 25 → 20']);
+  });
+  it('finds a name for the heading, not a word that starts a sentence or a quote', () => {
+    const el = document.createElement('div');
+    el.innerHTML = '<p>Suddenly you hear a shout. ‘Forgive me,’ says the guard, and points towards Port Bax, where the ship waits.</p>';
+    expect(subtitleOf(el)).toBe('Port Bax');
   });
 });

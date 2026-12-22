@@ -567,3 +567,10 @@ input.small, .stepper input { width: 3.6rem; }
 .choice-instead:hover { background: #e6d6b0; }
 .choice-instead.locked { opacity: 0.55; }
 .book-map img { width: 100%; height: auto; background: #f1e9d8; border-radius: 6px; }
+.recap-sections { list-style: none; padding: 0; margin: 0.6rem 0; }
+.recap-section { padding: 0.1rem 0 0.4rem 0.75rem; border-left: 3px solid var(--border); margin-bottom: 0.6rem; }
+.recap-section.now { border-left-color: var(--accent-2); }
+.recap-section h3 { margin: 0 0 0.2rem; font-size: 1.02rem; }
+.recap-section p { font-family: Georgia, serif; line-height: 1.45; margin: 0.15rem 0; }
+.recap-section .recap-changes { font-family: system-ui, sans-serif; font-size: 0.85rem; color: var(--muted); }
+.recap-num { font-family: system-ui, sans-serif; font-size: 0.78rem; color: var(--muted); font-weight: normal; margin-right: 0.25rem; }

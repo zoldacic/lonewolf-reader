@@ -22,10 +22,29 @@ export const recapKey = (save: BookSave) => `${save.section}|${save.history.leng
 
 const SYSTEM = `You write the "Previously…" recap shown to a reader coming back to a Lone Wolf gamebook after a break.
 The reader is Lone Wolf, so address them as "you".
-Write one paragraph of 3 to 5 sentences, under 110 words, in the past tense, then one closing sentence in the present tense saying where they are now and what they face.
-Cover what happened in the sections given and the choices the reader took, in order.
+Write one line for each section given, in order, in exactly this form:
+§12 | A short subtitle | One or two sentences, in the past tense, on what happened there and the choice the reader took.
+The subtitle names the moment in 2 to 5 words, like a chapter heading ("Ambush at the Bridge", "The Healer's Visit").
+Then one last line in this form, in the present tense, on where the reader is now and what they face:
+Now | A short subtitle | One sentence.
 Use only the text given: don't reveal or guess at anything beyond it, and don't suggest what to choose next.
-Plain prose only: no title, list, markdown or section numbers.`;
+No other text, and no markdown.`;
+
+export interface AiRecapLine { number?: number; subtitle: string; text: string }
+
+/** Claude's lines: "§12 | Subtitle | Text" per section and "Now | Subtitle | Text"; undefined if it wrote something else. */
+export function parseAiRecap(text: string): { steps: AiRecapLine[]; now?: AiRecapLine } | undefined {
+  const steps: AiRecapLine[] = [];
+  let now: AiRecapLine | undefined;
+  for (const line of text.split(/\n+/).map((l) => l.replace(/^[*#>\s-]+|\*+/g, '').trim()).filter(Boolean)) {
+    const m = /^(?:§\s*(\d+)|(Now))\s*[|:–—-]\s*([^|]+?)\s*\|\s*(.+)$/i.exec(line);
+    if (!m) return undefined;
+    const entry = { subtitle: m[3].trim(), text: m[4].trim() };
+    if (m[2]) now = entry;
+    else steps.push({ number: Number(m[1]), ...entry });
+  }
+  return steps.length ? { steps, now } : undefined;
+}
 
 const storyText = (el: Element, max = 2500) => {
   const text = Array.from(el.querySelectorAll('p'))

@@ -12,6 +12,10 @@ export interface RecapStep {
   choice?: string;
   /** The section in brief: its key sentences, the fight, and the choice taken ("You chose to head south."). */
   summary: string;
+  /** A short heading for it: "The fight with the Kraan", "Port Bax", "The Rope". */
+  subtitle: string;
+  /** What changed on the Action Chart while there, e.g. "+ Rope", "ENDURANCE 25 → 19". */
+  changes: string[];
 }
 
 export interface Recap {
@@ -40,7 +44,31 @@ export function excerptOf(section: Element, max = 220): string {
   return out.length > max + 80 ? `${out.slice(0, max).replace(/\s+\S*$/, '')}…` : out;
 }
 
-function step(gb: Gamebook, id: string, next?: string): RecapStep | undefined {
+/** Capitalised words that aren't a person, place or thing worth a heading. */
+const NOT_NAME = /^(You|Your|We|I|Gold|Crowns?|Weapons?|Number|Durenese|Sommlending|The|A|An|As|At|In|On|If|It|Its|He|She|They|There|This|That|These|Those|When|Then|With|But|And|Suddenly|Lone Wolf|Kai|ENDURANCE|COMBAT SKILL|Action Chart|Special Items?|Backpack|Meals?|Gold Crowns?|Random Number Table)$/;
+
+/** A heading for a section: its fight, else a name in its story (a place, person or thing), else a find, else the choice taken. */
+export function subtitleOf(section: Element, changes: string[] = [], choice?: string): string {
+  const enemies = combatsIn(section).map((e) => e.name);
+  if (enemies.length) return `The fight with ${/^the\b/i.test(enemies[0]) ? enemies[0].replace(/^The\b/, 'the') : `the ${enemies[0]}`}${enemies.length > 1 ? ' and more' : ''}`;
+  const text = Array.from(section.querySelectorAll('p')).filter((p) => !/\b(choice|combat)\b/.test(p.className)).map((p) => clean(p.textContent)).join(' ');
+  // Not a word that starts a sentence, a quote or a clause after a dash: "Suddenly", "‘Forgive me", "—Haul".
+  for (const m of text.matchAll(/(?<=[\p{Ll},;]\s)(\p{Lu}[\p{Ll}’'-]*[\p{Ll}](?:\s+(?:of|the)\s+\p{Lu}[\p{Ll}’'-]+|\s+\p{Lu}[\p{Ll}’'-]+)*)/gu)) {
+    const name = m[1].replace(/[’']s$/, '');
+    const head = name.split(' ')[0];
+    if (NOT_NAME.test(name) || NOT_NAME.test(head)) continue;
+    // A common word, capitalised only here: "Ship", "Gold".
+    if (new RegExp(`\\b${head.toLowerCase()}\\b`).test(text)) continue;
+    return name;
+  }
+  const found = changes.find((c) => c.startsWith('+ '));
+  if (found) return `The ${found.slice(2).replace(/^\d+ × /, '')}`;
+  const chose = /^You chose to (.+)\.$/.exec(choiceClause(choice) ?? '')?.[1];
+  if (chose && chose.split(' ').length <= 6) return chose[0].toUpperCase() + chose.slice(1);
+  return 'Onward';
+}
+
+function step(gb: Gamebook, id: string, next?: string, changes: string[] = []): RecapStep | undefined {
   const el = gb.sections.get(id);
   const number = sectionNumber(id);
   if (!el || number === undefined) return undefined;
@@ -48,7 +76,7 @@ function step(gb: Gamebook, id: string, next?: string): RecapStep | undefined {
     ? Array.from(el.querySelectorAll('p.choice')).find((p) => p.querySelector(`a[href="#${next}"]`))
     : undefined;
   const choiceText = choice ? clean(choice.textContent) : undefined;
-  return { section: id, number, excerpt: excerptOf(el), choice: choiceText, summary: summaryOf(el, choiceText) };
+  return { section: id, number, excerpt: excerptOf(el), choice: choiceText, summary: summaryOf(el, choiceText), subtitle: subtitleOf(el, changes, choiceText), changes };
 }
 
 /** Rules and instructions rather than story: "Pick a number...", "Mark it on your Action Chart", dialogue. */
@@ -126,15 +154,18 @@ export function chartChanges(from: Character | undefined, to: Character | undefi
 /** A recap of the last `steps` sections, or undefined if the reader hasn't got anywhere yet. */
 export function recapOf(gb: Gamebook, save: BookSave, steps = 3): Recap | undefined {
   if (!isNumberedId(save.section)) return undefined;
-  const here = step(gb, save.section);
-  if (!here) return undefined;
-  // The path up to here, without the front matter, and only since the last time it passed this way.
+  // The path up to here, without the front matter. Each snapshot is the chart as you left that section,
+  // so a section's changes run from the snapshot before it to its own.
   const path = save.history.map((h) => h.section);
   const start = Math.max(0, path.length - steps);
-  const recent = path.slice(start).filter(isNumberedId);
-  if (!recent.length) return undefined;
-  const ids = [...recent, save.section];
-  const out = recent.flatMap((id, i) => step(gb, id, ids[i + 1]) ?? []);
+  const picked = save.history.map((h, k) => ({ ...h, k })).slice(start).filter((h) => isNumberedId(h.section));
+  if (!picked.length) return undefined;
+  const ids = [...picked.map((h) => h.section), save.section];
+  const changesAt = (k: number) => (k > 0 ? chartChanges(save.history[k - 1].character, save.history[k].character) : []);
+  const out = picked.flatMap((h, i) => step(gb, h.section, ids[i + 1], changesAt(h.k)) ?? []);
+  const last = save.history[save.history.length - 1]?.character;
+  const here = step(gb, save.section, undefined, chartChanges(last, save.character));
+  if (!here) return undefined;
   const from = save.history[start]?.character;
   return { steps: out, here, changes: chartChanges(from, save.character) };
 }
