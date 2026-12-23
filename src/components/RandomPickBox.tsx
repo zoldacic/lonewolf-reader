@@ -9,12 +9,14 @@ interface Props {
   state?: { roll: number; on: boolean[]; gold?: number };
   /** Per adjustment: whether it applies to the character (undefined: can't tell). */
   applies: (boolean | undefined)[];
+  /** Why each does or doesn't, e.g. "You have Hunting"; empty when there is nothing to say. */
+  why: string[];
   onRoll: (roll: number) => void;
   onToggle: (i: number) => void;
 }
 
 /** "Pick a number from the Random Number Table": the pick, in the text, and the adjustments it asks for. */
-export function RandomPickBox({ pick, state, applies, onRoll, onToggle }: Props) {
+export function RandomPickBox({ pick, state, applies, why, onRoll, onToggle }: Props) {
   const [rolling, setRolling] = useState(false);
   const roll = () => {
     setRolling(true);
@@ -64,11 +66,15 @@ export function RandomPickBox({ pick, state, applies, onRoll, onToggle }: Props)
       {pick.modifiers.length > 0 && (
         <ul className="pick-mods">
           {pick.modifiers.map((m, i) => (
-            <li key={i}>
+            <li key={i} className={(state ? state.on[i] : applies[i] !== false) ? undefined : 'off'}>
               <label>
                 <input type="checkbox" checked={state ? state.on[i] : applies[i] === true} disabled={!state} onChange={() => onToggle(i)} />
-                <b>{m.delta > 0 ? `+${m.delta}` : `−${-m.delta}`}</b> {m.text}
-                {applies[i] === undefined && <small> (tick it if this applies to you)</small>}
+                <b>{m.delta > 0 ? `+${m.delta}` : `−${-m.delta}`}</b>
+                <span>
+                  {m.text}
+                  {why[i] && <small className="pick-why">{(state ? state.on[i] : applies[i]) ? '✓ Counted' : '✗ Not counted'}: {why[i]}</small>}
+                </span>
+                {applies[i] === undefined && !why[i] && <small> (tick it if this applies to you)</small>}
               </label>
             </li>
           ))}

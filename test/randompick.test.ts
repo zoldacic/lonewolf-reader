@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { goldFor, modifierApplies, numberRange, pickTotal, randomPick } from '../src/lib/randompick';
+import { goldFor, modifierApplies, modifierCheck, numberRange, pickTotal, randomPick } from '../src/lib/randompick';
 import { newCharacter } from '../src/lib/character';
 
 const section = (paras: string[], choices: string[]) => {
@@ -84,5 +84,18 @@ describe('a pick that decides a sum of gold', () => {
   });
   it('leaves other picks alone', () => {
     expect(randomPick(section(['Pick a number from the Random Number Table.'], ['If the number you have picked is 0–4, turn to 2.', 'If it is 5–9, turn to 3.']))?.gold).toBeUndefined();
+  });
+});
+
+describe('Hunting and low ENDURANCE (book 3, 284)', () => {
+  const hunting = 'If you have the Kai Discipline of Hunting, you may add 2 to the number you have picked.';
+  const weak = 'If your current ENDURANCE points total is less than 8, deduct 2 from the number you have picked.';
+  const c = (endurance: number, disciplines: string[] = []) => ({ ...newCharacter('kai', 15, 25), endurance, disciplines });
+  it('says why each counts or not', () => {
+    expect(modifierCheck(hunting, c(20, ['Hunting']))).toEqual({ met: true, label: 'You have Hunting' });
+    expect(modifierCheck(hunting, c(20, ['Tracking']))).toEqual({ met: false, label: "Requires Hunting, which you don't have" });
+    expect(modifierCheck(weak, c(7))).toEqual({ met: true, label: 'Your ENDURANCE is 7' });
+    expect(modifierCheck(weak, c(8))).toEqual({ met: false, label: 'Your ENDURANCE is 8' });
+    expect(modifierCheck('Add 1 to the number.', c(8))).toEqual({ met: true });
   });
 });

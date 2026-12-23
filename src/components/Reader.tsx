@@ -24,7 +24,7 @@ import { describeRound, isOneRoundFight, roundChoices } from '../lib/oneround';
 import { enemyArt } from '../lib/enemyart';
 import { RandomNumber } from './RandomNumber';
 import { RandomPickBox } from './RandomPickBox';
-import { goldFor, modifierApplies, pickTotal, randomPick, type RandomPick } from '../lib/randompick';
+import { goldFor, modifierCheck, pickTotal, randomPick, type RandomPick } from '../lib/randompick';
 import { diceGame, wheelGame } from '../lib/portholes';
 import { bans, huntingBan } from '../lib/hunting';
 import { footnoteGivesBackpack, footnotesIn, footnoteTexts, footnoteRules, ruleApplies } from '../lib/footnotes';
@@ -404,7 +404,9 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
   }
   // "If the number you have picked is 0–4, turn to 23": once picked, the choice it leads to.
   if (pick) {
-    const applies = pick.modifiers.map((m) => modifierApplies(m.text, save.character));
+    const checks = pick.modifiers.map((m) => modifierCheck(m.text, save.character));
+    const applies = checks.map((c) => c?.met);
+    const why = checks.map((c) => c?.label ?? '');
     const state = save.picks?.[save.section];
     const id = save.section;
     const box = (
@@ -413,7 +415,8 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
         pick={pick}
         state={state}
         applies={applies}
-        onRoll={(roll) => setPick(pick, id, { roll, on: applies.map((a) => a === true) })}
+        why={state?.why ?? why}
+        onRoll={(roll) => setPick(pick, id, { roll, on: applies.map((a) => a === true), why })}
         onToggle={(i) => state && setPick(pick, id, { ...state, on: state.on.map((v, j) => (j === i ? !v : v)) })}
       />
     );

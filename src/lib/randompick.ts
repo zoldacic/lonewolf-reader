@@ -176,8 +176,13 @@ export function randomPick(section: Element): RandomPick | undefined {
 
 /** Whether an adjustment applies to the character: by discipline, item or ENDURANCE; undefined if unclear. */
 export function modifierApplies(text: string, c: Character | undefined): boolean | undefined {
+  return modifierCheck(text, c)?.met;
+}
+
+/** The same, with the reason: "You have Hunting", "Your ENDURANCE is 18". No label when it always applies. */
+export function modifierCheck(text: string, c: Character | undefined): { met: boolean; label?: string } | undefined {
   const cond = /\b(?:if|unless)\b[^;:]*?(?=,\s*(?:you\s+(?:may\s+)?|remember to\s+)?(?:add|deduct|subtract)\b|$)/i.exec(text)?.[0];
-  if (!cond) return /^(?:(?:now|also|then),?\s+)?(add|deduct|subtract|take away|remember)\b/i.test(text) ? true : undefined;
+  if (!cond) return /^(?:(?:now|also|then),?\s+)?(add|deduct|subtract|take away|remember)\b/i.test(text) ? { met: true } : undefined;
   if (!c) return undefined;
   // "...your current ENDURANCE points score is 10 or higher".
   const ep = /\bENDURANCE\b[^,;]*?\b(\d+)\s+or\s+(lower|less|below|fewer|higher|more|above|greater)\b|\bENDURANCE\b[^,;]*?\b(higher|more|greater|lower|less|fewer) than (\d+)/i.exec(cond);
@@ -186,7 +191,7 @@ export function modifierApplies(text: string, c: Character | undefined): boolean
     const word = (ep[2] ?? ep[3]).toLowerCase();
     const up = /higher|more|above|greater/.test(word);
     const met = ep[1] ? (up ? c.endurance >= n : c.endurance <= n) : up ? c.endurance > n : c.endurance < n;
-    return /\bunless\b/i.test(cond) ? !met : met;
+    return { met: /\bunless\b/i.test(cond) ? !met : met, label: `Your ENDURANCE is ${c.endurance}` };
   }
   // Rank, Lore-circles and the like aren't on the Action Chart.
   if (/\brank\b|Lore-circle|\bfor every\b/i.test(cond)) return undefined;
@@ -196,8 +201,8 @@ export function modifierApplies(text: string, c: Character | undefined): boolean
   if (!check) return undefined;
   // "Grand Weaponmastery with Bow": the discipline is only half of it.
   const weapon = /\bwith (?:a |the )?(\p{Lu}[\p{L}-]*)/u.exec(cond)?.[1];
-  if (weapon && check.met && !parsed.negated && !c.skilledWeapons.some((w) => w.toLowerCase().includes(weapon.toLowerCase()))) return false;
-  return check.met;
+  if (weapon && check.met && !parsed.negated && !c.skilledWeapons.some((w) => w.toLowerCase().includes(weapon.toLowerCase()))) return { met: false, label: `Not with ${weapon}` };
+  return { met: check.met, label: check.label };
 }
 
 /** The number to choose by: the pick (0 as ten if the text says so) plus the adjustments that are on. */
