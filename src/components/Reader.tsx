@@ -5,7 +5,7 @@ import type { Character } from '../lib/character';
 import { healOnArrival } from '../lib/healing';
 import { RULES } from '../lib/rules';
 import { checkChoice, sectionConditions, type ChoiceCheck } from '../lib/choices';
-import { acceptsFee, acceptsOffer, declinesFee, offersBribe, listOffers, applyEffect, goldOfferIn, arrivalEffects, chartEffects, choiceEffects, describe, feeIn, isApplied, huntingDiscipline, OFFER, offeredItems, type ChartEffect } from '../lib/chartnotes';
+import { acceptsFee, acceptsOffer, declinesFee, offersBribe, listOffers, applyEffect, goldOfferIn, arrivalEffects, chartEffects, feedsYou, choiceEffects, describe, feeIn, isApplied, huntingDiscipline, OFFER, offeredItems, type ChartEffect } from '../lib/chartnotes';
 import { ChartNote } from './ChartNote';
 import { bookEquipment } from '../lib/equipment';
 import {
@@ -281,6 +281,10 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
   const goldOffer = choiceParas.some((p) => acceptsOffer(p.textContent ?? '')) ? goldOfferIn(storyText) : undefined;
   // Hunting can't find food here if an earlier section said so ("on your journey through the Wildlands").
   const ban = huntingBan(gb, [...save.history.map((h) => h.section), save.section]);
+  // "Unless you have just eaten": did the section you came from feed you?
+  const cameFrom = save.history.at(-1)?.section;
+  const before = cameFrom ? gb.sections.get(cameFrom) : undefined;
+  const fedAt = cameFrom && before && feedsYou(before) ? cameFrom.replace(/^sect/, '') : undefined;
   if (section && save.character && isNumberedId(save.section)) {
     // "A quick search of their bodies reveals the following items:" and a list: a Take button for each.
     // The text just around such a list ("Remember to mark them on your Action Chart") is covered by its buttons.
@@ -304,7 +308,7 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
         : [];
       const effects = [...found, ...offered];
       afterParagraph.set(paragraph, (
-        <ChartNote key={`${save.section}-${i}`} {...noteProps(`${save.section}-${i}`)} effects={effects} character={save.character!} onChange={setCharacter} onFixChart={() => openTool('chart')} huntingBan={ban} />
+        <ChartNote key={`${save.section}-${i}`} {...noteProps(`${save.section}-${i}`)} fedAt={fedAt} effects={effects} character={save.character!} onChange={setCharacter} onFixChart={() => openTool('chart')} huntingBan={ban} />
       ));
     });
     // A footnote that hands you a Backpack if you have none ("outfitted with one by Rhygar"): a Take button.

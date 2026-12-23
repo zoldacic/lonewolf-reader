@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { OFFER, shopEffects, FULL_ENDURANCE, needsBackpack, listedEffects, listOffers, acceptsFee, acceptsOffer, declinesFee, offersBribe, feeIn, goldOfferIn, applyEffect, arrivalEffects, chartEffects, choiceEffects, describe as describeEffect, enduranceDeltaIn, huntingDiscipline, isApplied, offeredItems } from '../src/lib/chartnotes';
+import { OFFER, shopEffects, FULL_ENDURANCE, needsBackpack, listedEffects, listOffers, acceptsFee, acceptsOffer, declinesFee, offersBribe, feeIn, goldOfferIn, applyEffect, arrivalEffects, feedsYou, chartEffects, choiceEffects, describe as describeEffect, enduranceDeltaIn, huntingDiscipline, isApplied, offeredItems } from '../src/lib/chartnotes';
 import { newCharacter } from '../src/lib/character';
 
 const section = (...paras: string[]) => {
@@ -603,5 +603,17 @@ describe('Baknar oil', () => {
   it('spares the ENDURANCE loss when applied', () => {
     const [loss] = effects('Unless you have applied Baknar oil to your skin, you lose 2 ENDURANCE points due to the sudden drop in temperature.');
     expect(loss).toMatchObject({ kind: 'endurance', delta: -2, cond: { kind: 'item', names: ['Baknar oil'], negated: true } });
+  });
+});
+
+describe('"Unless you have just eaten" (Book 3, §132)', () => {
+  it('offers a Meal instead of the loss, as the Collector’s Edition does', () => {
+    expect(effects('Unless you have just eaten, you lose 3 ENDURANCE points from hunger. 3 You continue along the tunnel for over a mile.'))
+      .toEqual([{ kind: 'meal', count: 1, loss: 3, hunting: false, optional: true, unlessFed: true }]);
+  });
+  it('knows the sections that fed you', () => {
+    expect(feedsYou(section('You are very hungry and quickly consume the cooked animal, pausing only to spit out the bones.'))).toBe(true);
+    expect(feedsYou(section('You are very hungry and you quickly consume the cooked animal, pausing only to spit out its bones.'))).toBe(true);
+    expect(feedsYou(section('You are very hungry and must soon eat.'))).toBe(false);
   });
 });

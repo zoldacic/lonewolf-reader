@@ -31,7 +31,8 @@ export type ChartEffect =
   | { kind: 'note'; text: string; optional: boolean }
   /** "You must now eat a Meal or lose 3 ENDURANCE points": the reader picks. `hunting`: Hunting may stand in. */
   /** `price`: no Meal of your own means paying for one ("which will cost you 1 Gold Crown unless you have a Meal"), not `loss`. */
-  | { kind: 'meal'; count: number; loss: number; hunting: boolean; optional: true; price?: number };
+  | { kind: 'meal'; count: number; loss: number; hunting: boolean; optional: true; price?: number;
+    /** Nothing to eat or lose if the section before fed you ("Unless you have just eaten"). */ unlessFed?: boolean };
 
 export interface ParagraphEffects {
   paragraph: Element;
@@ -376,11 +377,25 @@ const MEAL_LOSS = 3;
 /** "you cannot use Grand Huntmastery in this instance", "unable to use it within the Maaken Mines to hunt for food". */
 const NO_HUNTING = /(?=[^.]*\bHunt)(?=[^.]*\b(cannot|unable|not be used|may not|can['’]t|not able)\b)(?=[^.]*\b(food|Meals?|forage|eat|eating|instance|occasion)\b)/i;
 
+/**
+ * "Unless you have just eaten, you lose 3 ENDURANCE points from hunger" (Book 3, §132). Its footnote gives the
+ * Collector's Edition's rule: a Meal you carry may be eaten to avoid the loss.
+ */
+const UNLESS_FED = new RegExp(`\\bunless you have just eaten\\b[^.;]*?\\b(?:lose|deduct)\\s+(${NUM})\\s+${EP}`, 'i');
+
+/** The section feeds you: "You are very hungry and quickly consume the cooked animal". */
+export function feedsYou(section: Element): boolean {
+  return Array.from(section.querySelectorAll('p')).some((p) => !p.classList.contains('choice')
+    && /\b(?:you|and)\s+(?:you\s+)?(?:quickly|hungrily|eagerly|greedily)\s+(?:consume|eat|devour)\b/i.test((p.textContent ?? '').replace(/\s+/g, ' ')));
+}
+
 function enduranceEffects(sentence: string, effects: ChartEffect[], sentences: string[], prev = ''): ChartEffect[] {
   const meal = MEAL.exec(sentence) ?? UNLESS_MEAL.exec(sentence);
   // Food from the Backpack only: Hunting doesn't stand in.
   const hunting = !sentences.some((x) => NO_HUNTING.test(x)) && !(meal && /\bin your Backpack\b/i.test(meal[0]));
   if (meal) return [{ kind: 'meal', count: (meal[1] && toNumber(meal[1])) || 1, loss: toNumber(meal[2]) ?? 0, hunting, optional: true }];
+  const unfed = UNLESS_FED.exec(sentence);
+  if (unfed) return [{ kind: 'meal', count: 1, loss: toNumber(unfed[1]) ?? MEAL_LOSS, hunting: false, optional: true, unlessFed: true }];
   const paid = PAID_MEAL.exec(sentence);
   if (paid) return [{ kind: 'meal', count: toNumber(paid[1]) ?? 1, loss: 0, price: toNumber(paid[2]) ?? 1, hunting: false, optional: true }];
   // "You are hungry and must eat a Meal during your ride": without food, the rules take 3 ENDURANCE points.

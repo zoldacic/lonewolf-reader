@@ -17,6 +17,8 @@ interface Props {
   onFixChart?: () => void;
   /** A ban on Hunting for food set earlier in the book and not yet lifted. */
   huntingBan?: HuntingBan;
+  /** The section just before this one fed you: its number. */
+  fedAt?: string;
   /** The buttons pressed when this section was last left, restored on coming Back or forward to it. */
   saved?: NoteState;
   onSave?: (state: NoteState) => void;
@@ -39,7 +41,7 @@ function undo(c: Character, e: ChartEffect): Character {
 }
 
 /** Under a paragraph that changes the Action Chart: what was done, and buttons for what the reader may choose. */
-export function ChartNote({ effects, character, onChange, onOpenChart, onFixChart, huntingBan, saved, onSave }: Props) {
+export function ChartNote({ effects, character, onChange, onOpenChart, onFixChart, huntingBan, fedAt, saved, onSave }: Props) {
   const [taken, setTaken] = useState<Set<number>>(() => new Set(saved?.taken));
   const [takenAs, setTakenAs] = useState<Map<number, 'eat' | 'lose' | 'herb'>>(() => new Map((saved?.as ?? []) as [number, 'eat' | 'lose' | 'herb'][]));
   // The chart before a loss the reader made, for taking it back; and the items chosen to lose.
@@ -88,6 +90,9 @@ export function ChartNote({ effects, character, onChange, onOpenChart, onFixChar
       {meals.map(([e, i]) => {
         if (e.hunting && hunter) {
           return <p key={i} className="chart-done">🏹 {hunter}: you find food, so you needn’t eat a Meal.</p>;
+        }
+        if (e.unlessFed && fedAt) {
+          return <p key={i} className="chart-done">🍖 You have just eaten (section {fedAt}), so you lose no ENDURANCE.</p>;
         }
         const eaten = taken.has(i) && takenAs.get(i) === 'eat';
         const lost = taken.has(i) && takenAs.get(i) === 'lose';
