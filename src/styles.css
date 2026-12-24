@@ -576,4 +576,5 @@ input.small, .stepper input { width: 3.6rem; }
 .recap-section p { font-family: Georgia, serif; line-height: 1.45; margin: 0.15rem 0; }
 .recap-section .recap-changes { font-family: system-ui, sans-serif; font-size: 0.85rem; color: var(--muted); }
 .recap-num { font-family: system-ui, sans-serif; font-size: 0.78rem; color: var(--muted); font-weight: normal; margin-right: 0.25rem; }
+.combat-end.wounded { background: #4b2420; border: 1px solid #a0473b; }
 .combat-end.passed { background: #3a3222; border: 1px solid #c8963e; }

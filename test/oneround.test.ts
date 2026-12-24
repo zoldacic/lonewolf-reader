@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isOneRoundFight, roundChoices } from '../src/lib/oneround';
+import { endsWhenWounded, isOneRoundFight, roundChoices, woundChoices } from '../src/lib/oneround';
 
 const el = (html: string) => { const d = document.createElement('div'); d.innerHTML = html; return d; };
 const o = (you: number, enemy: number, killed = false) => ({ you, enemy, killed });
@@ -35,5 +35,18 @@ describe('one-round fights', () => {
     expect([pick(wolf, 0, 26, true), pick(wolf, 2, 6), pick(wolf, 6, 2)]).toEqual([0, 0, 1]);
     // The book says nothing about equal losses: nothing is ruled out.
     expect(roundChoices(wolf, o(4, 4))).toEqual([]);
+  });
+});
+
+describe('fights the first wound decides (book 3, 147 and 138)', () => {
+  const c = ['If you lose any ENDURANCE points during the course of the combat, turn immediately to 66.', 'If you win the combat without losing any ENDURANCE points, turn to 84.', 'You may evade the fight by turning to 277.'];
+  it('recognises them', () => {
+    const page = (choices: string[]) => el(`<p class="combat">Kalkoth: COMBAT SKILL 10 ENDURANCE 28</p>${choices.map((x) => `<p class="choice">${x}</p>`).join('')}`);
+    expect(endsWhenWounded(page(c))).toBe(true);
+    expect(endsWhenWounded(page(['If you win the combat, turn to 210.']))).toBe(false);
+  });
+  it('leads on by whether you were hurt', () => {
+    expect(woundChoices(c, 2)).toEqual([true, false, false]);
+    expect(woundChoices(c, 0)).toEqual([false, true, undefined]);
   });
 });

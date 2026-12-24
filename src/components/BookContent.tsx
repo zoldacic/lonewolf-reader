@@ -27,7 +27,7 @@ export interface RenderContext {
   onFight?: (enemy: Enemy) => void;
   /** Enemies here already beaten, as "name|COMBAT SKILL". */
   wonFights?: Set<string>;
-  /** The section's one-round fight has been fought: what happened. */
+  /** The section's fight is over after its one round, or your first wound: what happened. */
   roundFought?: string;
 }
 
@@ -133,7 +133,7 @@ export function renderNode(node: Node, ctx: RenderContext, key: number | string)
           <span>COMBAT SKILL <b>{enemy.combatSkill}</b></span>
           <span>ENDURANCE <b>{enemy.endurance}</b></span>
           {ctx.onFight && (ctx.roundFought
-            ? <button type="button" className="fight-link won" disabled title="Only one round is fought here">✓ {ctx.roundFought}</button>
+            ? <button type="button" className="fight-link won" disabled title="This fight is over">{ctx.roundFought}</button>
             : ctx.wonFights?.has(`${enemy.name}|${enemy.combatSkill}`)
             ? <button type="button" className="fight-link won" disabled title="You won this fight">✓ {enemy.name} defeated</button>
             : <button type="button" className="primary fight-link" onClick={() => ctx.onFight!(enemy)}>⚔ Fight {enemy.name}</button>)}

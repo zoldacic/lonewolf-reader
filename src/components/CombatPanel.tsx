@@ -20,7 +20,7 @@ export function CombatPanel({ enemies, won, roundFought, onStart }: Props) {
       {enemies.length > 0 && (
         <div className="combat-quick">
           {enemies.map((e, i) => (
-            roundFought ? <button key={i} type="button" className="won" disabled>✓ {roundFought}</button>
+            roundFought ? <button key={i} type="button" className="won" disabled>{roundFought}</button>
             : won?.has(`${e.name}|${e.combatSkill}`)
               ? <button key={i} type="button" className="won" disabled>✓ {e.name} defeated</button>
               : (

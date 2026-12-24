@@ -65,3 +65,25 @@ export function describeRound(o: RoundOutcome): string {
   const how = o.you > o.enemy ? 'You lost more' : o.you < o.enemy ? 'The enemy lost more' : 'You both lost the same';
   return `${how}: you ${o.you}, the enemy ${o.enemy}${o.killed ? ' (killed)' : ''}`;
 }
+
+// Fights where the first wound decides: "If you lose any ENDURANCE points during the course of the combat, turn
+// immediately to 66. If you win the combat without losing any ENDURANCE points, turn to 84." (Book 3, §147)
+const WOUNDED = /^\s*if you lose any ENDURANCE points\b[^.;]*\b(?:combat|fight)\b/i;
+const UNHURT = /^\s*if you (?:win|kill)\b[^.;]*\bwithout losing any ENDURANCE points\b/i;
+
+/** The section's fight ends as soon as you lose any ENDURANCE. */
+export function endsWhenWounded(section: Element): boolean {
+  return combatsIn(section).length > 0 && Array.from(section.querySelectorAll('.choice')).some((p) => WOUNDED.test((p.textContent ?? '').replace(/\s+/g, ' ')));
+}
+
+/**
+ * For each choice, whether it applies after such a fight (`lost`: the ENDURANCE it took). Wounded, only that
+ * choice is left, evading included; unhurt, choices about neither are undefined.
+ */
+export function woundChoices(choices: string[], lost: number): (boolean | undefined)[] {
+  return choices.map((c) => {
+    const t = c.replace(/\s+/g, ' ');
+    if (lost > 0) return WOUNDED.test(t);
+    return UNHURT.test(t) ? true : WOUNDED.test(t) ? false : undefined;
+  });
+}

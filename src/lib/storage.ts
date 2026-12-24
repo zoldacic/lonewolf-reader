@@ -39,6 +39,9 @@ export interface Bookmark {
   label: string;
   savedAt: string;
   snapshot: Snapshot;
+  /** The fights already fought there when it was saved. */
+  won?: string[];
+  rounds?: Record<string, RoundOutcome>;
   history: Snapshot[];
 }
 
@@ -59,7 +62,7 @@ export interface BookSave {
   heal?: HealNote;
   /** Enemies beaten since arriving at a section, as "section|name|COMBAT SKILL" (arriving again clears them). */
   won?: string[];
-  /** One-round fights fought, by section: what each side lost (arriving again clears it). */
+  /** One-round fights fought, and those the first wound decides, by section: what each side lost (arriving again clears it). */
   rounds?: Record<string, RoundOutcome>;
   /** The last recap Claude wrote, kept so reopening it doesn't ask (and pay) again. */
   aiRecap?: { key: string; text: string; model: string };
@@ -164,6 +167,8 @@ export function addBookmark(save: BookSave, label: string, now = new Date()): Bo
     savedAt: now.toISOString(),
     snapshot: { section: save.section, character: save.character, ...(save.notes ? { notes: save.notes } : {}) },
     history: save.history,
+    ...(save.won ? { won: save.won } : {}),
+    ...(save.rounds ? { rounds: save.rounds } : {}),
   };
   return { ...save, bookmarks: [...save.bookmarks, bm] };
 }
@@ -171,7 +176,7 @@ export function addBookmark(save: BookSave, label: string, now = new Date()): Bo
 export function restoreBookmark(save: BookSave, id: string): BookSave {
   const bm = save.bookmarks.find((b) => b.id === id);
   if (!bm) return save;
-  return { ...save, section: bm.snapshot.section, character: bm.snapshot.character, notes: bm.snapshot.notes, history: bm.history, ahead: undefined, rounds: undefined };
+  return { ...save, section: bm.snapshot.section, character: bm.snapshot.character, notes: bm.snapshot.notes, history: bm.history, ahead: undefined, won: bm.won, rounds: bm.rounds };
 }
 
 /** Save points by section: the names of the bookmarks made there, oldest first. */

@@ -20,7 +20,7 @@ import { ActionChart } from './ActionChart';
 import { CharacterSetup } from './CharacterSetup';
 import { CombatPanel } from './CombatPanel';
 import { CombatScreen } from './CombatScreen';
-import { describeRound, isOneRoundFight, roundChoices } from '../lib/oneround';
+import { describeRound, endsWhenWounded, isOneRoundFight, roundChoices, woundChoices } from '../lib/oneround';
 import { enemyArt } from '../lib/enemyart';
 import { RandomNumber } from './RandomNumber';
 import { RandomPickBox } from './RandomPickBox';
@@ -136,7 +136,11 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
   const fightWon = (enemy: Enemy, rounds: number) => setSave((s) => {
     const run = s.run ?? emptyStats();
     const key = `${s.section}|${enemy.name}|${enemy.combatSkill}`;
-    return { ...s, won: s.won?.includes(key) ? s.won : [...(s.won ?? []), key], run: { ...run, fights: [...run.fights, { name: enemy.name, combatSkill: enemy.combatSkill, endurance: enemy.endurance, rounds }] } };
+    const won = s.won?.includes(key) ? s.won : [...(s.won ?? []), key];
+    // Every enemy beaten without a wound, where a wound would have ended it.
+    const here = gb?.sections.get(s.section);
+    const unhurt = here && endsWhenWounded(here) && combatsIn(here).every((e) => won.includes(`${s.section}|${e.name}|${e.combatSkill}`));
+    return { ...s, won, ...(unhurt ? { rounds: { ...s.rounds, [s.section]: { you: 0, enemy: enemy.endurance, killed: true } } } : {}), run: { ...run, fights: [...run.fights, { name: enemy.name, combatSkill: enemy.combatSkill, endurance: enemy.endurance, rounds }] } };
   });
   // Remember where adventures end (a death section, or ENDURANCE at zero), across attempts.
   useEffect(() => {
@@ -444,6 +448,16 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
       if (met !== undefined) choiceChecks.set(choiceParas[i], { met, chosen: met, icon: met ? '⚔' : undefined, label: describeRound(outcome) });
     });
   }
+  // "If you lose any ENDURANCE points during the course of the combat, turn immediately to 66".
+  const firstWound = !!section && isNumberedId(save.section) && endsWhenWounded(section);
+  const wound = firstWound ? save.rounds?.[save.section] : undefined;
+  if (wound) {
+    const label = wound.you ? `You lost ${wound.you} ENDURANCE in the fight` : 'You won without losing any ENDURANCE';
+    woundChoices(choiceParas.map((p) => p.textContent ?? ''), wound.you).forEach((met, i) => {
+      if (met !== undefined) choiceChecks.set(choiceParas[i], { met, chosen: met, icon: met ? '⚔' : undefined, label });
+    });
+  }
+  const roundFought = outcome ? `✓ ${describeRound(outcome)}` : wound?.you ? `🩸 You lost ${wound.you} ENDURANCE: the fight is over` : undefined;
   // "Portholes": a dice game played round by round for Gold Crowns.
   const game = section && save.character && isNumberedId(save.section) ? diceGame(section) : undefined;
   if (game && save.character) {
@@ -593,7 +607,7 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
                     onOpenTool: openTool,
                     onFight: save.character ? fightFromText : undefined,
                     wonFights,
-                    roundFought: outcome && describeRound(outcome),
+                    roundFought,
                   }}
                 />
                 {dead && (
@@ -638,7 +652,7 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
             ? <ActionChart character={save.character} onChange={setCharacter} disciplineInfo={disciplines} bookCode={book.code} />
             : <NoCharacter continueFrom={previous?.book.number} onCreate={() => setSetupOpen(true)} />)}
           {tab === 'combat' && (save.character
-            ? <CombatPanel key={save.section} enemies={section ? combatsIn(section) : []} won={wonFights} roundFought={outcome && describeRound(outcome)} onStart={startFight} />
+            ? <CombatPanel key={save.section} enemies={section ? combatsIn(section) : []} won={wonFights} roundFought={roundFought} onStart={startFight} />
             : <NoCharacter continueFrom={previous?.book.number} onCreate={() => setSetupOpen(true)} />)}
           {tab === 'random' && <RandomNumber />}
           {tab === 'map' && bookMap && (
@@ -688,6 +702,7 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
           onHide={() => setFightHidden(true)}
           onWin={(rounds) => fightWon(fight.queue[fight.index], rounds)}
           onOneRound={fight.fromText && oneRound ? (o) => setSave((s) => ({ ...s, rounds: { ...s.rounds, [s.section]: o } })) : undefined}
+          onWounded={fight.fromText && firstWound ? (o) => setSave((s) => ({ ...s, rounds: { ...s.rounds, [s.section]: o } })) : undefined}
           onRestart={restart}
         />
       )}

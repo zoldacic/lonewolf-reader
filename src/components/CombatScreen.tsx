@@ -32,6 +32,8 @@ interface Props {
   onWin?: (rounds: number) => void;
   /** The text allows one round only: the fight ends after it, and this is told what each side lost. */
   onOneRound?: (o: RoundOutcome) => void;
+  /** The text ends the fight as soon as you lose any ENDURANCE: called then, with what the blow took. */
+  onWounded?: (o: RoundOutcome) => void;
   /** Start the book again, offered when you are killed. */
   onRestart?: () => void;
 }
@@ -48,7 +50,7 @@ const fmt = (l: Loss) => (l === 'K' ? 'K' : l === 0 ? '0' : `−${l}`);
 const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0');
 
 /** Full-screen combat: the enemy's picture, both fighters' Endurance, and one button per round. */
-export function CombatScreen({ character, enemy, hints: textHints = [], immune = false, doubleLoss, art, next, onNext, onCharacterChange, onClose, hidden = false, onHide, onWin, onOneRound, onRestart }: Props) {
+export function CombatScreen({ character, enemy, hints: textHints = [], immune = false, doubleLoss, art, next, onNext, onCharacterChange, onClose, hidden = false, onHide, onWin, onOneRound, onWounded, onRestart }: Props) {
   const r = RULES[character.series];
   // Leave out the text's bonuses that need a discipline or item you don't have ("If you have Mindblast, add 2...").
   // And apply those whose condition your Action Chart meets ("Unless you have Mindshield, deduct 2…" without it).
@@ -84,7 +86,8 @@ export function CombatScreen({ character, enemy, hints: textHints = [], immune =
   const skilledWeapon = r.weaponskill && hasDiscipline(character, r.weaponskill.name) ? skilledWeaponIn(character) : undefined;
   const wsLabel = `${r.weaponskill?.name ?? 'Weaponskill'}${skilledWeapon ? ` (${skilledWeapon})` : ''}`;
   const ratio = cs - enemy.combatSkill;
-  const over = enemyEp <= 0 ? 'won' : character.endurance <= 0 ? 'lost' : onOneRound && rounds.length ? 'passed' : undefined;
+  const [wound, setWound] = useState(0);
+  const over = enemyEp <= 0 && !wound ? 'won' : character.endurance <= 0 ? 'lost' : wound ? 'wounded' : onOneRound && rounds.length ? 'passed' : undefined;
   const last = rounds.at(-1);
   const [outcome, setOutcome] = useState<RoundOutcome>();
   useEffect(() => {
@@ -113,6 +116,11 @@ export function CombatScreen({ character, enemy, hints: textHints = [], immune =
     setRounds((rs) => [...rs, { ...res, playerEndurance: playerEp }]);
     setEnemyEp(res.enemyEndurance);
     setManual('');
+    const hurt = character.endurance - res.playerEndurance;
+    if (onWounded && hurt > 0) {
+      setWound(hurt);
+      onWounded({ you: hurt, enemy: enemy.endurance - res.enemyEndurance, killed: res.enemyEndurance <= 0 });
+    }
     if (onOneRound) {
       // What the blows took: not the ENDURANCE spent on a psychic attack.
       const o = { you: character.endurance - res.playerEndurance, enemy: enemyEp - res.enemyEndurance, killed: res.enemyEndurance <= 0 };
@@ -212,8 +220,8 @@ export function CombatScreen({ character, enemy, hints: textHints = [], immune =
         </div>
       ) : (
         <div className={`combat-end ${over}`}>
-          <b>{over === 'won' ? 'Victory!' : over === 'passed' ? 'The round is over.' : 'You have been killed.'}</b>
-          <span>{over === 'won' ? `You have defeated ${enemy.name} in ${rounds.length} round${rounds.length > 1 ? 's' : ''}.` : over === 'passed' ? `${outcome ? describeRound(outcome) : ''}. Only one round is fought here.` : 'Your adventure ends here, unless you go back.'}</span>
+          <b>{over === 'won' ? 'Victory!' : over === 'passed' ? 'The round is over.' : over === 'wounded' ? 'You are wounded!' : 'You have been killed.'}</b>
+          <span>{over === 'won' ? `You have defeated ${enemy.name} in ${rounds.length} round${rounds.length > 1 ? 's' : ''}.` : over === 'passed' ? `${outcome ? describeRound(outcome) : ''}. Only one round is fought here.` : over === 'wounded' ? `You lost ${wound} ENDURANCE, and the text ends the fight there.` : 'Your adventure ends here, unless you go back.'}</span>
           <div>
             {over === 'won' && next && onNext
               ? <button type="button" className="primary" onClick={onNext}>⚔ Next: {next.name}</button>
