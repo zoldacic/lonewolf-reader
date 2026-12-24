@@ -4,7 +4,7 @@ import { defaultModifiers, effectiveCombatSkill, hasDiscipline, hasSommerswerd, 
 import { CRT_COLUMNS, fightRound, ratioColumn, type Loss, type RoundResult } from '../lib/combat';
 import type { EnemyArt } from '../lib/enemyart';
 import { checkChoice, choiceCondition, hasItem } from '../lib/choices';
-import type { CombatSkillHint, DoubleLoss, Enemy } from '../lib/gamebook';
+import type { AllyDamage, CombatSkillHint, DoubleLoss, Enemy } from '../lib/gamebook';
 import { describeRound, type RoundOutcome } from '../lib/oneround';
 import { randomNumber } from '../lib/random';
 import { RULES } from '../lib/rules';
@@ -19,6 +19,8 @@ interface Props {
   immune?: boolean;
   /** The text says the enemy loses double ENDURANCE (e.g. undead against the Sommerswerd). */
   doubleLoss?: DoubleLoss;
+  /** The text gives the enemy extra damage every round (an ally beside you). */
+  ally?: AllyDamage;
   art?: EnemyArt;
   /** The next enemy in this section, fought after this one. */
   next?: Enemy;
@@ -50,7 +52,7 @@ const fmt = (l: Loss) => (l === 'K' ? 'K' : l === 0 ? '0' : `−${l}`);
 const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0');
 
 /** Full-screen combat: the enemy's picture, both fighters' Endurance, and one button per round. */
-export function CombatScreen({ character, enemy, hints: textHints = [], immune = false, doubleLoss, art, next, onNext, onCharacterChange, onClose, hidden = false, onHide, onWin, onOneRound, onWounded, onRestart }: Props) {
+export function CombatScreen({ character, enemy, hints: textHints = [], immune = false, doubleLoss, ally, art, next, onNext, onCharacterChange, onClose, hidden = false, onHide, onWin, onOneRound, onWounded, onRestart }: Props) {
   const r = RULES[character.series];
   // Leave out the text's bonuses that need a discipline or item you don't have ("If you have Mindblast, add 2...").
   // And apply those whose condition your Action Chart meets ("Unless you have Mindshield, deduct 2…" without it).
@@ -70,11 +72,14 @@ export function CombatScreen({ character, enemy, hints: textHints = [], immune =
     hints.forEach((h) => { if (h.auto) m = applyHint(m, h, true, r.unarmedPenalty); });
     return m;
   });
-  const [rounds, setRounds] = useState<RoundResult[]>([]);
+  const [rounds, setRounds] = useState<(RoundResult & { extra: number })[]>([]);
   const [manual, setManual] = useState('');
   // Only offered when the text says so, and for the Sommerswerd only if you have it.
   const canDouble = !!doubleLoss && (!doubleLoss.sommerswerd || hasItem([...character.specialItems, ...character.weapons], 'Sommerswerd'));
   const [double, setDouble] = useState(canDouble && !!doubleLoss?.auto);
+  const [helped, setHelped] = useState(!!ally);
+  const extra = ally && helped ? ally.loss : 0;
+  const allyName = ally?.by ?? 'your ally';
   const [showCrt, setShowCrt] = useState(false);
   const [artFailed, setArtFailed] = useState(false);
 
@@ -109,11 +114,11 @@ export function CombatScreen({ character, enemy, hints: textHints = [], immune =
       { combatSkill: enemy.combatSkill, endurance: enemyEp },
       pick,
       rounds.length + 1,
-      { enemyLossMultiplier: double ? 2 : 1 },
+      { enemyLossMultiplier: double ? 2 : 1, enemyExtraLoss: extra },
     );
     const surgeCost = mods.mindblast && r.mindblast?.enduranceCost ? r.mindblast.enduranceCost : 0;
     const playerEp = Math.max(0, res.playerEndurance - surgeCost);
-    setRounds((rs) => [...rs, { ...res, playerEndurance: playerEp }]);
+    setRounds((rs) => [...rs, { ...res, playerEndurance: playerEp, extra }]);
     setEnemyEp(res.enemyEndurance);
     setManual('');
     const hurt = character.endurance - res.playerEndurance;
@@ -141,6 +146,7 @@ export function CombatScreen({ character, enemy, hints: textHints = [], immune =
     textSum !== 0 && `From the text ${signed(textSum)}`,
     mods.extra - fixedSum !== 0 && `Other ${signed(mods.extra - fixedSum)}`,
     double && 'Enemy loses double',
+    extra > 0 && `${ally?.by ?? 'Ally'} −${extra} each round`,
   ].filter(Boolean).join(' · ') || 'None';
   // How your COMBAT SKILL is reached: the base, then each change.
   const terms: [string, number][] = ([
@@ -206,7 +212,7 @@ export function CombatScreen({ character, enemy, hints: textHints = [], immune =
 
       {last && (
         <p key={last.round} className="last-round">
-          Round {last.round}: rolled <b>{last.random}</b>. {enemy.name} {fmt(last.enemyLoss)}, you {fmt(last.playerLoss)}.
+          Round {last.round}: rolled <b>{last.random}</b>. {enemy.name} {fmt(last.enemyLoss)}{last.extra > 0 && last.enemyLoss !== 'K' && <> and −{last.extra} from {allyName}</>}, you {fmt(last.playerLoss)}.
         </p>
       )}
 
@@ -264,6 +270,9 @@ export function CombatScreen({ character, enemy, hints: textHints = [], immune =
             </div>
           )}
           <label>Other modifier <input type="number" className="small" value={mods.extra} onChange={(e) => setMods({ ...mods, extra: Number(e.target.value) || 0 })} /></label>
+          {ally && (
+            <label title={ally.text}><input type="checkbox" checked={helped} onChange={() => setHelped(!helped)} /> {ally.by ?? 'Ally'}: enemy −{ally.loss} each round</label>
+          )}
           {(canDouble || double) && (
             <label title={doubleLoss?.text}><input type="checkbox" checked={double} onChange={() => setDouble(!double)} /> Enemy loses double{doubleLoss?.sommerswerd ? ' (Sommerswerd)' : ''}</label>
           )}

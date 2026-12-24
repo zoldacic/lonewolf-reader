@@ -9,7 +9,7 @@ import { acceptsFee, acceptsOffer, declinesFee, offersBribe, listOffers, applyEf
 import { ChartNote } from './ChartNote';
 import { bookEquipment } from '../lib/equipment';
 import {
-  choicesIn, choiceTarget, combatSkillHints, combatsIn, doubleEnemyLoss, immuneTo, disciplineInfo, isDeathSection, isNumberedId, parseGamebook, sectionNumber,
+  choicesIn, choiceTarget, combatSkillHints, combatsIn, allyDamage, doubleEnemyLoss, immuneTo, disciplineInfo, isDeathSection, isNumberedId, parseGamebook, sectionNumber,
   type Enemy, type Gamebook,
 } from '../lib/gamebook';
 import { goForward,
@@ -691,6 +691,7 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
           character={save.character}
           enemy={fight.queue[fight.index]}
           hints={fight.fromText && section ? combatSkillHints(section) : []}
+          ally={fight.fromText && section ? allyDamage(section) : undefined}
           doubleLoss={fight.fromText && section ? doubleEnemyLoss(section) : undefined}
           immune={!!(fight.fromText && section && RULES[save.character.series].mindblast && immuneTo(section, RULES[save.character.series].mindblast!.name))}
           art={enemyArt(book.code, fight.fromText ? section : undefined, fight.queue[fight.index].name)}

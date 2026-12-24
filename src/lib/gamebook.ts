@@ -340,3 +340,28 @@ export function doubleEnemyLoss(section: Element): DoubleLoss | undefined {
   }
   return undefined;
 }
+
+export interface AllyDamage {
+  /** The sentence from the book. */
+  text: string;
+  /** ENDURANCE the enemy loses on top each round. */
+  loss: number;
+  /** Who inflicts it, e.g. "Fenor", if the text says. */
+  by?: string;
+}
+
+/**
+ * Extra damage to the enemy every round: "Deduct an additional 3 ENDURANCE points from the Kalkoth's ENDURANCE
+ * point total for each round of combat you fight. This represents the damage inflicted by Fenor." (Book 3, §180)
+ */
+export function allyDamage(section: Element): AllyDamage | undefined {
+  for (const p of Array.from(section.querySelectorAll('p'))) {
+    if (/\b(combat|choice)\b/.test(p.className)) continue;
+    const text = (p.textContent ?? '').replace(/\s+/g, ' ');
+    const m = /\bdeduct an (?:additional|extra) (\d+) ENDURANCE points? from (?!your\b)[^.]*\b(?:each|every) round of combat\b[^.]*\./i.exec(text);
+    if (!m) continue;
+    const by = /\bdamage inflicted by (\p{Lu}[\p{L}’'-]*)/u.exec(text)?.[1];
+    return { text: m[0], loss: Number(m[1]), ...(by ? { by } : {}) };
+  }
+  return undefined;
+}

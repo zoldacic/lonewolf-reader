@@ -75,6 +75,8 @@ export interface RoundResult {
 export interface RoundOptions {
   /** Multiplier on enemy losses (some fights double damage dealt). */
   enemyLossMultiplier?: number;
+  /** ENDURANCE the enemy loses on top, whatever the roll (an ally fighting beside you). */
+  enemyExtraLoss?: number;
   /** Lone Wolf takes no damage this round (e.g. "ignore your losses in the first round"). */
   ignorePlayerLoss?: boolean;
 }
@@ -90,7 +92,7 @@ export function fightRound(
   const ratio = player.combatSkill - enemy.combatSkill;
   const [eLoss, pLoss] = lookup(ratio, random);
   const mult = opts.enemyLossMultiplier ?? 1;
-  const enemyEndurance = eLoss === 'K' ? 0 : Math.max(0, enemy.endurance - eLoss * mult);
+  const enemyEndurance = eLoss === 'K' ? 0 : Math.max(0, enemy.endurance - eLoss * mult - (opts.enemyExtraLoss ?? 0));
   const playerEndurance = opts.ignorePlayerLoss
     ? player.endurance
     : pLoss === 'K' ? 0 : Math.max(0, player.endurance - pLoss);

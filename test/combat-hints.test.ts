@@ -1,5 +1,6 @@
+import { fightRound } from '../src/lib/combat';
 import { describe, expect, it } from 'vitest';
-import { combatSkillHints, doubleEnemyLoss, immuneTo } from '../src/lib/gamebook';
+import { allyDamage, combatSkillHints, doubleEnemyLoss, immuneTo } from '../src/lib/gamebook';
 import { newCharacter, withBook1Equipment, defaultModifiers } from '../src/lib/character';
 
 const section = (...paras: string[]) => {
@@ -115,5 +116,19 @@ describe('doubleEnemyLoss', () => {
       .toMatchObject({ sommerswerd: false, auto: false });
     expect(doubleEnemyLoss(p('Unless you have the Magnakai Discipline of Curing, double all ENDURANCE points you lose during this combat due to the venomous bite of the monster.'))).toBeUndefined();
     expect(doubleEnemyLoss(p('Two Giaks attack you.'))).toBeUndefined();
+  });
+});
+
+describe('an ally’s damage each round (Book 3, §180)', () => {
+  it('finds it and who inflicts it', () => {
+    expect(allyDamage(section('<p>Deduct an additional 3 ENDURANCE points from the Kalkoth’s ENDURANCE point total for each round of combat you fight. This represents the damage inflicted by Fenor.</p>')))
+      .toMatchObject({ loss: 3, by: 'Fenor' });
+    expect(allyDamage(section('<p>You must deduct an additional 2 ENDURANCE points for every round of combat thereafter, due to lack of oxygen.</p>'))).toBeUndefined();
+  });
+  it('comes on top of your own blow, and can finish the enemy', () => {
+    const you = { combatSkill: 15, endurance: 20 };
+    const plain = fightRound(you, { combatSkill: 11, endurance: 35 }, 5, 1);
+    expect(fightRound(you, { combatSkill: 11, endurance: 35 }, 5, 1, { enemyExtraLoss: 3 }).enemyEndurance).toBe(plain.enemyEndurance - 3);
+    expect(fightRound(you, { combatSkill: 11, endurance: 2 }, 5, 1, { enemyExtraLoss: 3 }).enemyEndurance).toBe(0);
   });
 });
