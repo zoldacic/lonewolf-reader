@@ -578,3 +578,4 @@ input.small, .stepper input { width: 3.6rem; }
 .recap-num { font-family: system-ui, sans-serif; font-size: 0.78rem; color: var(--muted); font-weight: normal; margin-right: 0.25rem; }
 .combat-end.wounded { background: #4b2420; border: 1px solid #a0473b; }
 .combat-end.passed { background: #3a3222; border: 1px solid #c8963e; }
+.drain-note { margin: 0; text-align: center; font-size: 0.95rem; color: #e8b48c; }

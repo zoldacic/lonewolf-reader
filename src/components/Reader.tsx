@@ -20,6 +20,7 @@ import { ActionChart } from './ActionChart';
 import { CharacterSetup } from './CharacterSetup';
 import { CombatPanel } from './CombatPanel';
 import { CombatScreen } from './CombatScreen';
+import { roundDrain } from '../lib/drain';
 import { describeRound, endsWhenWounded, isOneRoundFight, roundChoices, woundChoices } from '../lib/oneround';
 import { enemyArt } from '../lib/enemyart';
 import { RandomNumber } from './RandomNumber';
@@ -691,6 +692,7 @@ export function Reader({ book, onExit, onOpenBook }: { book: BookInfo; onExit: (
           character={save.character}
           enemy={fight.queue[fight.index]}
           hints={fight.fromText && section ? combatSkillHints(section) : []}
+          drain={fight.fromText && section ? roundDrain(section) : undefined}
           ally={fight.fromText && section ? allyDamage(section) : undefined}
           doubleLoss={fight.fromText && section ? doubleEnemyLoss(section) : undefined}
           immune={!!(fight.fromText && section && RULES[save.character.series].mindblast && immuneTo(section, RULES[save.character.series].mindblast!.name))}

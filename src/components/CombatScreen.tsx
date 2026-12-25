@@ -5,6 +5,7 @@ import { CRT_COLUMNS, fightRound, ratioColumn, type Loss, type RoundResult } fro
 import type { EnemyArt } from '../lib/enemyart';
 import { checkChoice, choiceCondition, hasItem } from '../lib/choices';
 import type { AllyDamage, CombatSkillHint, DoubleLoss, Enemy } from '../lib/gamebook';
+import { airRounds, drainApplies, type RoundDrain } from '../lib/drain';
 import { describeRound, type RoundOutcome } from '../lib/oneround';
 import { randomNumber } from '../lib/random';
 import { RULES } from '../lib/rules';
@@ -21,6 +22,8 @@ interface Props {
   doubleLoss?: DoubleLoss;
   /** The text gives the enemy extra damage every round (an ally beside you). */
   ally?: AllyDamage;
+  /** The text costs you ENDURANCE every round (a psychic attack, no air). */
+  drain?: RoundDrain;
   art?: EnemyArt;
   /** The next enemy in this section, fought after this one. */
   next?: Enemy;
@@ -52,7 +55,7 @@ const fmt = (l: Loss) => (l === 'K' ? 'K' : l === 0 ? '0' : `−${l}`);
 const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0');
 
 /** Full-screen combat: the enemy's picture, both fighters' Endurance, and one button per round. */
-export function CombatScreen({ character, enemy, hints: textHints = [], immune = false, doubleLoss, ally, art, next, onNext, onCharacterChange, onClose, hidden = false, onHide, onWin, onOneRound, onWounded, onRestart }: Props) {
+export function CombatScreen({ character, enemy, hints: textHints = [], immune = false, doubleLoss, ally, drain, art, next, onNext, onCharacterChange, onClose, hidden = false, onHide, onWin, onOneRound, onWounded, onRestart }: Props) {
   const r = RULES[character.series];
   // Leave out the text's bonuses that need a discipline or item you don't have ("If you have Mindblast, add 2...").
   // And apply those whose condition your Action Chart meets ("Unless you have Mindshield, deduct 2…" without it).
@@ -72,7 +75,7 @@ export function CombatScreen({ character, enemy, hints: textHints = [], immune =
     hints.forEach((h) => { if (h.auto) m = applyHint(m, h, true, r.unarmedPenalty); });
     return m;
   });
-  const [rounds, setRounds] = useState<(RoundResult & { extra: number })[]>([]);
+  const [rounds, setRounds] = useState<(RoundResult & { extra: number; drain: number })[]>([]);
   const [manual, setManual] = useState('');
   // Only offered when the text says so, and for the Sommerswerd only if you have it.
   const canDouble = !!doubleLoss && (!doubleLoss.sommerswerd || hasItem([...character.specialItems, ...character.weapons], 'Sommerswerd'));
@@ -80,6 +83,12 @@ export function CombatScreen({ character, enemy, hints: textHints = [], immune =
   const [helped, setHelped] = useState(!!ally);
   const extra = ally && helped ? ally.loss : 0;
   const allyName = ally?.by ?? 'your ally';
+  const [drainCheck] = useState(() => (drain ? drainApplies(drain, character) : undefined));
+  const [drained, setDrained] = useState(!!drainCheck?.met);
+  // Under water: the rounds of air, from a number picked before the first round.
+  const [air, setAir] = useState<number>();
+  const needsAir = !!drain?.air && drained && air === undefined;
+  const drainNow = drain && drained && (!drain.air || (air !== undefined && rounds.length + 1 > air)) ? drain.loss : 0;
   const [showCrt, setShowCrt] = useState(false);
   const [artFailed, setArtFailed] = useState(false);
 
@@ -92,7 +101,7 @@ export function CombatScreen({ character, enemy, hints: textHints = [], immune =
   const wsLabel = `${r.weaponskill?.name ?? 'Weaponskill'}${skilledWeapon ? ` (${skilledWeapon})` : ''}`;
   const ratio = cs - enemy.combatSkill;
   const [wound, setWound] = useState(0);
-  const over = enemyEp <= 0 && !wound ? 'won' : character.endurance <= 0 ? 'lost' : wound ? 'wounded' : onOneRound && rounds.length ? 'passed' : undefined;
+  const over = character.endurance <= 0 ? 'lost' : enemyEp <= 0 && !wound ? 'won' : wound ? 'wounded' : onOneRound && rounds.length ? 'passed' : undefined;
   const last = rounds.at(-1);
   const [outcome, setOutcome] = useState<RoundOutcome>();
   useEffect(() => {
@@ -109,26 +118,37 @@ export function CombatScreen({ character, enemy, hints: textHints = [], immune =
 
   const fight = () => {
     const pick = manual === '' ? randomNumber() : Number(manual);
+    if (needsAir) {
+      setAir(airRounds(drain!, pick, character));
+      setManual('');
+      return;
+    }
+    // "At the beginning of every round": it can kill you before a blow is struck.
+    const before = character.endurance - (drain?.atStart ? drainNow : 0);
+    if (before <= 0) {
+      onCharacterChange({ ...character, endurance: 0 });
+      return;
+    }
     const res = fightRound(
-      { combatSkill: cs, endurance: character.endurance },
+      { combatSkill: cs, endurance: before },
       { combatSkill: enemy.combatSkill, endurance: enemyEp },
       pick,
       rounds.length + 1,
       { enemyLossMultiplier: double ? 2 : 1, enemyExtraLoss: extra },
     );
     const surgeCost = mods.mindblast && r.mindblast?.enduranceCost ? r.mindblast.enduranceCost : 0;
-    const playerEp = Math.max(0, res.playerEndurance - surgeCost);
-    setRounds((rs) => [...rs, { ...res, playerEndurance: playerEp, extra }]);
+    const playerEp = Math.max(0, res.playerEndurance - surgeCost - (drain?.atStart ? 0 : drainNow));
+    setRounds((rs) => [...rs, { ...res, playerEndurance: playerEp, extra, drain: drainNow }]);
     setEnemyEp(res.enemyEndurance);
     setManual('');
-    const hurt = character.endurance - res.playerEndurance;
+    const hurt = before - res.playerEndurance;
     if (onWounded && hurt > 0) {
       setWound(hurt);
       onWounded({ you: hurt, enemy: enemy.endurance - res.enemyEndurance, killed: res.enemyEndurance <= 0 });
     }
     if (onOneRound) {
       // What the blows took: not the ENDURANCE spent on a psychic attack.
-      const o = { you: character.endurance - res.playerEndurance, enemy: enemyEp - res.enemyEndurance, killed: res.enemyEndurance <= 0 };
+      const o = { you: before - res.playerEndurance, enemy: enemyEp - res.enemyEndurance, killed: res.enemyEndurance <= 0 };
       setOutcome(o);
       onOneRound(o);
     }
@@ -146,6 +166,7 @@ export function CombatScreen({ character, enemy, hints: textHints = [], immune =
     textSum !== 0 && `From the text ${signed(textSum)}`,
     mods.extra - fixedSum !== 0 && `Other ${signed(mods.extra - fixedSum)}`,
     double && 'Enemy loses double',
+    drain && drained && `You −${drain.loss} each round${drain.air ? ' without air' : ''}`,
     extra > 0 && `${ally?.by ?? 'Ally'} −${extra} each round`,
   ].filter(Boolean).join(' · ') || 'None';
   // How your COMBAT SKILL is reached: the base, then each change.
@@ -212,14 +233,23 @@ export function CombatScreen({ character, enemy, hints: textHints = [], immune =
 
       {last && (
         <p key={last.round} className="last-round">
-          Round {last.round}: rolled <b>{last.random}</b>. {enemy.name} {fmt(last.enemyLoss)}{last.extra > 0 && last.enemyLoss !== 'K' && <> and −{last.extra} from {allyName}</>}, you {fmt(last.playerLoss)}.
+          Round {last.round}: rolled <b>{last.random}</b>. {enemy.name} {fmt(last.enemyLoss)}{last.extra > 0 && last.enemyLoss !== 'K' && <> and −{last.extra} from {allyName}</>}, you {fmt(last.playerLoss)}{last.drain > 0 && last.playerLoss !== 'K' && <> and −{last.drain} from the text</>}.
         </p>
       )}
 
+      {drain && drainCheck && !over && (
+        <p className="drain-note" title={drain.text}>
+          {!drained ? `No ENDURANCE lost each round${drainCheck.label && !drainCheck.met ? `: ${drainCheck.label}` : ''}.`
+            : !drain.air ? `You lose ${drain.loss} ENDURANCE every round${drainCheck.label && drainCheck.met ? ` (${drainCheck.label.replace(/^You/, 'you')})` : ''}.`
+            : air === undefined ? 'First pick a number: how many rounds you can fight before your air runs out.'
+            : drainNow ? `Out of air: you lose ${drain.loss} ENDURANCE every round.`
+            : `Air for ${air} rounds: after that you lose ${drain.loss} ENDURANCE every round.`}
+        </p>
+      )}
       {!over ? (
         <div className="combat-go">
           <button type="button" className="primary fight-button" onClick={fight}>
-            🎲 Fight round {rounds.length + 1}
+            {needsAir ? '🎲 Pick your rounds of air' : `🎲 Fight round ${rounds.length + 1}`}
           </button>
           <input className="small own-roll" inputMode="numeric" placeholder="0–9" aria-label="Your own random number (optional)"
             value={manual} onChange={(e) => setManual(e.target.value.replace(/[^0-9]/g, '').slice(-1))} />
@@ -270,6 +300,9 @@ export function CombatScreen({ character, enemy, hints: textHints = [], immune =
             </div>
           )}
           <label>Other modifier <input type="number" className="small" value={mods.extra} onChange={(e) => setMods({ ...mods, extra: Number(e.target.value) || 0 })} /></label>
+          {drain && (
+            <label title={drain.text}><input type="checkbox" checked={drained} onChange={() => setDrained(!drained)} /> You −{drain.loss} each round{drain.air ? ' once out of air' : ''}</label>
+          )}
           {ally && (
             <label title={ally.text}><input type="checkbox" checked={helped} onChange={() => setHelped(!helped)} /> {ally.by ?? 'Ally'}: enemy −{ally.loss} each round</label>
           )}
